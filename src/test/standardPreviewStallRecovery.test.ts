@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   getStandardExportVideoBoundaryStallDecision,
   getStandardPreviewStallKickDecision,
+  resolveStandardExportStartWarmupAction,
   shouldDrawExportStallSnapshotFrame,
   shouldDrawFadeStallSnapshotFrame,
   shouldSyncActiveVideoDuringPlayback,
+  STANDARD_EXPORT_START_WARMUP_ALIGN_TOLERANCE_SEC,
   STANDARD_EXPORT_VIDEO_BOUNDARY_STALL_TIMEOUT_MS,
   STANDARD_PREVIEW_STALL_KICK_AFTER_MS,
   STANDARD_PREVIEW_STALL_KICK_INTERVAL_MS,
@@ -265,5 +267,50 @@ describe('shouldDrawExportStallSnapshotFrame', () => {
     expect(shouldDrawExportStallSnapshotFrame({ ...base, snapshotVideoId: null })).toBe(false);
     expect(shouldDrawExportStallSnapshotFrame({ ...base, snapshotWidth: 0 })).toBe(false);
     expect(shouldDrawExportStallSnapshotFrame({ ...base, activeVideoId: null, snapshotVideoId: null })).toBe(false);
+  });
+});
+
+describe('resolveStandardExportStartWarmupAction', () => {
+  const base = { readyState: 4, seeking: false, paused: false, currentTime: 0.04, targetTime: 0.24 };
+
+  it('開始位置の手前で再生中なら待つ（再生を止めない）', () => {
+    expect(resolveStandardExportStartWarmupAction(base)).toBe('wait');
+  });
+
+  it('手前で止まっていれば開始位置まで再生させる', () => {
+    expect(resolveStandardExportStartWarmupAction({ ...base, paused: true })).toBe('play');
+    expect(resolveStandardExportStartWarmupAction({ ...base, paused: true, readyState: 1 })).toBe('play');
+  });
+
+  it('シーク中・メタデータ未取得は待つ', () => {
+    expect(resolveStandardExportStartWarmupAction({ ...base, seeking: true, paused: true })).toBe('wait');
+    expect(resolveStandardExportStartWarmupAction({ ...base, readyState: 0, paused: true })).toBe('wait');
+  });
+
+  it('再生中に開始位置を通過したら（seeked が来なくても）許容内なら終える', () => {
+    expect(resolveStandardExportStartWarmupAction({ ...base, currentTime: 0.25 })).toBe('finish');
+    expect(resolveStandardExportStartWarmupAction({
+      ...base,
+      currentTime: 0.24 + STANDARD_EXPORT_START_WARMUP_ALIGN_TOLERANCE_SEC,
+    })).toBe('finish');
+  });
+
+  it('許容を超えて行き過ぎたら開始位置へ戻す（4 秒先の絵を書き出しの 1 コマ目にしない）', () => {
+    expect(resolveStandardExportStartWarmupAction({ ...base, currentTime: 0.3 })).toBe('realign');
+    expect(resolveStandardExportStartWarmupAction({ ...base, currentTime: 4.194, paused: true })).toBe('realign');
+  });
+
+  it('トリムなし（開始位置 0 で停止済み）は再生せずに終える（従来どおり）', () => {
+    expect(resolveStandardExportStartWarmupAction({
+      readyState: 4,
+      seeking: false,
+      paused: true,
+      currentTime: 0,
+      targetTime: 0,
+    })).toBe('finish');
+  });
+
+  it('描画できる状態になるまでは開始位置に居ても終えない', () => {
+    expect(resolveStandardExportStartWarmupAction({ ...base, readyState: 1, currentTime: 0.24, paused: false })).toBe('wait');
   });
 });
