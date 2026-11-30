@@ -157,6 +157,8 @@ import {
   shouldPrimeFutureInactiveVideoInPreview,
   getAndroidPreviewRecoveryDecision,
   getStandardExportVideoBoundaryStallDecision,
+  resolveStandardExportStartWarmupAction,
+  STANDARD_EXPORT_START_WARMUP_POLL_MS,
   STANDARD_EXPORT_VIDEO_HEAD_MIN_READY_STATE,
   getStandardPreviewStallKickDecision,
   shouldDrawExportStallSnapshotFrame,
@@ -6961,24 +6963,60 @@ export function usePreviewEngine({
               // ignore
             }
 
-            await new Promise<void>((resolve) => {
+            // トリム開始の 0.2 秒手前から再生して温め、開始位置に着いたら止める。
+            // 再生中は seeked / canplay が来ないため timeupdate と短い間隔の確認でも判定する
+            // （イベントだけだと通過に気づかず 4 秒のタイムアウトまで再生が進み、
+            // 書き出しの 1 コマ目に約 4 秒先の絵が入っていた）。
+            const warmupStartedAtMs = Date.now();
+            let warmupRealignCount = 0;
+            const warmupResult = await new Promise<'reached' | 'timeout'>((resolve) => {
               let done = false;
-              const finish = () => {
+              const finish = (result: 'reached' | 'timeout') => {
                 if (done) return;
                 done = true;
                 clearTimeout(timeoutId);
+                clearInterval(pollId);
                 firstVideo.removeEventListener('loadeddata', onReady);
                 firstVideo.removeEventListener('canplay', onReady);
                 firstVideo.removeEventListener('seeked', onReady);
-                resolve();
+                firstVideo.removeEventListener('timeupdate', onReady);
+                resolve(result);
+              };
+              const pauseFirstVideo = () => {
+                if (firstVideo.paused) return;
+                try {
+                  firstVideo.pause();
+                } catch {
+                  // ignore
+                }
               };
               const onReady = () => {
-                const drift = Math.abs(firstVideo.currentTime - targetTime);
-                if (firstVideo.readyState >= 2 && !firstVideo.seeking && firstVideo.currentTime >= targetTime && drift <= 0.05) {
-                  finish();
+                if (done) return;
+                let action = resolveStandardExportStartWarmupAction({
+                  readyState: firstVideo.readyState,
+                  seeking: firstVideo.seeking,
+                  paused: firstVideo.paused,
+                  currentTime: firstVideo.currentTime,
+                  targetTime,
+                });
+                // 戻しは 1 回まで（着地位置が環境で僅かにずれても往復させない）
+                if (action === 'realign' && warmupRealignCount >= 1) action = 'finish';
+                if (action === 'finish') {
+                  pauseFirstVideo();
+                  finish('reached');
                   return;
                 }
-                if (!firstVideo.seeking && firstVideo.readyState >= 1 && firstVideo.paused) {
+                if (action === 'realign') {
+                  warmupRealignCount += 1;
+                  pauseFirstVideo();
+                  try {
+                    firstVideo.currentTime = targetTime;
+                  } catch {
+                    finish('reached');
+                  }
+                  return;
+                }
+                if (action === 'play') {
                   try {
                     firstVideo.muted = true;
                     firstVideo.defaultMuted = true;
@@ -6988,11 +7026,27 @@ export function usePreviewEngine({
                   }
                 }
               };
-              const timeoutId = setTimeout(finish, 4000);
+              const timeoutId = setTimeout(() => {
+                // 着かなかったときも進みっぱなしにしない（開始時の補正は境界待機が受け持つ）
+                pauseFirstVideo();
+                finish('timeout');
+              }, 4000);
+              const pollId = setInterval(onReady, STANDARD_EXPORT_START_WARMUP_POLL_MS);
               firstVideo.addEventListener('loadeddata', onReady);
               firstVideo.addEventListener('canplay', onReady);
               firstVideo.addEventListener('seeked', onReady);
+              firstVideo.addEventListener('timeupdate', onReady);
               onReady();
+            });
+            logInfo('RENDER', 'standard.export.startWarmup.done', {
+              videoId: firstItem.id,
+              result: warmupResult,
+              waitedMs: Date.now() - warmupStartedAtMs,
+              realignCount: warmupRealignCount,
+              targetTime: Math.round(targetTime * 1000) / 1000,
+              videoCurrentTime: Math.round(firstVideo.currentTime * 1000) / 1000,
+              readyState: firstVideo.readyState,
+              paused: firstVideo.paused,
             });
           }
         }

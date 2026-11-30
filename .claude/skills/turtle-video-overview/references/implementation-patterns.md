@@ -5685,4 +5685,21 @@ export 終了（成功/失敗/中断）
 - **原因**: 書き出し開始時、先頭クリップ（=ペアの head）は warmup で `play()` される。直後の停止描画 `renderFrame(0, false, true)` は active 分岐なら動画を `pause()` するが、peer 分岐は開始位置へ seek するだけで止めなかった。ペアの active は後勝ちで partner なので head は peer 扱いとなり、音声の事前レンダリング中も進み続けた。partner の準備が済んでいて開始時の境界待機が起きないと誰も head を揃えず、export の peer 補正は 1 秒超の seek だけなので 1 秒未満の先行が残った。
 - **対策**: (1) peer 分岐で `_isExporting && !isActivePlaying` のとき peer を `pause()` する。(2) 書き出し中の 2 画面の peer は、active の実際の `currentTime` から求めた位置（active が停止・シーク中・画像ならタイムライン時計）に対し、0.03 秒以上ずれたら rate を ±15% にし、0.01 秒以内で 1 倍に戻す（ヒステリシス）。export の音声は事前レンダリング済みなので、rate を変えても出力の音には影響しない。
 - **検証**: ヘッドレス Chrome で実アプリを操作（トリム済みペア＋BGM＋事前プレビュー再生）して、修正前は左右差 −1.67 秒（期待値 −2.00・0.33 秒先行。2 回とも再現）、修正後は −2.00 秒（±1 コマ）。トリムなし 3 回はいずれも 0.00 を中心に ±1 コマ。境界待機解除後に head の `play()` が 1 フレーム遅れて 0.03〜0.05 秒残るため、開始しきい値は 0.05 ではなく 0.03 にした。ログモード「詳細」では `export.peer.sync@…`（補正の開始と終了・lagMs・基準）を記録する。
-- **注意**: peer の毎フレーム seek は入れない（13-153 / 13-189）。warmup は先頭クリップのトリム開始が 0.2 秒を超えると、`play()` 後にイベントが来ず 4 秒のタイムアウトまで待つ（書き出し開始が約 4 秒遅れる。別件・未対応）。
+- **注意**: peer の毎フレーム seek は入れない（13-153 / 13-189）。warmup は先頭クリップのトリム開始が 0.2 秒を超えると、`play()` 後にイベントが来ず 4 秒のタイムアウトまで待つ（書き出し開始が約 4 秒遅れる）。→ 13-337 で対応済み。
+
+### 13-337. 先頭クリップにトリム開始がある書き出しで、開始前 warmup が 4 秒待ち、1 コマ目に約 4 秒先の絵が入る【standard 限定】
+
+- **ファイル**: `src/flavors/standard/preview/previewPlatform.ts`（`resolveStandardExportStartWarmupAction` / `STANDARD_EXPORT_START_WARMUP_ALIGN_TOLERANCE_SEC` / `STANDARD_EXPORT_START_WARMUP_POLL_MS`）, `src/flavors/standard/preview/usePreviewEngine.ts`（`startEngine` の export 分岐の warmup 待ち）, `src/test/standardPreviewStallRecovery.test.ts`, `src/test/standardPreviewEngine.test.tsx`
+- **対象 flavor**: standard の export 開始前の準備のみ。プレビュー開始、境界待機（13-187〜189）、書き出し中の同期シーク・backpressure・提示スナップショット（13-204）は変えていない。
+- **問題**: ユーザー実機ログ（Edge 158 / trimStart 0.24）で、準備中に先頭動画が 0.04 秒から 4.19 秒まで再生され（`export.media.play@0` → 4.2 秒後に `pause@0`）、開始時に 3.95 秒ずれの `standard.export.video.syncSeek` が発生した。直前の停止スナップショットが書き出しの 1 コマ目になり、元動画の約 3.9 秒目の絵が 1 コマだけ入った（正常・異常どちらの出力でも先頭コマが同じだった）。
+- **原因**: warmup はトリム開始の 0.2 秒手前から `play()` して開始位置に着くのを待つが、判定を `seeked` / `canplay` / `loadeddata` でしか呼ばない。再生中はこれらが来ないので通過に気づかず、4 秒のタイムアウトまで進んだ。トリムなし（開始位置 0 で停止済み）は再生しないため起きない。
+- **対策**: 判定を純関数 `resolveStandardExportStartWarmupAction` に出し、`timeupdate` と 15ms 間隔の確認でも呼ぶ。開始位置に着いたら（行き過ぎ 0.02 秒以内）`pause()` して終える。それを超えて行き過ぎたら止めて開始位置へ 1 回だけ戻す。タイムアウト時も止める。結果は `standard.export.startWarmup.done`（result / waitedMs / realignCount / videoCurrentTime）に記録する。
+- **検証**: 実アプリ（ヘッドレス Chrome・60fps 素材・trimStart 0.24）で warmup 217ms・0.24 秒で停止・戻しなし、準備開始から描画開始まで 4.3 秒→0.54 秒。1 コマ目は元動画 0.225 秒の絵（修正前は 3.93 秒の絵）。
+- **注意**: 止める位置は開始時の境界待機の許容（1.5 コマ = 0.05 秒）より内側に保つこと。止めずに終えると、停止描画までの 0.2 秒以上進んだ位置から書き出しが始まる。
+
+### 13-338.【調査中・未再現】60fps 素材の書き出しで約 1 秒の静止→ジャンプが繰り返す（状況依存）【standard】
+
+- **症状（2026-12-01）**: 60fps・1910×1028・キーフレーム 1 秒おきの画面録画を書き出すと、30fps の出力で 0.8〜1.4 秒の完全静止とジャンプが繰り返された（4 本とも。ウィンドウ起動アニメーション 0.3 秒がまるごと欠落、変化フレーム率 34% / 理想 49%）。エンコーダの SPS は開発 PC と同一で、同じ PC の Edge で書き出したもの。
+- **再現しないこと**: 同じ素材・同じ PC のヘッドレス / ヘッド付き Chrome（分割・キャプション・拡大・全体の色合い・フェードの組み合わせ 6 通り）はすべて正常。ユーザーがページを開き直した直後に同じプロジェクトを書き出したら正常（rAF 最大 25.9ms、重複 0、syncSeek は開始時のみ）。
+- **次に出たら**: ログモード「詳細」のまま、症状が出た書き出しの直後にログを保存してもらう。`[DIAG-PERF]` の rAF 間隔の最大値が秒単位ならメインスレッド停止、`standard.export.video.syncSeek` の繰り返しならデコード遅れ→ずれ補正シークの連鎖。どちらかで対策を分ける。
+- **注意**: 13-337（開始前 warmup の 4 秒待ち）は先頭 1 コマの異常で、この静止の原因ではない。

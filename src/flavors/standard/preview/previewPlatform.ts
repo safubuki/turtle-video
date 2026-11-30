@@ -205,6 +205,47 @@ export const STANDARD_EXPORT_VIDEO_HEAD_MIN_READY_STATE: HTMLMediaElement['ready
 // 壊れた素材や decoder error で export が永久停止しないための最終フォールバック。
 export const STANDARD_EXPORT_VIDEO_BOUNDARY_STALL_TIMEOUT_MS = 5000;
 
+// export 開始前 warmup で「開始位置に着いた」とみなす行き過ぎの上限（30fps の 1 コマ未満）。
+// 開始時の境界待機の許容（1.5 コマ）より小さくし、開始直後の補正シークを起こさない。
+export const STANDARD_EXPORT_START_WARMUP_ALIGN_TOLERANCE_SEC = 0.02;
+// export 開始前 warmup の状態確認間隔。再生中は seeked / canplay が来ないため、時刻を見に行く。
+export const STANDARD_EXPORT_START_WARMUP_POLL_MS = 15;
+
+export type StandardExportStartWarmupAction = 'wait' | 'play' | 'finish' | 'realign';
+
+/**
+ * export 開始前に先頭動画をトリム開始位置の少し手前から再生して温める warmup で、次に何をするかを返す。
+ *
+ * - 'finish': 開始位置に着いた（行き過ぎは許容内）。呼び出し側は止めて準備を終える。
+ * - 'realign': 開始位置を許容より大きく過ぎた。止めて開始位置へ戻し、seeked を待つ。
+ * - 'play': まだ手前で止まっている。開始位置まで再生させる。
+ * - 'wait': シーク中・デコード待ち・再生中で開始位置へ向かっている。
+ *
+ * 再生中は seeked / canplay が来ないので、呼び出し側は timeupdate と短い間隔の確認でも呼ぶこと。
+ * イベントだけを待つと開始位置を通過しても気づかず、タイムアウトまで再生が続いて
+ * 書き出しの 1 コマ目に数秒先の絵が入る。
+ */
+export function resolveStandardExportStartWarmupAction(input: {
+  readyState: number;
+  seeking: boolean;
+  paused: boolean;
+  currentTime: number;
+  targetTime: number;
+  alignToleranceSec?: number;
+}): StandardExportStartWarmupAction {
+  if (input.seeking) return 'wait';
+  const tolerance = input.alignToleranceSec ?? STANDARD_EXPORT_START_WARMUP_ALIGN_TOLERANCE_SEC;
+  if (
+    input.readyState >= 2
+    && Number.isFinite(input.currentTime)
+    && input.currentTime >= input.targetTime - 0.0005
+  ) {
+    return input.currentTime - input.targetTime <= tolerance + 1e-6 ? 'finish' : 'realign';
+  }
+  if (input.readyState >= 1 && input.paused) return 'play';
+  return 'wait';
+}
+
 /**
  * プラットフォーム capability から、プレビュー制御用の方針を組み立てる。
  */

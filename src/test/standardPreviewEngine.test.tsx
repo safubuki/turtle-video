@@ -632,6 +632,102 @@ describe('standard preview engine', () => {
     expect(currentTimeRef.current).toBeCloseTo(2, 3);
   });
 
+  it('先頭クリップにトリム開始がある export は、warmup 再生が開始位置に着いた時点で止めて準備を終える（4 秒待たない）', async () => {
+    const videoItem = createVideoItem({
+      duration: 6,
+      originalDuration: 12,
+      trimStart: 0.24,
+      trimEnd: 6.24,
+    });
+    const videoElement = createMockVideoElement();
+    videoElement.readyState = 4;
+    videoElement.seeking = false;
+    videoElement.currentTime = 0;
+    const canvas = {
+      getContext: vi.fn(() => createMockCanvasContext()),
+    } as unknown as HTMLCanvasElement;
+    const { hook, startWebCodecsExport, logInfo } = setupPreviewEngineHarness({
+      mediaItems: [videoItem],
+      mediaElements: {
+        [videoItem.id]: videoElement as unknown as HTMLVideoElement,
+      },
+      totalDuration: 6,
+      canvas,
+      enableWebCodecsExport: true,
+    });
+
+    const startPromise = hook.result.current.startEngine(0, true);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // 開始位置の 0.2 秒手前から温める
+    expect(videoElement.currentTime).toBeCloseTo(0.04, 3);
+    expect(videoElement.play).toHaveBeenCalled();
+    expect(videoElement.paused).toBe(false);
+
+    // 再生で開始位置を通過（seeked / canplay は来ない）
+    videoElement.currentTime = 0.25;
+    await vi.advanceTimersByTimeAsync(400);
+    await startPromise;
+
+    expect(videoElement.pause).toHaveBeenCalled();
+    expect(videoElement.paused).toBe(true);
+    expect(videoElement.currentTime).toBeCloseTo(0.25, 3);
+    expect(startWebCodecsExport).toHaveBeenCalledTimes(1);
+    expect(logInfo).toHaveBeenCalledWith(
+      'RENDER',
+      'standard.export.startWarmup.done',
+      expect.objectContaining({ result: 'reached', realignCount: 0 }),
+    );
+  });
+
+  it('export の warmup で開始位置を大きく過ぎていたら、止めて開始位置へ戻してから準備を終える', async () => {
+    const videoItem = createVideoItem({
+      duration: 6,
+      originalDuration: 12,
+      trimStart: 0.24,
+      trimEnd: 6.24,
+    });
+    const videoElement = createMockVideoElement();
+    videoElement.readyState = 4;
+    videoElement.seeking = false;
+    videoElement.currentTime = 0;
+    const canvas = {
+      getContext: vi.fn(() => createMockCanvasContext()),
+    } as unknown as HTMLCanvasElement;
+    const { hook, startWebCodecsExport, logInfo } = setupPreviewEngineHarness({
+      mediaItems: [videoItem],
+      mediaElements: {
+        [videoItem.id]: videoElement as unknown as HTMLVideoElement,
+      },
+      totalDuration: 6,
+      canvas,
+      enableWebCodecsExport: true,
+    });
+
+    const startPromise = hook.result.current.startEngine(0, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(videoElement.play).toHaveBeenCalled();
+
+    // 確認の間に大きく進んでしまった（端末が重いなど）
+    videoElement.currentTime = 0.6;
+    await vi.advanceTimersByTimeAsync(20);
+    expect(videoElement.paused).toBe(true);
+    expect(videoElement.currentTime).toBeCloseTo(0.24, 3);
+    expect(startWebCodecsExport).not.toHaveBeenCalled();
+
+    videoElement.dispatch('seeked');
+    await vi.advanceTimersByTimeAsync(400);
+    await startPromise;
+
+    expect(startWebCodecsExport).toHaveBeenCalledTimes(1);
+    expect(videoElement.currentTime).toBeCloseTo(0.24, 3);
+    expect(logInfo).toHaveBeenCalledWith(
+      'RENDER',
+      'standard.export.startWarmup.done',
+      expect.objectContaining({ result: 'reached', realignCount: 1 }),
+    );
+  });
+
   it('video→video export は次動画の最初の描画可能フレームだけ待ち、frame index を飛ばさない', async () => {
     const video1 = createVideoItem({
       id: 'video-1',
