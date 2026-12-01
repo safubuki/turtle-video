@@ -585,19 +585,32 @@ export function wallDeltaToExportTimelineDelta(
 }
 
 /**
+ * 書き出しの壁時計ペーシング倍率を安全な値にする（未指定・不正値は 1 = 従来どおり）。
+ * 60fps 書き出しでは 2（タイムラインと動画を壁時計の半分の速さで進める。exportFrameRate.ts）。
+ */
+export function normalizeExportPacingFactor(value: unknown): number {
+  return Number.isFinite(value) && (value as number) >= 1 ? (value as number) : 1;
+}
+
+/**
  * `<video>.playbackRate` に渡す値。
  * - preview: 設定速度
  * - export の倍速（>1）: 常に 1（壁時計 dilation と対）
  * - export のスロー（<1）: 設定速度（デコーダに余裕があるので native slow が安全）
+ * - export のペーシング倍率（60fps 書き出しは 2）: 上の値をさらに倍率で割る。
+ *   タイムライン側も壁時計を同じ倍率で割るので、映像とタイムラインの対応は 30fps と同じになる。
  */
 export function resolveVideoElementPlaybackRateForContext(
   isExporting: boolean,
   playbackSpeed: unknown,
+  exportPacingFactor: unknown = 1,
 ): VideoPlaybackSpeed {
   // なめらか接続の途中段（例: 0.967）も丸めずに通す
   const speed = normalizeVideoPlaybackRateValue(playbackSpeed);
-  if (isExporting && speed > 1) return DEFAULT_VIDEO_PLAYBACK_SPEED;
-  return speed;
+  if (!isExporting) return speed;
+  const rate = speed > 1 ? DEFAULT_VIDEO_PLAYBACK_SPEED : speed;
+  const pacing = normalizeExportPacingFactor(exportPacingFactor);
+  return pacing === 1 ? rate : rate / pacing;
 }
 
 /**
@@ -627,6 +640,8 @@ export interface VideoCatchUpParams {
   canCatchUp: boolean;
   /** 直前のフレームで補正中だったか（ヒステリシス用。未指定は補正していない扱い） */
   wasCatchingUp?: boolean;
+  /** 書き出しの壁時計ペーシング倍率（60fps 書き出しは 2。未指定は 1） */
+  exportPacingFactor?: number;
 }
 
 /**
@@ -647,7 +662,11 @@ export function resolveVideoCatchUpState(params: VideoCatchUpParams): {
   rate: number;
   isCatchingUp: boolean;
 } {
-  const baseRate = resolveVideoElementPlaybackRateForContext(params.isExporting, params.playbackSpeed);
+  const baseRate = resolveVideoElementPlaybackRateForContext(
+    params.isExporting,
+    params.playbackSpeed,
+    params.exportPacingFactor,
+  );
   const idle = { rate: baseRate, isCatchingUp: false };
   if (params.isExporting || !params.canCatchUp) return idle;
   const speed = normalizeVideoPlaybackRateValue(params.playbackSpeed);
@@ -902,13 +921,16 @@ export function applyVideoElementPlaybackRate(
 
 /**
  * `resolveVideoCatchUpPlaybackRate` の結果を 0.1 刻みへ丸めずに設定する。
+ * 下限 0.125: 60fps 書き出し（ペーシング倍率 2）ではスロー 0.5x が rate 0.25 になり、
+ * 2 画面の相手を遅らせる補正（×0.85）が 0.25 で頭打ちにならないようにする。
+ * プレビューの rate は 0.47 未満にならないので、従来の下限 0.25 と挙動は変わらない。
  */
 export function applyVideoElementCatchUpPlaybackRate(
   video: HTMLVideoElement | null | undefined,
   rate: number,
 ): void {
   if (!Number.isFinite(rate) || rate <= 0) return;
-  setVideoElementPlaybackRate(video, clamp(rate, 0.25, 16));
+  setVideoElementPlaybackRate(video, clamp(rate, 0.125, 16));
 }
 
 function setVideoElementPlaybackRate(

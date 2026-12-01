@@ -49,6 +49,11 @@ import { resolveTimelinePlayheadPercent } from '../../utils/timelineWaveform';
 import { useLogStore } from '../../stores/logStore';
 import { formatCanvasSizeBadge, useCanvasStore } from '../../stores/canvasStore';
 import type { AspectRatio } from '../../stores/canvasStore';
+import {
+  DEFAULT_EXPORT_FRAME_RATE,
+  HIGH_EXPORT_FRAME_RATE,
+  type ExportFrameRate,
+} from '../../utils/exportFrameRate';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
 import ThumbnailZoomPreview, {
   resolveCompactPosterBoxSize,
@@ -237,6 +242,8 @@ interface PreviewSectionProps {
   /** 字幕ファイルのみダウンロード（キャプションがあるとき） */
   onDownloadSubtitles?: () => void;
   hasCaptionsForSubtitleExport?: boolean;
+  /** タイムラインに 60fps 相当（50fps 以上）の動画素材があるか（フレームレートの提案表示用） */
+  hasHighFrameRateSource?: boolean;
 }
 
 /**
@@ -288,6 +295,7 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
   supportsCaptionLayerExport,
   onDownloadSubtitles,
   hasCaptionsForSubtitleExport = false,
+  hasHighFrameRateSource = false,
 }) => {
   const isDesktopTwoColumn = useIsDesktopTwoColumn();
   const log = useLogStore.getState();
@@ -297,6 +305,8 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
   const exportHeight = useCanvasStore((s) => s.exportHeight);
   const exportLivePreviewEnabled = useCanvasStore((s) => s.exportLivePreviewEnabled);
   const aspectRatio = useCanvasStore((s) => s.aspectRatio);
+  const exportFrameRate = useCanvasStore((s) => s.exportFrameRate);
+  const setExportFrameRate = useCanvasStore((s) => s.setExportFrameRate);
   const outputSizeBadge = useMemo(
     () => formatCanvasSizeBadge(exportWidth, exportHeight),
     [exportWidth, exportHeight],
@@ -494,6 +504,11 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
     if (areVideoOutputOptionsLocked) return;
     onExportOutputOptionsChange({ ...exportOutputOptions, includeSubtitles });
   }, [areVideoOutputOptionsLocked, exportOutputOptions, onExportOutputOptionsChange]);
+
+  const handleExportFrameRateChange = useCallback((frameRate: ExportFrameRate) => {
+    if (areVideoOutputOptionsLocked) return;
+    setExportFrameRate(frameRate);
+  }, [areVideoOutputOptionsLocked, setExportFrameRate]);
 
   const applyProtectedSeekValue = useCallback(
     (seekTime: number) => {
@@ -732,6 +747,27 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
       className="rounded-md border border-green-500/35 bg-green-500/10 px-2 py-0.5 font-mono text-[10px] text-green-400 md:text-xs"
     >
       {aspectRatio === 'auto' ? `自動 ${outputSizeBadge}` : outputSizeBadge}
+    </span>
+  ) : null;
+  // フレームレートは完成動画の書き出しだけに効く（キャプションのみは 30fps のまま）
+  const showsExportFrameRateOption = uiCapabilities.supportsExportFrameRateSelection
+    && exportOutputOptions.contentMode !== 'caption-layer';
+  const isHighFrameRateExportSelected = showsExportFrameRateOption
+    && exportFrameRate === HIGH_EXPORT_FRAME_RATE;
+  // 60fps は普段と違う設定なので、アコーディオンを閉じていても見出しで気づけるようにする
+  const outputFrameRateBadgeElement = isHighFrameRateExportSelected ? (
+    <span
+      data-testid="preview-output-fps-badge"
+      title="60fps で書き出します（書き出し時間は約2倍）"
+      className="rounded-md border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-300 md:text-xs"
+    >
+      60fps
+    </span>
+  ) : null;
+  const videoOutputOptionsTrailing = outputSizeBadgeElement || outputFrameRateBadgeElement ? (
+    <span className="flex items-center gap-1.5">
+      {outputSizeBadgeElement}
+      {outputFrameRateBadgeElement}
     </span>
   ) : null;
   const hasLowerFooterContent = mediaItems.length > 0 || !isDesktopTwoColumn;
@@ -1053,7 +1089,7 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
                 title="動画出力オプション"
                 isOpen={isVideoOutputOptionsOpen}
                 controlsId="video-output-options"
-                trailing={outputSizeBadgeElement}
+                trailing={videoOutputOptionsTrailing}
                 onToggle={() => setIsVideoOutputOptionsOpen((open) => !open)}
               />
               {isVideoOutputOptionsOpen && (
@@ -1276,6 +1312,57 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
                             )}
                           </div>
                         </>
+                      )}
+                    </section>
+                  )}
+
+                  {showsExportFrameRateOption && (
+                    <section
+                      aria-labelledby="export-frame-rate-heading"
+                      className="border-t border-gray-700/60 pt-3"
+                    >
+                      <p
+                        id="export-frame-rate-heading"
+                        className="mb-1.5 text-[10px] font-medium text-gray-300 md:text-xs"
+                      >
+                        フレームレート
+                      </p>
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="export-frame-rate-heading">
+                        {(
+                          [
+                            { value: DEFAULT_EXPORT_FRAME_RATE, label: '30fps（標準）' },
+                            { value: HIGH_EXPORT_FRAME_RATE, label: '60fps（なめらか）' },
+                          ] as const
+                        ).map((option) => {
+                          const selected = exportFrameRate === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              aria-pressed={selected}
+                              disabled={areVideoOutputOptionsLocked}
+                              onClick={() => handleExportFrameRateChange(option.value)}
+                              className={`min-h-9 rounded-lg border px-2.5 text-[10px] transition disabled:cursor-not-allowed disabled:opacity-50 md:text-xs ${
+                                selected
+                                  ? 'border-blue-500/70 bg-blue-600/25 text-blue-100'
+                                  : 'border-gray-700 bg-gray-800 text-gray-300 hover:border-gray-500 hover:text-white'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1.5 text-[10px] leading-snug text-gray-500 md:text-[11px]">
+                        60fps は動きがなめらかになりますが、書き出しに動画の長さの約2倍の時間がかかります。
+                      </p>
+                      {hasHighFrameRateSource && !isHighFrameRateExportSelected && (
+                        <p
+                          data-testid="export-frame-rate-suggestion"
+                          className="mt-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1.5 text-[10px] leading-snug text-sky-200 md:text-[11px]"
+                        >
+                          60fps の動画が含まれています。60fps で書き出すと元のなめらかさを保てます。
+                        </p>
                       )}
                     </section>
                   )}

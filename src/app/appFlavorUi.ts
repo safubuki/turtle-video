@@ -24,6 +24,8 @@ export interface AppFlavorUiCapabilities {
   supportsCaptionBackground: boolean;
   supportsBulkCaptionDelete: boolean;
   supportsProjectPoster: boolean;
+  /** 書き出しフレームレートの選択（30fps 標準 / 60fps なめらか） */
+  supportsExportFrameRateSelection: boolean;
 }
 
 export function getAppFlavorUiCapabilities(appFlavor: AppFlavor): AppFlavorUiCapabilities {
@@ -46,6 +48,7 @@ export function getAppFlavorUiCapabilities(appFlavor: AppFlavor): AppFlavorUiCap
     supportsCaptionBackground: supportsStandardFeatures,
     supportsBulkCaptionDelete: supportsStandardFeatures,
     supportsProjectPoster: supportsStandardFeatures,
+    supportsExportFrameRateSelection: supportsStandardFeatures,
   };
 }
 

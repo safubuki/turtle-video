@@ -22,6 +22,7 @@ import {
 } from '../constants';
 import { normalizeRotation, resolveRotatedFitDimensions } from '../utils/canvas';
 import { normalizeMediaZoomScale } from '../utils/mediaZoom';
+import { DEFAULT_EXPORT_FRAME_RATE, normalizeExportFrameRate, type ExportFrameRate } from '../utils/exportFrameRate';
 
 /**
  * 出力品質モード。
@@ -275,6 +276,8 @@ interface CanvasState {
   exportLivePreviewEnabled: boolean;
   /** 出力の向き（プロジェクトごとに保持。既定は landscape=16:9）。 */
   aspectRatio: AspectRatio;
+  /** 書き出しフレームレート（プロジェクトごとに保持。既定は 30fps。60fps は standard のみ） */
+  exportFrameRate: ExportFrameRate;
   /** 直近に適用したソース動画の解像度（品質モード変更時の再計算用） */
   lastSourceWidth: number | null;
   lastSourceHeight: number | null;
@@ -286,6 +289,8 @@ interface CanvasState {
   setExportLivePreviewEnabled: (enabled: boolean) => void;
   /** 出力の向きを変更し、プレビュー/エクスポートサイズを再計算する。 */
   setAspectRatio: (aspectRatio: AspectRatio) => void;
+  /** 書き出しフレームレートを変更する（未知値は 30fps へ正規化） */
+  setExportFrameRate: (frameRate: unknown) => void;
   /** ストアを既定状態へ戻す。 */
   resetCanvasSize: () => void;
   /** 書き出し開始時に呼び出し、キャンバスを高解像度モードへ切り替える。 */
@@ -541,6 +546,7 @@ export const useCanvasStore = create<CanvasState>()(
     exportQuality: readStoredExportQuality(),
     exportLivePreviewEnabled: readStoredExportLivePreviewEnabled(),
     aspectRatio: 'landscape',
+    exportFrameRate: DEFAULT_EXPORT_FRAME_RATE,
     lastSourceWidth: null,
     lastSourceHeight: null,
     applyFromSource: (sourceWidth, sourceHeight) => {
@@ -602,6 +608,9 @@ export const useCanvasStore = create<CanvasState>()(
         width: isExportMode ? exportSize.width : previewSize.width,
         height: isExportMode ? exportSize.height : previewSize.height,
       });
+    },
+    setExportFrameRate: (frameRate) => {
+      set({ exportFrameRate: normalizeExportFrameRate(frameRate) });
     },
     resetCanvasSize: () => set((state) => {
       const previewSize = computeCanvasSizeFromSource(

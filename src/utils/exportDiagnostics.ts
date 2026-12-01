@@ -48,6 +48,11 @@ export interface ExportFrameFlowSnapshot {
   /** 書き出し対象の尺（秒） */
   totalDurationSec: number;
   fps: number;
+  /**
+   * 壁時計ペーシング倍率（60fps 書き出しは 2。未指定は 1）。
+   * 倍率 2 では壁時計 1 秒あたりの目標描画数が fps / 2 になるため、要約の「目標」をそれに合わせる。
+   */
+  wallPacingFactor?: number;
 }
 
 /** 診断の判定結果。原因の当たりを付けるためのラベル。 */
@@ -125,6 +130,11 @@ export function diagnoseExportFrameFlow(
     dropped,
   });
 
+  const wallPacingFactor = Number.isFinite(snapshot.wallPacingFactor)
+    && (snapshot.wallPacingFactor as number) > 1
+    ? (snapshot.wallPacingFactor as number)
+    : 1;
+
   const summary = buildSummary({
     verdict,
     duplicateSubmissions,
@@ -134,6 +144,7 @@ export function diagnoseExportFrameFlow(
     tailFilled,
     dropped,
     fps,
+    wallPacingFactor,
   });
 
   return {
@@ -182,6 +193,7 @@ function buildSummary(input: {
   tailFilled: number;
   dropped: number;
   fps: number;
+  wallPacingFactor: number;
 }): string {
   const {
     verdict,
@@ -192,12 +204,17 @@ function buildSummary(input: {
     tailFilled,
     dropped,
     fps,
+    wallPacingFactor,
   } = input;
 
   const coverageText =
     renderCoverageRatio === null ? '不明' : `${Math.round(renderCoverageRatio * 100)}%`;
+  // 半速ペーシング（60fps 書き出し）では、壁時計あたりの目標は fps / 倍率
+  const targetText = wallPacingFactor > 1
+    ? `目標 ${Number((fps / wallPacingFactor).toFixed(1))}fps = ${fps}fps を ${wallPacingFactor}倍の時間で描画`
+    : `目標 ${fps}fps`;
   const commonText =
-    `描画実効 ${effectiveRenderFps.toFixed(1)}fps（目標 ${fps}fps）`
+    `描画実効 ${effectiveRenderFps.toFixed(1)}fps（${targetText}）`
     + ` / 描画到達率 ${coverageText}`
     + ` / 重複投入 ${duplicateSubmissions}枚（約${estimatedFrozenSec.toFixed(1)}秒ぶん）`
     + ` / 末尾補完 ${tailFilled}枚 / 投入落ち ${dropped}枚`;
