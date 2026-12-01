@@ -110,6 +110,7 @@ afterEach(() => {
   installMatchMediaMock(false);
   useCanvasStore.getState().setAspectRatio('landscape');
   useCanvasStore.getState().setExportLivePreviewEnabled(true);
+  useCanvasStore.getState().setExportFrameRate(30);
   vi.clearAllMocks();
   vi.useRealTimers();
 });
@@ -1269,4 +1270,76 @@ describe('シークバーの区間表示（ディゾルブ・エンドロール�
     expect(optionsButton).toContainElement(badge);
   });
 
+});
+
+describe('PreviewSection 書き出しフレームレート', () => {
+  it('既定は 30fps（標準）で、60fps を選ぶと保存値と見出しのバッジが変わる', () => {
+    renderPreviewSection();
+    const optionsButton = screen.getByRole('button', { name: '動画出力オプション' });
+    expect(screen.queryByTestId('preview-output-fps-badge')).not.toBeInTheDocument();
+
+    fireEvent.click(optionsButton);
+    expect(screen.getByText('フレームレート')).toBeInTheDocument();
+    const standardButton = screen.getByRole('button', { name: '30fps（標準）' });
+    const smoothButton = screen.getByRole('button', { name: '60fps（なめらか）' });
+    expect(standardButton).toHaveAttribute('aria-pressed', 'true');
+    expect(smoothButton).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(/書き出しに動画の長さの約2倍の時間がかかります/)).toBeInTheDocument();
+
+    fireEvent.click(smoothButton);
+    expect(useCanvasStore.getState().exportFrameRate).toBe(60);
+    expect(smoothButton).toHaveAttribute('aria-pressed', 'true');
+
+    // 閉じていても 60fps であることが見出しで分かる
+    fireEvent.click(optionsButton);
+    expect(screen.queryByText('フレームレート')).not.toBeInTheDocument();
+    expect(screen.getByTestId('preview-output-fps-badge')).toHaveTextContent('60fps');
+  });
+
+  it('60fps の素材があるときだけ提案を出し、60fps を選ぶと消える（自動では切り替えない）', () => {
+    const { rerender, props } = renderPreviewSection({ hasHighFrameRateSource: false });
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    expect(screen.queryByTestId('export-frame-rate-suggestion')).not.toBeInTheDocument();
+
+    rerender(<PreviewSection {...props} hasHighFrameRateSource />);
+    expect(screen.getByTestId('export-frame-rate-suggestion')).toHaveTextContent('60fps の動画が含まれています');
+    expect(useCanvasStore.getState().exportFrameRate).toBe(30);
+
+    fireEvent.click(screen.getByRole('button', { name: '60fps（なめらか）' }));
+    expect(screen.queryByTestId('export-frame-rate-suggestion')).not.toBeInTheDocument();
+  });
+
+  it('キャプションのみの書き出しではフレームレートを出さない', () => {
+    useCanvasStore.getState().setExportFrameRate(60);
+    renderPreviewSection({
+      hasCaptionsForSubtitleExport: true,
+      exportOutputOptions: {
+        contentMode: 'caption-layer',
+        captionLayerFormat: 'black-matte-mp4',
+        includeSubtitles: true,
+        subtitleFormats: ['srt', 'vtt'],
+      },
+    });
+    expect(screen.queryByTestId('preview-output-fps-badge')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    expect(screen.queryByText('フレームレート')).not.toBeInTheDocument();
+  });
+
+  it('apple-safari ではフレームレートの選択を出さない', () => {
+    useCanvasStore.getState().setExportFrameRate(60);
+    renderPreviewSection({ appFlavor: 'apple-safari', supportsCaptionLayerExport: false, hasHighFrameRateSource: true });
+    expect(screen.queryByTestId('preview-output-fps-badge')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    expect(screen.queryByText('フレームレート')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('export-frame-rate-suggestion')).not.toBeInTheDocument();
+  });
+
+  it('生成済み動画がある間はフレームレートを変更できない', () => {
+    renderPreviewSection({ exportUrl: 'blob:done', exportExt: 'mp4' });
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    const smoothButton = screen.getByRole('button', { name: '60fps（なめらか）' });
+    expect(smoothButton).toBeDisabled();
+    fireEvent.click(smoothButton);
+    expect(useCanvasStore.getState().exportFrameRate).toBe(30);
+  });
 });

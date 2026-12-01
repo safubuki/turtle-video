@@ -39,6 +39,8 @@ import type { ExportPreparationStep } from '../hooks/export-strategies/types';
 import { usePreventUnload } from '../hooks/usePreventUnload';
 import { usePreventWindowFileDrop } from '../hooks/useFileDropZone';
 import { useTimelineWaveform } from '../hooks/useTimelineWaveform';
+import { useHasHighFrameRateSource } from '../hooks/useHasHighFrameRateSource';
+import { DEFAULT_EXPORT_FRAME_RATE } from '../utils/exportFrameRate';
 import { findAdjacentSilenceBoundary, planClippingFixUpdates, planVolumeMaximizeUpdates } from '../utils/timelineWaveform';
 import { useProjectStore } from '../stores/projectStore';
 
@@ -3635,6 +3637,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     resetCaptions();
     resetWatermark();
     resetUI();
+    // 書き出しフレームレートは作品ごとの設定。初期状態（30fps）へ戻す
+    useCanvasStore.getState().setExportFrameRate(DEFAULT_EXPORT_FRAME_RATE);
     setReloadKey(0);
 
     if (canvasRef.current) {
@@ -4258,6 +4262,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     isProcessing,
     renderFrame,
   ]);
+
+  // 60fps 相当の動画素材があるときだけ、動画出力オプションで 60fps を提案する（自動では切り替えない）
+  const hasHighFrameRateSource = useHasHighFrameRateSource(
+    mediaItems,
+    uiCapabilities.supportsExportFrameRateSelection,
+  );
 
   // Issue #114: 書き出しオプション（セッション中のみ。プロジェクト保存対象外）
   const [exportOutputOptions, setExportOutputOptions] = useState<ExportOutputOptions>(
@@ -5119,6 +5129,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
                 supportsCaptionLayerExport={supportsCaptionLayerExport}
                 onDownloadSubtitles={downloadSubtitleFiles}
                 hasCaptionsForSubtitleExport={captions.length > 0}
+                hasHighFrameRateSource={hasHighFrameRateSource}
               />
             </div>
           </div>

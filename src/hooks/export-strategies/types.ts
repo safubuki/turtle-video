@@ -241,6 +241,11 @@ export interface CaptionLayerExportInput {
 export interface StartExportOptions {
   output?: ExportOutputOptions;
   captionLayer?: CaptionLayerExportInput;
+  /**
+   * 完成動画の書き出しフレームレート（standard のみ。30=標準 / 60=なめらか。未指定は 30）。
+   * preview 側が壁時計ペーシングを同じ値で決めてから渡す。キャプションのみ書き出しには使わない。
+   */
+  frameRate?: number;
 }
 
 export interface UseExportReturn {

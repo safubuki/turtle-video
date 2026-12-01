@@ -5703,3 +5703,20 @@ export 終了（成功/失敗/中断）
 - **再現しないこと**: 同じ素材・同じ PC のヘッドレス / ヘッド付き Chrome（分割・キャプション・拡大・全体の色合い・フェードの組み合わせ 6 通り）はすべて正常。ユーザーがページを開き直した直後に同じプロジェクトを書き出したら正常（rAF 最大 25.9ms、重複 0、syncSeek は開始時のみ）。
 - **次に出たら**: ログモード「詳細」のまま、症状が出た書き出しの直後にログを保存してもらう。`[DIAG-PERF]` の rAF 間隔の最大値が秒単位ならメインスレッド停止、`standard.export.video.syncSeek` の繰り返しならデコード遅れ→ずれ補正シークの連鎖。どちらかで対策を分ける。
 - **注意**: 13-337（開始前 warmup の 4 秒待ち）は先頭 1 コマの異常で、この静止の原因ではない。
+- **関連**: 60fps のまま書き出す選択肢は 13-339 で追加（この静止の原因調査とは別。30fps 書き出しの経路は変えていない）。
+
+### 13-339. 書き出しフレームレートの選択（30fps 標準 / 60fps なめらか）: 60fps は壁時計の半速ペーシングで書き出す【standard 限定】
+
+- **ファイル**: `src/utils/exportFrameRate.ts`（新規・純ロジック）, `src/utils/videoFrameRateProbe.ts`（新規・MP4/MOV の fps 判定）, `src/hooks/useHasHighFrameRateSource.ts`（新規）, `src/stores/canvasStore.ts`, `src/stores/projectStore.ts`, `src/utils/indexedDB.ts`, `src/hooks/useAutoSave.ts`, `src/components/sections/PreviewSection.tsx`, `src/components/TurtleVideo.tsx`, `src/app/appFlavorUi.ts`, `src/utils/playbackSpeed.ts`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/flavors/standard/export/exportEngine.ts`, `src/hooks/export-strategies/types.ts`, `src/utils/exportDiagnostics.ts`, `src/components/modals/SettingsModal.tsx`, `src/constants/sectionHelp.ts`, テスト（`exportFrameRate` / `videoFrameRateProbe` / `exportFrameRatePersistence` / `standardPreviewEngine` / `previewSectionActionButtons` / `exportDiagnostics`）
+- **要件**: 普段は 30fps。60fps の素材のときだけ 60fps で書き出したい。設定は「動画出力オプション」の「フレームレート」（30fps（標準）／60fps（なめらか））。自動では切り替えず、60fps 相当（50fps 以上）の素材があるときだけ提案文を出す。60fps 選択中は見出しに「60fps」バッジ。作品ごとに保存（`ProjectData.exportFrameRate`・任意・旧データは 30）、一括クリアで 30 に戻す。キャプションのみ書き出しと apple-safari では出さない（常に 30fps）。
+- **なぜ半速か**: 13-204 の取り込み判定は出力 1 コマに rAF 約 2 回を要する。60Hz 画面で 60fps をそのまま進めると rAF が 1 コマ 1 回になり、重複が 8〜9% 出た（13-338 の検証）。タイムラインの壁時計 dilation 除数と動画の playbackRate を倍率 2 で割ると、1 コマ rAF 2 回・1 秒あたりのデコード/エンコード量は 30fps と同じになる（書き出し時間は約 2 倍）。実機（ヘッド付き Chrome・60fps 画面録画 36 秒）で 60.001fps・2182/2182 コマ・重複 12 枚（0.55%）・DIAG-215 正常・所要 73.9 秒。
+- **対策（流れ）**:
+  - `startEngine(…, true)` の冒頭で `canvasStore.exportFrameRate` を読み、`resolveSupportedExportFrameRate` で決める。30 は即決（従来どおり・await なし）。60 は `VideoEncoder.isConfigSupported(avc1.4d002a, framerate 60)` が通れば 60、通らない・API 無し・iOS は 30 に戻す（`standard.export.frameRate.selected` / `.fallback`）。
+  - 決めた値を `exportFpsRef` / `exportPacingFactorRef` に入れ、書き出し専用の `FPS` 参照（フレーム番号・`resolveExportDuration`・境界待機のアンカー・許容差 1.5/fps・終端判定・フレーム駆動）をすべてこれに置換。プレビューは常に `FPS` / 倍率 1。
+  - 壁時計 dilation は `wallDivisor * pacing`、active 動画の rate は `resolveVideoElementPlaybackRateForContext(…, pacing)`（倍速 1→0.5・等倍 0.5・スロー 0.5→0.25）、2 画面 peer は `peerSpeed / (divisor * pacing)`。`applyVideoElementCatchUpPlaybackRate` の下限を 0.125 に下げた（peer をスロー側へ寄せる補正が 0.25 で頭打ちになるため。プレビューの rate は 0.47 未満にならない）。
+  - `startWebCodecsExport` の第 6 引数 `{ frameRate }` で export 側へ渡し、エンコーダ framerate・タイムスタンプ・キーフレーム計画（2 秒＝120 コマ）・ビットレート（60fps は 1.5 倍）・DIAG ログに使う。muxer は既定 timescale 57600（60 の倍数）のまま。
+- **注意**:
+  - 60fps は音声を事前レンダリング（OfflineAudioContext）できたときだけ成立する。実時間録音（track/script processor）へ落ちると尺 2 倍・テンポ半分になるため、`exportFps > FPS` かつ `pre-rendered` 以外なら書き出しを止めて 30fps を案内する。
+  - 開始前 warmup（13-337）の許容 0.02 秒は 60fps では約 1.2 コマ。音声とのずれは 20ms 以下なのでそのままにした。
+  - DIAG-215 の「描画実効」は壁時計あたりの値なので、60fps では約 30fps が正常（要約に「目標 30fps = 60fps を 2倍の時間で描画」と出す）。
+  - 素材 fps は moov の mdhd timescale × stts サンプル数 ÷ 総尺（断片化 MP4 は trex）。moov が末尾でもトップレベル箱を飛び石で読むだけで全体は読まない。WebM などは null（提案を出さないだけ）。

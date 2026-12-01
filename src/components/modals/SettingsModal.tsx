@@ -39,7 +39,6 @@ import { useUpdateStore } from '../../stores/updateStore';
 import { useCanvasStore, type ExportQuality } from '../../stores/canvasStore';
 import type { LogEntry } from '../../stores';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
-import { FPS } from '../../constants';
 import { getEndrollDuration } from '../../utils/endrollOverlay';
 import { buildProjectDiagnostics } from '../../utils/projectDiagnostics';
 
@@ -529,7 +528,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
         width: canvas.exportWidth,
         height: canvas.exportHeight,
         orientation: canvas.aspectRatio,
-        fps: FPS,
+        // 書き出しフレームレート（動画出力オプションで選んだ値）。60fps は standard だけが使い、
+        // apple-safari は保存値が 60 でも常に 30fps で書き出す
+        fps: uiCapabilities.supportsExportFrameRateSelection ? canvas.exportFrameRate : 30,
       },
       appVersion: APP_VERSION,
     });

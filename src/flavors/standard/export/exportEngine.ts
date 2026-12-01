@@ -10,6 +10,11 @@
  */
 import { useState, useRef, useCallback } from 'react';
 import { FPS, computeStandardExportVideoBitrate } from '../../../constants';
+import {
+  normalizeExportFrameRate,
+  resolveExportWallPacingFactor,
+  scaleExportVideoBitrateForFrameRate,
+} from '../../../utils/exportFrameRate';
 import { applyExportCanvasSize, useCanvasStore } from '../../../stores/canvasStore';
 import * as Mp4Muxer from 'mp4-muxer';
 import type { AudioTrack, NarrationClip } from '../../../types';
@@ -1706,6 +1711,9 @@ export function createUseExport(config: UseExportRuntimeConfig) {
 
         const outputOptions = normalizeExportOutputOptions(startOptions?.output);
         const isCaptionLayer = outputOptions.contentMode === 'caption-layer';
+        // 書き出しフレームレート。完成動画だけが 60fps を選べる（preview 側が壁時計ペーシングを
+        // 同じ値で決めて渡す）。キャプションのみは従来どおり 30fps（オフライン encode 側の既定）。
+        const exportFps: number = isCaptionLayer ? FPS : normalizeExportFrameRate(startOptions?.frameRate);
 
         // キャプションのみは masterDest（音声）不要。完成動画は従来どおり両方必須。
         if (!canvasRef.current || (!isCaptionLayer && !masterDestRef.current)) {
@@ -1720,7 +1728,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
         logInfo('エクスポートを開始', {
           previewWidth: canvasRef.current.width,
           previewHeight: canvasRef.current.height,
-          fps: FPS,
+          fps: exportFps,
           contentMode: outputOptions.contentMode,
           captionLayerFormat: outputOptions.captionLayerFormat,
         });
@@ -2021,7 +2029,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
 
         // ============================================================
         const resolvedExportDuration = audioSources
-          ? resolveExportDuration(audioSources.totalDuration, FPS)
+          ? resolveExportDuration(audioSources.totalDuration, exportFps)
           : null;
         updatePreparationStep(audioSources, 2);
 
@@ -2199,11 +2207,16 @@ export function createUseExport(config: UseExportRuntimeConfig) {
           const { width, height } = applyExportCanvasSize(canvas, exportWidth, exportHeight);
 
           // カット直後のブロックノイズ対策で、standard は下限 10 Mbps へ底上げする（13-330）
-          const exportVideoBitrate = computeStandardExportVideoBitrate(width, height);
+          // 60fps は 1 コマあたりの量が半分になるため 1.5 倍にする（30fps は従来値のまま）
+          const exportVideoBitrate = scaleExportVideoBitrateForFrameRate(
+            computeStandardExportVideoBitrate(width, height),
+            exportFps,
+          );
           logInfo('エクスポート用キャンバスサイズへ切替', {
             width,
             height,
             bitrate: exportVideoBitrate,
+            fps: exportFps,
           });
 
           const strategyOrder = config.resolveExportStrategyOrder({
@@ -2263,7 +2276,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                   recorderRef,
                 },
                 exportConfig: {
-                  fps: FPS,
+                  fps: exportFps,
                   videoBitrate: exportVideoBitrate,
                 },
                 supportedMediaRecorderProfile,
@@ -2364,7 +2377,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
             width,
             height,
             bitrate: exportVideoBitrate,
-            framerate: FPS,
+            framerate: exportFps,
             preferQuantizer: useManualCanvasFrames,
           });
           let effectiveEncoderConfig = resolvedEncoderConfig;
@@ -2383,7 +2396,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                 width,
                 height,
                 bitrate: exportVideoBitrate,
-                framerate: FPS,
+                framerate: exportFps,
                 preferQuantizer: false,
               });
               try {
@@ -2394,7 +2407,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                   width,
                   height,
                   bitrate: exportVideoBitrate,
-                  framerate: FPS,
+                  framerate: exportFps,
                 });
                 videoEncoder.configure(baselineConfig);
                 effectiveEncoderConfig = {
@@ -2409,7 +2422,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                 width,
                 height,
                 bitrate: exportVideoBitrate,
-                framerate: FPS,
+                framerate: exportFps,
               });
               videoEncoder.configure(baselineConfig);
               effectiveEncoderConfig = {
@@ -2423,7 +2436,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
           if (effectiveEncoderConfig.usesQuantizer) {
             adaptiveQuantizer = createExportAdaptiveQuantizer({
               targetBitrate: exportVideoBitrate,
-              fps: FPS,
+              fps: exportFps,
             });
           }
           useLogStore.getState().info('RENDER', 'VideoEncoder 設定を決定', {
@@ -2633,6 +2646,19 @@ export function createUseExport(config: UseExportRuntimeConfig) {
             willUseTrackProcessor: webCodecsAudioCaptureStrategy === 'track-processor',
           });
 
+          // 60fps はタイムラインと動画を壁時計の半分の速さで進める（exportFrameRate.ts）。
+          // 実時間で録る音声（track-processor / script-processor）は尺が 2 倍・テンポ半分になるため、
+          // 事前レンダリングできなかったときは壊れた動画を作らずに止め、30fps での書き出しを案内する。
+          if (exportFps > FPS && webCodecsAudioCaptureStrategy !== 'pre-rendered') {
+            logWarn('standard.export.frameRate.audioUnavailable', {
+              fps: exportFps,
+              audioCaptureStrategy: webCodecsAudioCaptureStrategy,
+            });
+            throw new Error(
+              '60fps の書き出しで音声の準備に失敗しました。動画出力オプションのフレームレートを 30fps にして書き出し直してください。',
+            );
+          }
+
           // 4. ストリームの取得と処理
           let videoReader: ReadableStreamDefaultReader<VideoFrame> | null = null;
           let audioReader: ReadableStreamDefaultReader<AudioData> | null = null;
@@ -2653,7 +2679,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
               forceToEnd: forceToEnd || completionRequestedRef.current,
               renderedFrameIndex,
               renderedPlaybackTimeSec,
-              fps: FPS,
+              fps: exportFps,
             });
           };
           const pumpCanvasFrames = (forceToEnd: boolean) => {
@@ -2665,7 +2691,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
             }
             let needed = targetFrameCount - requestedCanvasFrames;
             if (needed <= 0) return;
-            const burst = forceToEnd ? needed : Math.min(needed, Math.max(1, Math.ceil(FPS / 2)));
+            const burst = forceToEnd ? needed : Math.min(needed, Math.max(1, Math.ceil(exportFps / 2)));
             for (let i = 0; i < burst; i++) {
               requestCanvasFrame();
             }
@@ -2675,7 +2701,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
             if (!trackProcessorCtor) {
               throw new Error('TrackProcessorの初期化に失敗しました');
             }
-            const autoCanvasStream = canvas.captureStream(FPS);
+            const autoCanvasStream = canvas.captureStream(exportFps);
             let selectedCanvasStream: MediaStream = autoCanvasStream;
             let videoTrack = selectedCanvasStream.getVideoTracks()[0];
             if (!videoTrack) throw new Error('No video track found');
@@ -3040,7 +3066,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
 
           const processVideoWithTrackProcessor = async () => {
             let frameIndex = 0;
-            const isKeyFrame = (index: number) => index === 0 || index % FPS === 0;
+            const isKeyFrame = (index: number) => index === 0 || index % exportFps === 0;
 
             try {
               while (!signal.aborted) {
@@ -3090,10 +3116,10 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                     // そのため、フレーム順序ベースの決定的なタイムスタンプへ揃えつつ、
                     // 総尺は生のタイムライン値へ一致させる。
                     const frameTiming = resolvedExportDuration
-                      ? getExportFrameTiming(resolvedExportDuration, FPS, frameIndex)
+                      ? getExportFrameTiming(resolvedExportDuration, exportFps, frameIndex)
                       : {
-                          timestampUs: Math.round(frameIndex * (1e6 / FPS)),
-                          durationUs: Math.round(1e6 / FPS),
+                          timestampUs: Math.round(frameIndex * (1e6 / exportFps)),
+                          durationUs: Math.round(1e6 / exportFps),
                         };
                     encodedVideoEndUs = Math.max(
                       encodedVideoEndUs,
@@ -3134,10 +3160,10 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                   await waitForVideoEncoderQueueDrain(VIDEO_ENCODE_QUEUE_SOFT_LIMIT);
                   if (signal.aborted || videoEncoder.state !== 'configured') break;
                   const frameTiming = resolvedExportDuration
-                    ? getExportFrameTiming(resolvedExportDuration, FPS, frameIndex)
+                    ? getExportFrameTiming(resolvedExportDuration, exportFps, frameIndex)
                     : {
-                        timestampUs: Math.round(frameIndex * (1e6 / FPS)),
-                        durationUs: Math.round(1e6 / FPS),
+                        timestampUs: Math.round(frameIndex * (1e6 / exportFps)),
+                        durationUs: Math.round(1e6 / exportFps),
                       };
                   encodedVideoEndUs = Math.max(
                     encodedVideoEndUs,
@@ -3176,13 +3202,13 @@ export function createUseExport(config: UseExportRuntimeConfig) {
             // 定期キーフレームを避ける。この経路のフレーム i はタイムライン時刻 timestamp_i で
             // 描いたスロットなので、切り替え・フェード区間を事前に正確に求められる。
             const cutFrameIndices = audioSources && resolvedExportDuration
-              ? computeExportCutFrameIndices(audioSources.mediaItems, resolvedExportDuration, FPS)
+              ? computeExportCutFrameIndices(audioSources.mediaItems, resolvedExportDuration, exportFps)
               : [];
             const avoidRanges = audioSources && resolvedExportDuration
-              ? computeExportKeyframeAvoidRanges(audioSources.mediaItems, resolvedExportDuration, FPS)
+              ? computeExportKeyframeAvoidRanges(audioSources.mediaItems, resolvedExportDuration, exportFps)
               : [];
             const isKeyFrame = createExportKeyframeDecider({
-              fps: FPS,
+              fps: exportFps,
               cutFrameIndices,
               avoidRanges,
             });
@@ -3233,10 +3259,10 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                       break;
                     }
                     const frameTiming = resolvedExportDuration
-                      ? getExportFrameTiming(resolvedExportDuration, FPS, frameIndex)
+                      ? getExportFrameTiming(resolvedExportDuration, exportFps, frameIndex)
                       : {
-                          timestampUs: Math.round(frameIndex * (1e6 / FPS)),
-                          durationUs: Math.round(1e6 / FPS),
+                          timestampUs: Math.round(frameIndex * (1e6 / exportFps)),
+                          durationUs: Math.round(1e6 / exportFps),
                         };
                     encodedVideoEndUs = Math.max(
                       encodedVideoEndUs,
@@ -3622,7 +3648,8 @@ export function createUseExport(config: UseExportRuntimeConfig) {
               lastRenderedFrameIndex: renderStats?.lastRenderedFrameIndex ?? null,
               elapsedWallClockSec,
               totalDurationSec: exportDurationSec ?? 0,
-              fps: FPS,
+              fps: exportFps,
+              wallPacingFactor: resolveExportWallPacingFactor(exportFps),
             };
             const diagnosis = diagnoseExportFrameFlow(flowSnapshot);
             const payload = {
@@ -3645,7 +3672,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
               skippedFrames: renderStats?.skippedFrames ?? null,
               elapsedWallClockSec: Number(elapsedWallClockSec.toFixed(2)),
               totalDurationSec: exportDurationSec ?? 0,
-              fps: FPS,
+              fps: exportFps,
               captureMode: useManualCanvasFrames ? 'manual-canvas' : 'track-processor',
             };
             if (diagnosis.verdict === 'healthy') {
@@ -3664,7 +3691,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
             // ============================================================
             const profile = audioSources?.getFrameProfile?.();
             if (profile) {
-              const bottleneck = classifyExportBottleneck(profile, FPS);
+              const bottleneck = classifyExportBottleneck(profile, exportFps);
               const perfPayload = {
                 bottleneck,
                 summary: profile.summary,
@@ -3696,7 +3723,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
                 tickGapMaxMs: Number(profile.tickGap.maxMs.toFixed(2)),
                 canvasWidth: width,
                 canvasHeight: height,
-                fps: FPS,
+                fps: exportFps,
               };
               if (bottleneck === 'healthy') {
                 logInfo('[DIAG-PERF] フレーム処理時間 正常', perfPayload);
@@ -3841,16 +3868,16 @@ export function createUseExport(config: UseExportRuntimeConfig) {
           const actualMuxFrameRate = muxDurationSummary?.videoFrameRate ?? null;
           const frameRateDiff = actualMuxFrameRate === null
             ? null
-            : Math.abs(actualMuxFrameRate - FPS);
+            : Math.abs(actualMuxFrameRate - exportFps);
           const frameRatePayload = {
-            expectedFrameRate: FPS,
+            expectedFrameRate: exportFps,
             actualMuxFrameRate,
             difference: frameRateDiff,
           };
           if (frameRateDiff !== null && frameRateDiff > 0.05) {
-            logWarn('[DIAG-FPS] mux後の代表FPSが固定30fpsと一致しません', frameRatePayload);
+            logWarn(`[DIAG-FPS] mux後の代表FPSが固定${exportFps}fpsと一致しません`, frameRatePayload);
           } else {
-            logInfo('[DIAG-FPS] mux後の固定30fps確認', frameRatePayload);
+            logInfo(`[DIAG-FPS] mux後の固定${exportFps}fps確認`, frameRatePayload);
           }
 
           // 解像度検証: エンコーダー / muxer には width / height を設定済みなので、
@@ -4003,7 +4030,7 @@ export function createUseExport(config: UseExportRuntimeConfig) {
               muxedAudioEndUs,
               encodedVideoEndUs,
               exportDurationUs: Number.isFinite(exportDurationUs) ? exportDurationUs : null,
-              expectedFrameRate: FPS,
+              expectedFrameRate: exportFps,
               actualMuxFrameRate,
               audioDataPresent: audioEncoderOutputChunks > 0,
               offlineAudioDone,

@@ -40,6 +40,33 @@ describe('diagnoseExportFrameFlow', () => {
     expect(result.renderCoverageRatio).toBeCloseTo(1, 5);
   });
 
+  it('60fps の半速ペーシングでは、要約の目標を壁時計あたり 30fps として書く', () => {
+    const result = diagnoseExportFrameFlow(baseSnapshot({
+      submittedFrames: 1200,
+      distinctRenderedFrames: 1200,
+      expectedVideoFrames: 1200,
+      lastRenderedFrameIndex: 1199,
+      elapsedWallClockSec: 40,
+      fps: 60,
+      wallPacingFactor: 2,
+    }));
+    expect(result.verdict).toBe('healthy');
+    expect(result.effectiveRenderFps).toBeCloseTo(30, 1);
+    expect(result.summary).toContain('目標 30fps = 60fps を 2倍の時間で描画');
+    // 止まって見える秒数は出力 fps で数える（壁時計ではなく動画の秒数）
+    expect(diagnoseExportFrameFlow(baseSnapshot({
+      submittedFrames: 1200,
+      distinctRenderedFrames: 1140,
+      expectedVideoFrames: 1200,
+      fps: 60,
+      wallPacingFactor: 2,
+    })).estimatedFrozenSec).toBeCloseTo(1, 5);
+  });
+
+  it('ペーシング倍率が無い（30fps）ときの要約は従来どおり', () => {
+    expect(diagnoseExportFrameFlow(baseSnapshot()).summary).toContain('（目標 30fps）');
+  });
+
   it('描画が追いつかず複製投入した場合は duplicate-submission', () => {
     // 600 枚投入したが実際に描けたのは 400 枚 → 200 枚が同じ画の使い回し
     const result = diagnoseExportFrameFlow(

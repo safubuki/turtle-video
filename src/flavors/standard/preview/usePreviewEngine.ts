@@ -13,6 +13,7 @@ import { useCallback, useRef, type MutableRefObject } from 'react';
 
 import {
   FPS,
+  computeStandardExportVideoBitrate,
 } from '../../../constants';
 import {
   captureCaptionFreeSnapshot,
@@ -56,6 +57,13 @@ import {
 import { shouldPublishPreviewUiTime } from '../../../utils/previewUiTime';
 import { PREVIEW_AUDIO_CLIP_GAIN_SMOOTHING_SEC } from '../../../utils/audioFadeCurve';
 import { attachExportMediaTrace } from '../../../utils/exportMediaTrace';
+import {
+  DEFAULT_EXPORT_FRAME_RATE,
+  normalizeExportFrameRate,
+  resolveSupportedExportFrameRate,
+  scaleExportVideoBitrateForFrameRate,
+  type ResolvedExportFrameRate,
+} from '../../../utils/exportFrameRate';
 import {
   applyVideoElementCatchUpPlaybackRate,
   applyVideoElementPlaybackRate,
@@ -1406,6 +1414,11 @@ export function usePreviewEngine({
   // 倍速 export: 映像は 1x 連続再生し、タイムラインだけ wall/speed で進める（seek 駆動は静止画化するため不採用）。
   const exportTimelineSecRef = useRef(0);
   const exportLastWallNowMsRef = useRef<number | null>(null);
+  // 書き出しフレームレート（30fps 標準 / 60fps なめらか）と壁時計ペーシング倍率。書き出し開始で決める。
+  // 60fps はタイムラインと動画を壁時計の半分の速さで進め、出力 1 コマに rAF 2 回を確保する（exportFrameRate.ts）。
+  // 書き出し中（_isExporting / isExportMode）だけ読む。プレビューは常に FPS / 倍率 1。
+  const exportFpsRef = useRef<number>(FPS);
+  const exportPacingFactorRef = useRef(1);
   const frameDrivenExportSubmittedCountRef = useRef(0);
   const frameDrivenExportLastRenderedCountRef = useRef<number | null>(null);
   // フレーム駆動ウォッチドッグ: 投入数が進まないまま停滞したら壁時計へフォールバックする。
@@ -2443,6 +2456,7 @@ export function usePreviewEngine({
                   activeEl,
                   resolveVideoCatchUpRateFor(activeEl, {
                     isExporting: _isExporting,
+                    exportPacingFactor: _isExporting ? exportPacingFactorRef.current : 1,
                     // なめらか接続の区間では段の速さ（それ以外は設定速度）
                     playbackSpeed: resolveItemPlaybackSpeedAtLocalTime(activeItem, localTime),
                     videoCurrentTime: activeEl.currentTime,
@@ -2696,7 +2710,7 @@ export function usePreviewEngine({
                 isIosSafari: platformCapabilities.isIosSafari,
                 isLastTimelineItem,
                 nextItemType: activeGroupNextItemType,
-                fps: FPS,
+                fps: _isExporting ? exportFpsRef.current : FPS,
               });
 
               const shouldHoldForAndroidPreviewNotDrawable = isAndroidPreviewPlayback
@@ -3111,6 +3125,7 @@ export function usePreviewEngine({
                   videoEl,
                   resolveVideoCatchUpRateFor(videoEl, {
                     isExporting: _isExporting,
+                    exportPacingFactor: _isExporting ? exportPacingFactorRef.current : 1,
                     playbackSpeed: resolveItemPlaybackSpeedAtLocalTime(conf, localTime),
                     videoCurrentTime: videoEl.currentTime,
                     targetSourceTime: targetTime,
@@ -3179,7 +3194,7 @@ export function usePreviewEngine({
                   isIosSafari: platformCapabilities.isIosSafari,
                   isLastTimelineItem: isActiveGroupLast,
                   nextItemType: activeGroupNextItemType,
-                  fps: FPS,
+                  fps: _isExporting ? exportFpsRef.current : FPS,
                 });
 
                 const shouldUseExportFallbackSeek =
@@ -3918,7 +3933,7 @@ export function usePreviewEngine({
                   }
                   applyVideoElementCatchUpPlaybackRate(
                     peerVideoEl,
-                    (peerSpeed / exportWallDivisor) * peerSync.rateFactor,
+                    (peerSpeed / (exportWallDivisor * exportPacingFactorRef.current)) * peerSync.rateFactor,
                   );
                 } else {
                   applyVideoElementCatchUpPlaybackRate(
@@ -4207,12 +4222,12 @@ export function usePreviewEngine({
           _isExporting,
         );
         const currentCaptionSettings = captionSettingsRef.current;
-        const exportFrameIndex = _isExporting ? Math.max(0, Math.floor(time * FPS + 1e-9)) : null;
+        const exportFrameIndex = _isExporting ? Math.max(0, Math.floor(time * exportFpsRef.current + 1e-9)) : null;
         const exportDurationAlignment = _isExporting
-          ? resolveExportDuration(totalDurationRef.current, FPS)
+          ? resolveExportDuration(totalDurationRef.current, exportFpsRef.current)
           : null;
         const exportFrameTiming = (_isExporting && exportDurationAlignment && exportFrameIndex !== null && exportFrameIndex < exportDurationAlignment.frameCount)
-          ? getExportFrameTiming(exportDurationAlignment, FPS, exportFrameIndex)
+          ? getExportFrameTiming(exportDurationAlignment, exportFpsRef.current, exportFrameIndex)
           : null;
         // === クリップ間トランジション描画（standard 限定機能） ===
         // ディゾルブ: 前後クリップを d 秒重ね、そのぶん短縮された timelineRanges 上で描画する
@@ -5384,7 +5399,7 @@ export function usePreviewEngine({
         if (stall.stalled) {
           frameDrivenExportForcedWallClockRef.current = true;
           // 壁時計をフレーム駆動の到達点から連続させ、既に投入済みのフレーム分を巻き戻さない。
-          const resumedTimelineSec = submittedFrameCount / FPS;
+          const resumedTimelineSec = submittedFrameCount / exportFpsRef.current;
           startTimeRef.current = now - resumedTimelineSec * 1000;
           exportTimelineSecRef.current = resumedTimelineSec;
           exportLastWallNowMsRef.current = now;
@@ -5409,7 +5424,7 @@ export function usePreviewEngine({
         elapsed = resolveFrameDrivenExportTimeSec({
           wallClockTimeSec: (now - startTimeRef.current) / 1000,
           submittedFrameCount,
-          fps: FPS,
+          fps: exportFpsRef.current,
           enabled: true,
         });
       } else if (isExportMode) {
@@ -5440,7 +5455,11 @@ export function usePreviewEngine({
             activeItemForClock,
             activeForClock?.localTime,
           );
-          exportTimelineSecRef.current += wallDeltaToExportTimelineDelta(wallDeltaSec, wallDivisor);
+          // 60fps 書き出しはペーシング倍率（2）でさらに割り、タイムラインを壁時計の半分の速さで進める
+          exportTimelineSecRef.current += wallDeltaToExportTimelineDelta(
+            wallDeltaSec,
+            wallDivisor * exportPacingFactorRef.current,
+          );
           elapsed = exportTimelineSecRef.current;
         }
       } else {
@@ -5511,12 +5530,12 @@ export function usePreviewEngine({
         reqIdRef.current = requestAnimationFrame(() => loop(isExportMode, myLoopId));
         return;
       }
-      const exportDurationAlignment = isExportMode ? resolveExportDuration(totalDuration, FPS) : null;
+      const exportDurationAlignment = isExportMode ? resolveExportDuration(totalDuration, exportFpsRef.current) : null;
       const exportFrameIndex = isExportMode && exportDurationAlignment !== null && exportDurationAlignment.frameCount > 0
-        ? Math.min(exportDurationAlignment.frameCount - 1, Math.max(0, Math.floor(clampedElapsed * FPS + 1e-9)))
+        ? Math.min(exportDurationAlignment.frameCount - 1, Math.max(0, Math.floor(clampedElapsed * exportFpsRef.current + 1e-9)))
         : null;
       const exportFrameTiming = isExportMode && exportDurationAlignment && exportFrameIndex !== null
-        ? getExportFrameTiming(exportDurationAlignment, FPS, exportFrameIndex)
+        ? getExportFrameTiming(exportDurationAlignment, exportFpsRef.current, exportFrameIndex)
         : null;
       const globalTimeSec = exportFrameTiming ? (exportFrameTiming.timestampUs / 1e6) : clampedElapsed;
       const renderTimeSec = toDisplayTime(globalTimeSec);
@@ -6145,7 +6164,7 @@ export function usePreviewEngine({
               }),
               resolveItemPlaybackSpeedAtLocalTime(activeItem, resolvedSegment.localTime),
             ),
-            1.5 / FPS,
+            1.5 / exportFpsRef.current,
           );
           const stalledForMs = existingStall?.key === boundaryKey
             ? Math.max(0, now - existingStall.startedAtMs)
@@ -6173,7 +6192,7 @@ export function usePreviewEngine({
               const boundaryStartSec = Math.max(0, renderTimeSec - resolvedSegment.localTime);
               let anchorFrameIndex = Math.min(
                 exportDurationAlignment.frameCount - 1,
-                Math.max(0, Math.ceil(boundaryStartSec * FPS - 1e-9)),
+                Math.max(0, Math.ceil(boundaryStartSec * exportFpsRef.current - 1e-9)),
               );
               // CFR timestamp は 33,333us の整数刻みなので、5.000s 境界に対する index=150 が
               // 4.999950s になる場合がある。実 timestamp が境界以上になる最初の slot まで進める。
@@ -6181,18 +6200,18 @@ export function usePreviewEngine({
                 anchorFrameIndex < exportDurationAlignment.frameCount - 1
                 && getExportFrameTiming(
                   exportDurationAlignment,
-                  FPS,
+                  exportFpsRef.current,
                   anchorFrameIndex,
                 ).timestampUs + 1 < boundaryStartSec * 1e6
               ) {
                 anchorFrameIndex += 1;
               }
-              const anchorTimelineSec = anchorFrameIndex / FPS;
+              const anchorTimelineSec = anchorFrameIndex / exportFpsRef.current;
               exportTimelineSecRef.current = anchorTimelineSec;
               exportLastWallNowMsRef.current = now;
               const anchorTiming = getExportFrameTiming(
                 exportDurationAlignment,
-                FPS,
+                exportFpsRef.current,
                 anchorFrameIndex,
               );
               const anchorDisplayTimeSec = anchorTiming.timestampUs / 1e6;
@@ -6375,7 +6394,7 @@ export function usePreviewEngine({
             || (
               Number.isFinite(exportVideoTrimEnd)
               && Number.isFinite(activeExportVideoElement.currentTime)
-              && activeExportVideoElement.currentTime >= (exportVideoTrimEnd as number) - (1 / FPS + 0.005)
+              && activeExportVideoElement.currentTime >= (exportVideoTrimEnd as number) - (1 / exportFpsRef.current + 0.005)
             )
           ),
         );
@@ -6569,6 +6588,41 @@ export function usePreviewEngine({
         }
       }
 
+      // 書き出しフレームレートを決める。30fps はエンコーダ確認を挟まず従来どおり即決する。
+      // 60fps はエンコーダが 60fps の H.264 を扱えるか確かめ、扱えなければ 30fps に戻す。
+      if (isExportMode) {
+        const canvasState = useCanvasStore.getState();
+        const requestedFrameRate = normalizeExportFrameRate(canvasState.exportFrameRate);
+        const resolvedFrameRate: ResolvedExportFrameRate = requestedFrameRate === DEFAULT_EXPORT_FRAME_RATE
+          ? { requested: requestedFrameRate, fps: DEFAULT_EXPORT_FRAME_RATE, pacingFactor: 1, fallbackReason: null }
+          : await resolveSupportedExportFrameRate({
+            requested: requestedFrameRate,
+            width: canvasState.exportWidth,
+            height: canvasState.exportHeight,
+            bitrate: scaleExportVideoBitrateForFrameRate(
+              computeStandardExportVideoBitrate(canvasState.exportWidth, canvasState.exportHeight),
+              requestedFrameRate,
+            ),
+            isIosSafari: platformCapabilities.isIosSafari,
+          });
+        exportFpsRef.current = resolvedFrameRate.fps;
+        exportPacingFactorRef.current = resolvedFrameRate.pacingFactor;
+        const frameRateLogDetails = {
+          requestedFps: resolvedFrameRate.requested,
+          fps: resolvedFrameRate.fps,
+          pacingFactor: resolvedFrameRate.pacingFactor,
+          fallbackReason: resolvedFrameRate.fallbackReason,
+        };
+        if (resolvedFrameRate.fallbackReason) {
+          logWarn('RENDER', 'standard.export.frameRate.fallback', frameRateLogDetails);
+        } else {
+          logInfo('RENDER', 'standard.export.frameRate.selected', frameRateLogDetails);
+        }
+      } else {
+        exportFpsRef.current = FPS;
+        exportPacingFactorRef.current = 1;
+      }
+
       const myLoopId = loopIdRef.current;
       logDebug('RENDER', 'ループID取得', { myLoopId });
       const exportSessionId = isExportMode ? createPreviewExportSessionId() : null;
@@ -6595,6 +6649,8 @@ export function usePreviewEngine({
         exportLastWallNowMsRef.current = null;
         logInfo('RENDER', 'standard.export.pacing.selected', {
           mode: frameDrivenExportEnabledRef.current ? 'video-frame-driven' : 'wall-clock-dilated',
+          fps: exportFpsRef.current,
+          pacingFactor: exportPacingFactorRef.current,
           fromTime,
           mediaItemCount: mediaItemsRef.current.length,
           hasVideo: mediaItemsRef.current.some((item) => item.type === 'video'),
@@ -7481,6 +7537,8 @@ export function usePreviewEngine({
               loop(isExportMode, myLoopId);
             },
           },
+          // 書き出しフレームレート（エンコーダ・タイムスタンプ・キーフレーム間隔に使う）
+          { frameRate: exportFpsRef.current },
         );
       } else {
         loop(isExportMode, myLoopId);

@@ -19,6 +19,7 @@ import type {
 } from '../types';
 import type { PlatformCapabilities } from '../utils/platform';
 import { DEFAULT_VIDEO_TITLE_SETTINGS } from '../utils/videoTitle';
+import { useCanvasStore } from '../stores/canvasStore';
 
 const TEST_PREVIEW_START_SETTLE_MS = 60;
 
@@ -231,6 +232,7 @@ describe('standard preview engine', () => {
     const stopWebCodecsExport = vi.fn();
     const completeWebCodecsExport = vi.fn();
     const logInfo = vi.fn();
+    const logWarn = vi.fn();
     const primePreviewAudioOnlyTracksAtTimeSpy =
       options?.primePreviewAudioOnlyTracksAtTime ?? vi.fn<(playbackTime: number) => void>();
     const totalDurationRef = createRef(
@@ -333,7 +335,7 @@ describe('standard preview engine', () => {
         stopWebCodecsExport,
         completeWebCodecsExport,
         logInfo,
-        logWarn: vi.fn(),
+        logWarn,
         logDebug: vi.fn(),
       }),
     );
@@ -355,6 +357,7 @@ describe('standard preview engine', () => {
       stopWebCodecsExport,
       completeWebCodecsExport,
       logInfo,
+      logWarn,
       primePreviewAudioOnlyTracksAtTime: primePreviewAudioOnlyTracksAtTimeSpy,
       hook,
     };
@@ -2640,6 +2643,111 @@ describe('standard preview engine', () => {
 
     expect(completeWebCodecsExport).toHaveBeenCalledTimes(1);
     expect(stopWebCodecsExport).not.toHaveBeenCalled();
+  });
+
+  describe('書き出しフレームレート（30fps 標準 / 60fps なめらか）', () => {
+    const setupFrameRateExport = () => {
+      const mediaItem = createVideoItem({ id: 'video-1', duration: 6, trimStart: 0, trimEnd: 6 });
+      const videoElement = createMockVideoElement();
+      videoElement.readyState = 3;
+      videoElement.seeking = false;
+      videoElement.paused = false;
+      (videoElement as unknown as { playbackRate: number }).playbackRate = 1;
+      const canvas = {
+        getContext: vi.fn(() => createMockCanvasContext()),
+      } as unknown as HTMLCanvasElement;
+      const clock = { nowMs: 0 };
+      vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+      const harness = setupPreviewEngineHarness({
+        mediaItems: [mediaItem],
+        mediaElements: {
+          [mediaItem.id]: videoElement as unknown as HTMLVideoElement,
+        },
+        totalDuration: 6,
+        canvas,
+        enableWebCodecsExport: true,
+      });
+      return { ...harness, videoElement, clock };
+    };
+
+    afterEach(() => {
+      useCanvasStore.getState().setExportFrameRate(30);
+      vi.unstubAllGlobals();
+    });
+
+    it('30fps（既定）はエンコーダ確認をせず frameRate 30 を渡し、壁時計どおりに終端へ着く', async () => {
+      const isConfigSupported = vi.fn().mockResolvedValue({ supported: true });
+      vi.stubGlobal('VideoEncoder', { isConfigSupported });
+      const { hook, loopIdRef, startWebCodecsExport, completeWebCodecsExport, clock } = setupFrameRateExport();
+
+      const startPromise = hook.result.current.startEngine(0, true);
+      await vi.advanceTimersByTimeAsync(350);
+      await startPromise;
+
+      expect(isConfigSupported).not.toHaveBeenCalled();
+      expect(startWebCodecsExport.mock.calls[0]?.[5]).toEqual({ frameRate: 30 });
+      startWebCodecsExport.mock.calls[0]?.[4]?.onAudioPreRenderComplete?.();
+      completeWebCodecsExport.mockClear();
+
+      clock.nowMs = 6000;
+      hook.result.current.loop(true, loopIdRef.current);
+      expect(completeWebCodecsExport).toHaveBeenCalledTimes(1);
+    });
+
+    it('60fps は frameRate 60 を渡し、タイムラインと動画を壁時計の半分の速さで進める', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const {
+        hook,
+        loopIdRef,
+        startWebCodecsExport,
+        completeWebCodecsExport,
+        logInfo,
+        videoElement,
+        clock,
+      } = setupFrameRateExport();
+
+      const startPromise = hook.result.current.startEngine(0, true);
+      await vi.advanceTimersByTimeAsync(350);
+      await startPromise;
+
+      expect(startWebCodecsExport.mock.calls[0]?.[5]).toEqual({ frameRate: 60 });
+      expect(logInfo).toHaveBeenCalledWith('RENDER', 'standard.export.frameRate.selected', expect.objectContaining({
+        requestedFps: 60,
+        fps: 60,
+        pacingFactor: 2,
+      }));
+      startWebCodecsExport.mock.calls[0]?.[4]?.onAudioPreRenderComplete?.();
+      completeWebCodecsExport.mockClear();
+
+      // 壁時計 6 秒ではタイムラインは 3 秒（総尺 6 秒の途中）
+      clock.nowMs = 6000;
+      hook.result.current.loop(true, loopIdRef.current);
+      expect(completeWebCodecsExport).not.toHaveBeenCalled();
+      expect((videoElement as unknown as { playbackRate: number }).playbackRate).toBeCloseTo(0.5, 6);
+
+      // 壁時計 12 秒で終端
+      clock.nowMs = 12000;
+      hook.result.current.loop(true, loopIdRef.current);
+      expect(completeWebCodecsExport).toHaveBeenCalledTimes(1);
+    });
+
+    it('60fps をエンコーダが扱えないときは 30fps に戻して書き出す', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: false }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const { hook, startWebCodecsExport, logWarn } = setupFrameRateExport();
+
+      const startPromise = hook.result.current.startEngine(0, true);
+      await vi.advanceTimersByTimeAsync(350);
+      await startPromise;
+
+      expect(startWebCodecsExport.mock.calls[0]?.[5]).toEqual({ frameRate: 30 });
+      expect(logWarn).toHaveBeenCalledWith('RENDER', 'standard.export.frameRate.fallback', expect.objectContaining({
+        requestedFps: 60,
+        fps: 30,
+        fallbackReason: 'encoder-unsupported',
+      }));
+    });
   });
 
   it('Android video→video 境界で preview.boundary.smoothPlan が1回だけ出る', () => {
