@@ -45,7 +45,7 @@ import versionData from '../../version.json';
 import { useUIStore } from './uiStore';
 import { normalizeNarrationTtsEngine } from '../utils/gemini38Tts';
 import { useCanvasStore, normalizeAspectRatio, type AspectRatio } from './canvasStore';
-import { normalizeExportFrameRate } from '../utils/exportFrameRate';
+import { normalizeExportFrameInterpolation, normalizeExportFrameRate } from '../utils/exportFrameRate';
 import { useMediaStore } from './mediaStore';
 import { useCaptionStore } from './captionStore';
 import { useOverlayStore } from './overlayStore';
@@ -1040,6 +1040,7 @@ export const useProjectStore = create<ProjectState>()(
               bgmAutoAdjustToTimeline: useAudioStore.getState().bgmAutoAdjustToTimeline !== false,
               aspectRatio: useCanvasStore.getState().aspectRatio,
               exportFrameRate: useCanvasStore.getState().exportFrameRate,
+              exportFrameInterpolation: useCanvasStore.getState().exportFrameInterpolation,
               projectPosterMode: useMediaStore.getState().projectPosterMode,
               projectPosterTimelineTime: useMediaStore.getState().projectPosterTimelineTime,
               projectPosterDataUrl: useMediaStore.getState().projectPosterDataUrl,
@@ -1192,6 +1193,7 @@ export const useProjectStore = create<ProjectState>()(
               bgmAutoAdjustToTimeline: useAudioStore.getState().bgmAutoAdjustToTimeline !== false,
               aspectRatio: useCanvasStore.getState().aspectRatio,
               exportFrameRate: useCanvasStore.getState().exportFrameRate,
+              exportFrameInterpolation: useCanvasStore.getState().exportFrameInterpolation,
               projectPosterMode: useMediaStore.getState().projectPosterMode,
               projectPosterTimelineTime: useMediaStore.getState().projectPosterTimelineTime,
               projectPosterDataUrl: useMediaStore.getState().projectPosterDataUrl,
@@ -1320,6 +1322,9 @@ export const useProjectStore = create<ProjectState>()(
           // 書き出しフレームレートを復元（旧データ・未知値は 30fps）
           const loadedExportFrameRate = normalizeExportFrameRate(data.exportFrameRate);
           useCanvasStore.getState().setExportFrameRate(loadedExportFrameRate);
+          // 60fps のフレーム補間を復元（旧データ・未知値は ON）
+          const loadedExportFrameInterpolation = normalizeExportFrameInterpolation(data.exportFrameInterpolation);
+          useCanvasStore.getState().setExportFrameInterpolation(loadedExportFrameInterpolation);
 
           useLogStore.getState().info('SYSTEM', 'プロジェクト読み込み完了', {
             operationId,
@@ -1331,6 +1336,7 @@ export const useProjectStore = create<ProjectState>()(
             captionCount: captions.length,
             aspectRatio: loadedAspectRatio,
             exportFrameRate: loadedExportFrameRate,
+            exportFrameInterpolation: loadedExportFrameInterpolation,
             projectPosterAspectRatio: loadedPosterAspectRatio,
             projectPosterMode: hasCompatibleManualPoster ? 'manual' : 'auto',
             savedAt: data.savedAt,

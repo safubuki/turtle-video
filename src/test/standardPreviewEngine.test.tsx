@@ -20,6 +20,28 @@ import type {
 import type { PlatformCapabilities } from '../utils/platform';
 import { DEFAULT_VIDEO_TITLE_SETTINGS } from '../utils/videoTitle';
 import { useCanvasStore } from '../stores/canvasStore';
+import type {
+  CreateExportFrameInterpolatorResult,
+  FrameInterpolationInput,
+} from '../flavors/standard/export/exportFrameInterpolator';
+
+// 60fps のフレーム補間の結合テスト用。create が設定されているテストだけ GPU の補間器を偽物に差し替える
+const interpolatorMock = vi.hoisted(() => ({
+  create: null as null | ((width: number, height: number) => CreateExportFrameInterpolatorResult),
+}));
+vi.mock('../flavors/standard/export/exportFrameInterpolator', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../flavors/standard/export/exportFrameInterpolator')>();
+  return {
+    ...actual,
+    createExportFrameInterpolator: (
+      width: number,
+      height: number,
+      options?: Parameters<typeof actual.createExportFrameInterpolator>[2],
+    ) => (interpolatorMock.create
+      ? interpolatorMock.create(width, height)
+      : actual.createExportFrameInterpolator(width, height, options)),
+  };
+});
 
 const TEST_PREVIEW_START_SETTLE_MS = 60;
 
@@ -2730,6 +2752,192 @@ describe('standard preview engine', () => {
       clock.nowMs = 12000;
       hook.result.current.loop(true, loopIdRef.current);
       expect(completeWebCodecsExport).toHaveBeenCalledTimes(1);
+    });
+
+    it('60fps のフレーム補間: 動画が進まなかったコマは公開を保留し、次に進んだコマで前後から補間してから公開する', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const snapshotDrawImage = vi.fn();
+      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        (() => ({ drawImage: snapshotDrawImage })) as unknown as typeof HTMLCanvasElement.prototype.getContext,
+      );
+      const interpolateCalls: FrameInterpolationInput[] = [];
+      const interpolatedOutput = { width: 1280, height: 720 };
+      const dispose = vi.fn();
+      interpolatorMock.create = () => ({
+        ok: true,
+        interpolator: {
+          width: 1280,
+          height: 720,
+          interpolate: (input) => {
+            interpolateCalls.push(input);
+            return interpolatedOutput as unknown as HTMLCanvasElement;
+          },
+          poll: vi.fn(),
+          getStats: () => ({
+            processedFrames: interpolateCalls.length,
+            confidenceSamples: 0,
+            gatedFrames: 0,
+            averageConfidence: null,
+            minConfidence: null,
+            riskGatedFrames: 0,
+            lastConfidence: null,
+            lastRisk: null,
+            gpuLatencySamples: 0,
+            averageGpuLatencyMs: null,
+            contextLost: false,
+          }),
+          dispose,
+        },
+      });
+      try {
+        const mediaItem = createVideoItem({ id: 'video-1', duration: 6, trimStart: 0, trimEnd: 6 });
+        const videoElement = createMockVideoElement() as ReturnType<typeof createMockVideoElement> & {
+          requestVideoFrameCallback: ReturnType<typeof vi.fn>;
+          cancelVideoFrameCallback: ReturnType<typeof vi.fn>;
+          playbackRate: number;
+        };
+        videoElement.readyState = 3;
+        videoElement.seeking = false;
+        videoElement.paused = false;
+        videoElement.playbackRate = 1;
+        let frameCallback: ((now: number, meta: { presentedFrames?: number; mediaTime?: number }) => void) | null = null;
+        videoElement.requestVideoFrameCallback = vi.fn((callback) => {
+          frameCallback = callback;
+          return 1;
+        });
+        videoElement.cancelVideoFrameCallback = vi.fn();
+        // デコーダが新しいコマを提示した（rVFC）
+        const present = (presentedFrames: number, mediaTime: number) => {
+          videoElement.currentTime = mediaTime;
+          const callback = frameCallback;
+          frameCallback = null;
+          callback?.(0, { presentedFrames, mediaTime });
+        };
+        const canvas = {
+          width: 1280,
+          height: 720,
+          getContext: vi.fn(() => createMockCanvasContext({ width: 1280, height: 720 })),
+        } as unknown as HTMLCanvasElement;
+        const clock = { nowMs: 0 };
+        vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+        const { hook, loopIdRef, startWebCodecsExport, completeWebCodecsExport, logInfo } = setupPreviewEngineHarness({
+          mediaItems: [mediaItem],
+          mediaElements: { [mediaItem.id]: videoElement as unknown as HTMLVideoElement },
+          totalDuration: 6,
+          canvas,
+          enableWebCodecsExport: true,
+        });
+
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+        expect(logInfo).toHaveBeenCalledWith('RENDER', 'standard.export.interpolation.selected', expect.objectContaining({
+          width: 1280,
+          height: 720,
+          fps: 60,
+          snapshotRingSize: 8,
+        }));
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(0);
+
+        // コマ 1: 動画が進んだ（補間の前のコマになる）→ すぐ公開
+        present(1, 1 / 60);
+        clock.nowMs = 34;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
+
+        // コマ 2: 動画が進まない → 1 rAF 見送った後に確定するが、公開は保留する
+        clock.nowMs = 67;
+        hook.result.current.loop(true, loopIdRef.current);
+        clock.nowMs = 75;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedFrameStats?.()).toMatchObject({ lastRenderedFrameIndex: 2 });
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
+        expect(interpolateCalls).toHaveLength(0);
+
+        // コマ 3: 動画が進んだ → コマ 1 と 3 の真ん中でコマ 2 を作り直し、3 まで公開する
+        present(2, 2 / 60);
+        clock.nowMs = 101;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(interpolateCalls).toHaveLength(1);
+        expect(interpolateCalls[0]).toMatchObject({ prevKey: 1, nextKey: 3, phase: 0.5 });
+        expect(snapshotDrawImage).toHaveBeenCalledWith(interpolatedOutput, 0, 0);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(3);
+        expect(audioSources.getRenderedExportFrameSource(2)).not.toBeNull();
+
+        // 終端で集計を残し、GPU の資源を手放す
+        clock.nowMs = 12000;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(completeWebCodecsExport).toHaveBeenCalledTimes(1);
+        expect(logInfo).toHaveBeenCalledWith('RENDER', 'standard.export.interpolation.summary', expect.objectContaining({
+          phase: 'timeline-end',
+          plannedFrames: 1,
+          interpolatedFrames: 1,
+          disabledReason: null,
+        }));
+        expect(dispose).toHaveBeenCalledTimes(1);
+      } finally {
+        interpolatorMock.create = null;
+        getContextSpy.mockRestore();
+      }
+    });
+
+    it('60fps でもフレーム補間を OFF にしたときは補間器を用意せず、コマをすぐ公開する（従来どおり）', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      useCanvasStore.getState().setExportFrameInterpolation(false);
+      const create = vi.fn();
+      interpolatorMock.create = create;
+      try {
+        const { hook, startWebCodecsExport, logInfo } = setupFrameRateExport();
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        startWebCodecsExport.mock.calls[0]?.[4]?.onAudioPreRenderComplete?.();
+        expect(create).not.toHaveBeenCalled();
+        expect(logInfo).not.toHaveBeenCalledWith('RENDER', 'standard.export.interpolation.selected', expect.anything());
+      } finally {
+        interpolatorMock.create = null;
+        useCanvasStore.getState().setExportFrameInterpolation(true);
+      }
+    });
+
+    it('GPU の補間器を作れない環境では理由をログに残し、補間なしの 60fps で書き出す', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      interpolatorMock.create = () => ({ ok: false, reason: 'webgl2-unavailable' });
+      try {
+        const { hook, startWebCodecsExport, logWarn } = setupFrameRateExport();
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+        expect(logWarn).toHaveBeenCalledWith('RENDER', 'standard.export.interpolation.unavailable', {
+          reason: 'webgl2-unavailable',
+          detail: null,
+        });
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(0);
+      } finally {
+        interpolatorMock.create = null;
+      }
+    });
+
+    it('30fps の書き出しではフレーム補間を用意しない', async () => {
+      const create = vi.fn();
+      interpolatorMock.create = create;
+      try {
+        const { hook, startWebCodecsExport } = setupFrameRateExport();
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        startWebCodecsExport.mock.calls[0]?.[4]?.onAudioPreRenderComplete?.();
+        expect(create).not.toHaveBeenCalled();
+      } finally {
+        interpolatorMock.create = null;
+      }
     });
 
     it('60fps をエンコーダが扱えないときは 30fps に戻して書き出す', async () => {

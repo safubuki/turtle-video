@@ -157,12 +157,17 @@ export function computeExportCutFrameIndices(
 /**
  * フェードイン／フェードアウト（クリップ単体・2画面比較ペア）・トランジション（ディゾルブ・フェード黒/白）の
  * タイムライン区間を、定期キーフレーム回避用のフレーム範囲（直前マージン込み）として返す。
+ * `preMarginFrames` を 0 にすると、マージンなしの区間そのもの（60fps 書き出しのフレーム補間を止める区間）になる。
  */
 export function computeExportKeyframeAvoidRanges(
   items: ReadonlyArray<ExportKeyframePlanItem>,
   alignment: ResolvedExportDuration,
   fps: number,
+  options: { preMarginFrames?: number } = {},
 ): ExportKeyframeAvoidRange[] {
+  const preMarginFrames = Number.isFinite(options.preMarginFrames)
+    ? Math.max(0, Math.floor(options.preMarginFrames as number))
+    : EXPORT_KEYFRAME_AVOID_PRE_MARGIN_FRAMES;
   if (items.length === 0 || alignment.frameCount <= 0 || !(fps > 0)) {
     return [];
   }
@@ -240,7 +245,9 @@ export function computeExportKeyframeAvoidRanges(
     const rawStartFrame = findFirstFrameAtOrAfterSec(alignment, fps, interval.start);
     const endFrame = findLastFrameBeforeSec(alignment, fps, interval.end);
     if (rawStartFrame >= alignment.frameCount || endFrame < rawStartFrame) continue;
-    const startFrame = Math.max(1, rawStartFrame - EXPORT_KEYFRAME_AVOID_PRE_MARGIN_FRAMES);
+    const startFrame = preMarginFrames > 0
+      ? Math.max(1, rawStartFrame - preMarginFrames)
+      : rawStartFrame;
     frameRanges.push({ startFrame, endFrame });
   }
 

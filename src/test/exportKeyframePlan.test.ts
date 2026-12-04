@@ -110,6 +110,21 @@ describe('computeExportCutFrameIndices', () => {
 });
 
 describe('computeExportKeyframeAvoidRanges', () => {
+  it('preMarginFrames: 0 ではマージンなしのフェード区間そのもの（フレーム補間を止める区間）を返す', () => {
+    const items = [item('turtle', 10, { fadeOut: true, fadeOutDuration: 1 })];
+    const alignment = resolveExportDuration(totalOf(items), FPS);
+    expect(computeExportKeyframeAvoidRanges(items, alignment, FPS, { preMarginFrames: 0 })).toEqual([
+      { startFrame: 271, endFrame: 299 },
+    ]);
+    // 先頭のフェードインは frame 0 から（マージンありは frame 1 以上に丸める）
+    const fadeIn = [item('a', 4, { fadeIn: true, fadeInDuration: 1 })];
+    const fadeInAlignment = resolveExportDuration(totalOf(fadeIn), FPS);
+    expect(computeExportKeyframeAvoidRanges(fadeIn, fadeInAlignment, FPS, { preMarginFrames: 0 })[0]).toEqual({
+      startFrame: 0,
+      endFrame: 30,
+    });
+  });
+
   it('10秒動画の末尾1秒フェードアウト（9.0〜10.0秒）を直前マージン込みで回避区間にする', () => {
     const items = [item('turtle', 10, { fadeOut: true, fadeOutDuration: 1 })];
     const alignment = resolveExportDuration(totalOf(items), FPS);

@@ -40,7 +40,7 @@ import { usePreventUnload } from '../hooks/usePreventUnload';
 import { usePreventWindowFileDrop } from '../hooks/useFileDropZone';
 import { useTimelineWaveform } from '../hooks/useTimelineWaveform';
 import { useHasHighFrameRateSource } from '../hooks/useHasHighFrameRateSource';
-import { DEFAULT_EXPORT_FRAME_RATE } from '../utils/exportFrameRate';
+import { DEFAULT_EXPORT_FRAME_INTERPOLATION, DEFAULT_EXPORT_FRAME_RATE } from '../utils/exportFrameRate';
 import { findAdjacentSilenceBoundary, planClippingFixUpdates, planVolumeMaximizeUpdates } from '../utils/timelineWaveform';
 import { useProjectStore } from '../stores/projectStore';
 
@@ -3639,6 +3639,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     resetUI();
     // 書き出しフレームレートは作品ごとの設定。初期状態（30fps）へ戻す
     useCanvasStore.getState().setExportFrameRate(DEFAULT_EXPORT_FRAME_RATE);
+    useCanvasStore.getState().setExportFrameInterpolation(DEFAULT_EXPORT_FRAME_INTERPOLATION);
     setReloadKey(0);
 
     if (canvasRef.current) {
