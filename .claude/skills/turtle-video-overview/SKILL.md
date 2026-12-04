@@ -82,6 +82,7 @@ python .agents/skills/turtle-video-overview/scripts/find_patterns.py --request "
 
 ### 個別の調査記録
 
+- [references/export-frame-interpolation-2026-12-04.md](references/export-frame-interpolation-2026-12-04.md) — 60fps 書き出しのフレーム補間（動き補償・崩れ対策の設計、輪郭のブロック状の劣化対策、合成映像・ユーザー出力・実アプリでの検証値、試して不採用にした案）
 - [references/export-recovery-2026-07-20.md](references/export-recovery-2026-07-20.md) — フルHD/HD/自動モード導入後のエクスポート復旧（解像度検証緩和・ハング対策ウォッチドッグ・秒数表示・音漏れ）
 - [references/export-video-backpressure-postmortem-2026-07-27.md](references/export-video-backpressure-postmortem-2026-07-27.md) — 動画 export の早送り・後半黒画面の真因と backpressure 同期
 - [references/export-speed-video-wall-dilation-postmortem-2026-08-01.md](references/export-speed-video-wall-dilation-postmortem-2026-08-01.md) — 倍速 export の途中切れ／静止画化と wall dilation

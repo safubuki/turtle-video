@@ -134,7 +134,12 @@ import {
   shouldUseFrameDrivenExportPacing,
   evaluateFrameDrivenExportStall,
 } from '../../../utils/exportTimeline';
-import { createExportFrameSnapshotRing } from '../../../utils/exportFrameSnapshot';
+import { createExportFrameSnapshotRing, EXPORT_FRAME_SNAPSHOT_RING_SIZE } from '../../../utils/exportFrameSnapshot';
+import { EXPORT_INTERPOLATION_SNAPSHOT_RING_SIZE } from '../export/exportFrameInterpolationPlan';
+import {
+  createExportFrameInterpolationSession,
+  type ExportFrameInterpolationSession,
+} from '../export/exportFrameInterpolationSession';
 import { createRenderedFrameTracker } from '../../../utils/exportDiagnostics';
 import { createExportFrameProfiler } from '../../../utils/exportFrameProfiler';
 import { resolveMediaBaseScale, resolveMediaFitMode, useCanvasStore } from '../../../stores/canvasStore';
@@ -1251,6 +1256,11 @@ export function usePreviewEngine({
   // 投入数との差が「同じ画の複製投入」＝映像が止まって見える量になる。
   const exportRenderedFrameTrackerRef = useRef(createRenderedFrameTracker());
   const exportFrameSnapshotRingRef = useRef(createExportFrameSnapshotRing());
+  // 60fps 書き出しのフレーム補間（動画のコマが進まなかった出力コマを、前後の実コマから GPU で作り直す）。
+  // 書き出し開始で要否を決め、描画ループ開始（onAudioPreRenderComplete）で補間器を用意する。
+  // 補間中は重複コマの公開（exportRenderedFrameIndexRef）を次に動画が進んだコマまで保留する。
+  const exportFrameInterpolationRequestedRef = useRef(false);
+  const exportFrameInterpolationSessionRef = useRef<ExportFrameInterpolationSession | null>(null);
   const exportLastCapturedIndexRef = useRef<number | null>(null);
   const exportCaptureDeferredIndexRef = useRef<number | null>(null);
   const exportLastCapturedPresentedFrameIdRef = useRef<number | null>(null);
@@ -1352,6 +1362,25 @@ export function usePreviewEngine({
     } catch {
       state.handle = null;
     }
+  };
+  // 補間を終える（保留中のコマを公開し、集計をログへ出して GPU の資源を手放す）。
+  // スナップショットは encode が終わるまで使うので、ここでは ring を縮めない。
+  const finishExportFrameInterpolation = (phase: string) => {
+    const session = exportFrameInterpolationSessionRef.current;
+    if (!session) return;
+    exportFrameInterpolationSessionRef.current = null;
+    const { publishThrough, summary } = session.finish();
+    session.dispose();
+    if (publishThrough !== null) {
+      exportRenderedFrameIndexRef.current = Math.max(exportRenderedFrameIndexRef.current ?? -1, publishThrough);
+    }
+    logInfo('RENDER', 'standard.export.interpolation.summary', { phase, ...summary });
+  };
+  // 補間用に大きくした ring を通常の大きさへ戻す（encode が終わった後＝stopAll から呼ぶ）
+  const restoreDefaultExportSnapshotRing = () => {
+    if (exportFrameSnapshotRingRef.current.size === EXPORT_FRAME_SNAPSHOT_RING_SIZE) return;
+    exportFrameSnapshotRingRef.current.release();
+    exportFrameSnapshotRingRef.current = createExportFrameSnapshotRing();
   };
   const resetExportCaptureState = () => {
     cancelExportRvfc();
@@ -5006,8 +5035,11 @@ export function usePreviewEngine({
   const stopAll = useCallback(() => {
     currentExportSessionIdRef.current = null;
     frameDrivenExportEnabledRef.current = false;
+    finishExportFrameInterpolation('stop');
+    exportFrameInterpolationRequestedRef.current = false;
     exportRenderedFrameIndexRef.current = null;
     resetExportCaptureState();
+    restoreDefaultExportSnapshotRing();
     frameDrivenExportSubmittedCountRef.current = 0;
     frameDrivenExportLastRenderedCountRef.current = null;
     frameDrivenExportStallObservedCountRef.current = 0;
@@ -5511,6 +5543,8 @@ export function usePreviewEngine({
           } catch {
             /* ignore */
           }
+          // 保留中のコマは補間せずに公開し、集計を残す（encode は終端まで ring の実コマを使う）
+          finishExportFrameInterpolation('timeline-end');
           if (activePreviewModeRef.current === 'preview-cache-build') {
             completePreviewCacheExport?.();
           } else {
@@ -6078,6 +6112,8 @@ export function usePreviewEngine({
           : undefined;
       // 並べて比較で peer がまだ流れている間は、capture 判定に peer の提示も使う（13-285）
       let exportComparePeerVideoId: string | null = null;
+      // ディゾルブで前クリップと重なっている間（フレーム補間の対象外）
+      let exportDissolveOverlap = false;
       if (isExportMode) {
         bindExportRvfc(activeExportVideoElement ?? null, activeExportVideoItem?.type === 'video'
           ? activeExportVideoItem.id
@@ -6115,6 +6151,7 @@ export function usePreviewEngine({
         if (exportComparePair && isExportPeerOverlapping && exportPeerItem) {
           exportComparePeerVideoId = exportPeerItem.id;
         }
+        exportDissolveOverlap = isExportPeerOverlapping && !exportComparePair;
       }
 
       // 描画時間を実測する（エクスポート時のみ。プレビューには影響させない）。
@@ -6123,6 +6160,9 @@ export function usePreviewEngine({
         : null;
       renderFrame(renderTimeSec, true, isExportMode);
       endDrawMeasure?.();
+      if (isExportMode) {
+        exportFrameInterpolationSessionRef.current?.poll();
+      }
       let shouldPublishRenderedExportFrame = true;
       if (
         isExportMode
@@ -6427,7 +6467,40 @@ export function usePreviewEngine({
           if (canvas) {
             exportFrameSnapshotRingRef.current.store(exportFrameIndex, canvas);
           }
-          exportRenderedFrameIndexRef.current = exportFrameIndex;
+          // 60fps のフレーム補間: 動画のコマが進まなかったコマは、次に進んだコマが来るまで公開を保留し、
+          // 前後の実コマから作った中間のコマへ差し替えてから公開する（補間しない・できないときは即公開）
+          let publishThrough: number | null = exportFrameIndex;
+          const interpolationSession = exportFrameInterpolationSessionRef.current;
+          if (interpolationSession) {
+            const activeHasVideo = activeExportVideoItem?.type === 'video';
+            const activeAdvanced = presentedFrameId === null
+              || presentedFrameId !== exportLastCapturedPresentedFrameIdRef.current;
+            const peerAdvanced = exportComparePeerVideoId !== null && (
+              peerPresentedFrameId === null
+              || !lastCapturedPeer
+              || lastCapturedPeer.videoId !== exportComparePeerVideoId
+              || lastCapturedPeer.frames !== peerPresentedFrameId
+            );
+            // rVFC の提示数で「動画のコマが進んだか」を判定できるときだけ補間する（currentTime の代用値では判定できない）
+            const hasPresentedCount = rvfcState.videoId === activeExportVideoItem?.id
+              && rvfcState.presentedFrames !== null;
+            publishThrough = interpolationSession.onCapture({
+              frameIndex: exportFrameIndex,
+              videoAdvanced: !activeHasVideo || activeAdvanced || peerAdvanced,
+              eligible: activeHasVideo
+                && hasPresentedCount
+                && !videoNearEnd
+                && !exportDissolveOverlap
+                && !useFrameDrivenExportTime
+                && (exportComparePeerVideoId === null || peerPresentedFrameId !== null),
+              segmentKey: activeHasVideo && activeExportVideoItem
+                ? `${activeExportVideoItem.id}|${exportComparePeerVideoId ?? ''}`
+                : null,
+            }, exportFrameSnapshotRingRef.current);
+          }
+          if (publishThrough !== null) {
+            exportRenderedFrameIndexRef.current = publishThrough;
+          }
           exportRenderedFrameTrackerRef.current.note(exportFrameIndex);
           exportLastCapturedIndexRef.current = exportFrameIndex;
           exportLastCapturedPresentedFrameIdRef.current = presentedFrameId;
@@ -6607,6 +6680,9 @@ export function usePreviewEngine({
           });
         exportFpsRef.current = resolvedFrameRate.fps;
         exportPacingFactorRef.current = resolvedFrameRate.pacingFactor;
+        // フレーム補間は 60fps で書き出すときだけ（30fps へ戻したときは使わない）
+        exportFrameInterpolationRequestedRef.current = resolvedFrameRate.fps > FPS
+          && canvasState.exportFrameInterpolation !== false;
         const frameRateLogDetails = {
           requestedFps: resolvedFrameRate.requested,
           fps: resolvedFrameRate.fps,
@@ -6621,6 +6697,7 @@ export function usePreviewEngine({
       } else {
         exportFpsRef.current = FPS;
         exportPacingFactorRef.current = 1;
+        exportFrameInterpolationRequestedRef.current = false;
       }
 
       const myLoopId = loopIdRef.current;
@@ -7512,6 +7589,43 @@ export function usePreviewEngine({
               exportRenderedFrameIndexRef.current = null;
               resetExportCaptureState();
               exportRenderedFrameTrackerRef.current.reset();
+              // 60fps のフレーム補間を用意する（シェーダーの準備をループ開始前に済ませる）。
+              // 使えない環境では補間なしの 60fps（従来どおり）で書き出す。
+              finishExportFrameInterpolation('restart');
+              if (
+                exportFrameInterpolationRequestedRef.current
+                && activePreviewModeRef.current === 'export'
+                && canvasRef.current
+              ) {
+                const created = createExportFrameInterpolationSession({
+                  width: canvasRef.current.width,
+                  height: canvasRef.current.height,
+                  fps: exportFpsRef.current,
+                  mediaItems: mediaItemsRef.current,
+                  totalDuration: totalDurationRef.current,
+                });
+                if (created.ok) {
+                  exportFrameInterpolationSessionRef.current = created.session;
+                  if (exportFrameSnapshotRingRef.current.size !== EXPORT_INTERPOLATION_SNAPSHOT_RING_SIZE) {
+                    exportFrameSnapshotRingRef.current.release();
+                    exportFrameSnapshotRingRef.current = createExportFrameSnapshotRing(
+                      EXPORT_INTERPOLATION_SNAPSHOT_RING_SIZE,
+                    );
+                  }
+                  logInfo('RENDER', 'standard.export.interpolation.selected', {
+                    width: canvasRef.current.width,
+                    height: canvasRef.current.height,
+                    fps: exportFpsRef.current,
+                    snapshotRingSize: exportFrameSnapshotRingRef.current.size,
+                    transitionRangeCount: created.skipRangeCount,
+                  });
+                } else {
+                  logWarn('RENDER', 'standard.export.interpolation.unavailable', {
+                    reason: created.reason,
+                    detail: created.detail ?? null,
+                  });
+                }
+              }
               const loopStartNowMs = getStandardPreviewNow();
               exportFrameProfilerRef.current.reset(loopStartNowMs);
               frameDrivenExportSubmittedCountRef.current = 0;

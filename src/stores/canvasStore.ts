@@ -22,7 +22,13 @@ import {
 } from '../constants';
 import { normalizeRotation, resolveRotatedFitDimensions } from '../utils/canvas';
 import { normalizeMediaZoomScale } from '../utils/mediaZoom';
-import { DEFAULT_EXPORT_FRAME_RATE, normalizeExportFrameRate, type ExportFrameRate } from '../utils/exportFrameRate';
+import {
+  DEFAULT_EXPORT_FRAME_INTERPOLATION,
+  DEFAULT_EXPORT_FRAME_RATE,
+  normalizeExportFrameInterpolation,
+  normalizeExportFrameRate,
+  type ExportFrameRate,
+} from '../utils/exportFrameRate';
 
 /**
  * 出力品質モード。
@@ -278,6 +284,8 @@ interface CanvasState {
   aspectRatio: AspectRatio;
   /** 書き出しフレームレート（プロジェクトごとに保持。既定は 30fps。60fps は standard のみ） */
   exportFrameRate: ExportFrameRate;
+  /** 60fps 書き出しのフレーム補間（プロジェクトごとに保持。既定 ON。60fps のときだけ効く） */
+  exportFrameInterpolation: boolean;
   /** 直近に適用したソース動画の解像度（品質モード変更時の再計算用） */
   lastSourceWidth: number | null;
   lastSourceHeight: number | null;
@@ -291,6 +299,8 @@ interface CanvasState {
   setAspectRatio: (aspectRatio: AspectRatio) => void;
   /** 書き出しフレームレートを変更する（未知値は 30fps へ正規化） */
   setExportFrameRate: (frameRate: unknown) => void;
+  /** 60fps 書き出しのフレーム補間の ON/OFF（false 以外は ON） */
+  setExportFrameInterpolation: (enabled: unknown) => void;
   /** ストアを既定状態へ戻す。 */
   resetCanvasSize: () => void;
   /** 書き出し開始時に呼び出し、キャンバスを高解像度モードへ切り替える。 */
@@ -547,6 +557,7 @@ export const useCanvasStore = create<CanvasState>()(
     exportLivePreviewEnabled: readStoredExportLivePreviewEnabled(),
     aspectRatio: 'landscape',
     exportFrameRate: DEFAULT_EXPORT_FRAME_RATE,
+    exportFrameInterpolation: DEFAULT_EXPORT_FRAME_INTERPOLATION,
     lastSourceWidth: null,
     lastSourceHeight: null,
     applyFromSource: (sourceWidth, sourceHeight) => {
@@ -611,6 +622,9 @@ export const useCanvasStore = create<CanvasState>()(
     },
     setExportFrameRate: (frameRate) => {
       set({ exportFrameRate: normalizeExportFrameRate(frameRate) });
+    },
+    setExportFrameInterpolation: (enabled) => {
+      set({ exportFrameInterpolation: normalizeExportFrameInterpolation(enabled) });
     },
     resetCanvasSize: () => set((state) => {
       const previewSize = computeCanvasSizeFromSource(

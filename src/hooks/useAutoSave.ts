@@ -131,6 +131,8 @@ export function useAutoSave() {
   const aspectRatio = useCanvasStore((s) => s.aspectRatio);
   // 書き出しフレームレート（プロジェクトごとに保持）。変更で自動保存が走るよう変更検知に含める。
   const exportFrameRate = useCanvasStore((s) => s.exportFrameRate);
+  // 60fps のフレーム補間（プロジェクトごとに保持）。変更で自動保存が走るよう変更検知に含める。
+  const exportFrameInterpolation = useCanvasStore((s) => s.exportFrameInterpolation);
   
   // エクスポート中かどうか
   const isProcessing = useUIStore((s) => s.isProcessing);
@@ -354,6 +356,7 @@ export function useAutoSave() {
       isCaptionsLocked,
       aspectRatio,
       exportFrameRate,
+      exportFrameInterpolation,
     ];
     return parts.join('|');
   }, [
@@ -393,6 +396,7 @@ export function useAutoSave() {
     isCaptionsLocked,
     aspectRatio,
     exportFrameRate,
+    exportFrameInterpolation,
   ]);
   
   /**

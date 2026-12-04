@@ -17,6 +17,16 @@
 /** 書き出しフレームレート（プロジェクトごとに保存） */
 export type ExportFrameRate = 30 | 60;
 
+/**
+ * 60fps 書き出しで、動画のコマが進まなかったコマを前後のコマから補間するか（プロジェクトごとに保存・既定 ON）。
+ * 30fps の動画も 60fps らしい動きになる。保存値が無い旧データ・未知値は ON。
+ */
+export const DEFAULT_EXPORT_FRAME_INTERPOLATION = true;
+
+export function normalizeExportFrameInterpolation(value: unknown): boolean {
+  return value !== false;
+}
+
 export const DEFAULT_EXPORT_FRAME_RATE: ExportFrameRate = 30;
 export const HIGH_EXPORT_FRAME_RATE: ExportFrameRate = 60;
 

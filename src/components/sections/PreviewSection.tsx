@@ -307,6 +307,8 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
   const aspectRatio = useCanvasStore((s) => s.aspectRatio);
   const exportFrameRate = useCanvasStore((s) => s.exportFrameRate);
   const setExportFrameRate = useCanvasStore((s) => s.setExportFrameRate);
+  const exportFrameInterpolation = useCanvasStore((s) => s.exportFrameInterpolation);
+  const setExportFrameInterpolation = useCanvasStore((s) => s.setExportFrameInterpolation);
   const outputSizeBadge = useMemo(
     () => formatCanvasSizeBadge(exportWidth, exportHeight),
     [exportWidth, exportHeight],
@@ -509,6 +511,11 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
     if (areVideoOutputOptionsLocked) return;
     setExportFrameRate(frameRate);
   }, [areVideoOutputOptionsLocked, setExportFrameRate]);
+
+  const handleExportFrameInterpolationChange = useCallback((enabled: boolean) => {
+    if (areVideoOutputOptionsLocked) return;
+    setExportFrameInterpolation(enabled);
+  }, [areVideoOutputOptionsLocked, setExportFrameInterpolation]);
 
   const applyProtectedSeekValue = useCallback(
     (seekTime: number) => {
@@ -1356,6 +1363,34 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
                       <p className="mt-1.5 text-[10px] leading-snug text-gray-500 md:text-[11px]">
                         60fps は動きがなめらかになりますが、書き出しに動画の長さの約2倍の時間がかかります。
                       </p>
+                      {isHighFrameRateExportSelected && (
+                        <div className="mt-2 rounded-lg border border-gray-700/80 bg-gray-800/50 px-2.5 py-2">
+                          <label
+                            className={`flex items-start gap-2 ${
+                              areVideoOutputOptionsLocked
+                                ? 'cursor-not-allowed opacity-50'
+                                : 'cursor-pointer'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              data-testid="export-frame-interpolation-toggle"
+                              disabled={areVideoOutputOptionsLocked}
+                              checked={exportFrameInterpolation}
+                              onChange={(e) => handleExportFrameInterpolationChange(e.target.checked)}
+                            />
+                            <span>
+                              <span className="block text-[11px] font-medium text-gray-200 md:text-xs">
+                                コマの間を補ってなめらかにする
+                              </span>
+                              <span className="mt-0.5 block text-[10px] leading-snug text-gray-400 md:text-xs">
+                                30fps の動画も、前後のコマから間のコマを作って 60fps らしい動きにします。うまく作れない場面は元のコマを使います。
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                      )}
                       {hasHighFrameRateSource && !isHighFrameRateExportSelected && (
                         <p
                           data-testid="export-frame-rate-suggestion"

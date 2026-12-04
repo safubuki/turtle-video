@@ -13,9 +13,18 @@
 export const EXPORT_FRAME_SNAPSHOT_RING_SIZE = 3;
 
 export interface ExportFrameSnapshotRing {
+  /** 保持できる枚数 */
+  readonly size: number;
   store(frameIndex: number, source: HTMLCanvasElement): boolean;
   get(frameIndex: number): HTMLCanvasElement | null;
+  /**
+   * 保持中のスロットの画を差し替える（60fps 書き出しのフレーム補間。公開前のコマだけを差し替える）。
+   * そのフレーム番号を保持していない・大きさが違うときは false（元の画のまま）。
+   */
+  replace(frameIndex: number, source: CanvasImageSource & { width: number; height: number }): boolean;
   clear(): void;
+  /** 画素のメモリを手放す（書き出し後に大きなリングを残さないため） */
+  release(): void;
 }
 
 interface SnapshotSlot {
@@ -35,6 +44,7 @@ export function createExportFrameSnapshotRing(
   let writeAt = 0;
 
   return {
+    size: slotCount,
     store(frameIndex: number, source: HTMLCanvasElement): boolean {
       if (!Number.isFinite(frameIndex) || frameIndex < 0) return false;
       if (!source || source.width <= 0 || source.height <= 0) return false;
@@ -55,9 +65,29 @@ export function createExportFrameSnapshotRing(
       const slot = slots.find((item) => item.index === index);
       return slot ? slot.canvas : null;
     },
+    replace(frameIndex: number, source: CanvasImageSource & { width: number; height: number }): boolean {
+      if (!Number.isFinite(frameIndex) || frameIndex < 0) return false;
+      const index = Math.floor(frameIndex);
+      const slot = slots.find((item) => item.index === index);
+      if (!slot) return false;
+      const dest = slot.canvas;
+      if (!source || source.width !== dest.width || source.height !== dest.height) return false;
+      const ctx = dest.getContext('2d');
+      if (!ctx) return false;
+      ctx.drawImage(source, 0, 0);
+      return true;
+    },
     clear(): void {
       for (const slot of slots) {
         slot.index = -1;
+      }
+      writeAt = 0;
+    },
+    release(): void {
+      for (const slot of slots) {
+        slot.index = -1;
+        slot.canvas.width = 0;
+        slot.canvas.height = 0;
       }
       writeAt = 0;
     },

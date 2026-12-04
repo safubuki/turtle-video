@@ -393,6 +393,9 @@ export interface ProjectData {
   /** 書き出しフレームレート（30=標準 / 60=なめらか）。任意・既定 30（旧データ後方互換・standard のみ選択可） */
   exportFrameRate?: 30 | 60;
 
+  /** 60fps 書き出しのフレーム補間。任意・既定 true（旧データ後方互換。60fps のときだけ効く） */
+  exportFrameInterpolation?: boolean;
+
   /**
    * プロジェクト全体のポスター（アプリ内プレビュー用）。
    * OS エクスプローラーの動画アイコンとは別（MP4 への埋め込みなし）。

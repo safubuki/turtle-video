@@ -44,6 +44,7 @@ async function saveAuto() {
 afterEach(() => {
   setProjectPersistenceAdapter(createIndexedDbProjectPersistenceAdapter());
   useCanvasStore.getState().setExportFrameRate(30);
+  useCanvasStore.getState().setExportFrameInterpolation(true);
 });
 
 describe('書き出しフレームレートのプロジェクト保存', () => {
@@ -69,5 +70,31 @@ describe('書き出しフレームレートのプロジェクト保存', () => {
     useCanvasStore.getState().setExportFrameRate(60);
     await useProjectStore.getState().loadProjectFromSlot('auto');
     expect(useCanvasStore.getState().exportFrameRate).toBe(30);
+  });
+});
+
+describe('60fps のフレーム補間のプロジェクト保存', () => {
+  it('OFF を保存し、読み込むと OFF に戻る', async () => {
+    const saved = installMemoryPersistence();
+    useCanvasStore.getState().setExportFrameRate(60);
+    useCanvasStore.getState().setExportFrameInterpolation(false);
+    await saveAuto();
+    expect(saved.get('auto')?.exportFrameInterpolation).toBe(false);
+
+    useCanvasStore.getState().setExportFrameInterpolation(true);
+    await useProjectStore.getState().loadProjectFromSlot('auto');
+    expect(useCanvasStore.getState().exportFrameInterpolation).toBe(false);
+  });
+
+  it('補間の設定が無い旧データは ON で読み込む', async () => {
+    const saved = installMemoryPersistence();
+    await saveAuto();
+    const legacy = { ...saved.get('auto')! };
+    delete legacy.exportFrameInterpolation;
+    saved.set('auto', legacy);
+
+    useCanvasStore.getState().setExportFrameInterpolation(false);
+    await useProjectStore.getState().loadProjectFromSlot('auto');
+    expect(useCanvasStore.getState().exportFrameInterpolation).toBe(true);
   });
 });

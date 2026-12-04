@@ -4,6 +4,8 @@ import {
   HIGH_EXPORT_FRAME_RATE,
   isHighFrameRateSource,
   normalizeExportFrameRate,
+  normalizeExportFrameInterpolation,
+  DEFAULT_EXPORT_FRAME_INTERPOLATION,
   resolveExportWallPacingFactor,
   resolveSupportedExportFrameRate,
   scaleExportVideoBitrateForFrameRate,
@@ -169,5 +171,15 @@ describe('canvasStore.exportFrameRate', () => {
     expect(useCanvasStore.getState().exportFrameRate).toBe(60);
     store.setExportFrameRate(45);
     expect(useCanvasStore.getState().exportFrameRate).toBe(30);
+  });
+});
+
+describe('normalizeExportFrameInterpolation', () => {
+  it('既定は ON。false のときだけ OFF（旧データ・未知値は ON）', () => {
+    expect(DEFAULT_EXPORT_FRAME_INTERPOLATION).toBe(true);
+    expect(normalizeExportFrameInterpolation(true)).toBe(true);
+    expect(normalizeExportFrameInterpolation(false)).toBe(false);
+    expect(normalizeExportFrameInterpolation(undefined)).toBe(true);
+    expect(normalizeExportFrameInterpolation('off')).toBe(true);
   });
 });

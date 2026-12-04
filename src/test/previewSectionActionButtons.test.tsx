@@ -111,6 +111,7 @@ afterEach(() => {
   useCanvasStore.getState().setAspectRatio('landscape');
   useCanvasStore.getState().setExportLivePreviewEnabled(true);
   useCanvasStore.getState().setExportFrameRate(30);
+  useCanvasStore.getState().setExportFrameInterpolation(true);
   vi.clearAllMocks();
   vi.useRealTimers();
 });
@@ -1332,6 +1333,34 @@ describe('PreviewSection 書き出しフレームレート', () => {
     fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
     expect(screen.queryByText('フレームレート')).not.toBeInTheDocument();
     expect(screen.queryByTestId('export-frame-rate-suggestion')).not.toBeInTheDocument();
+  });
+
+  it('60fps を選んだときだけ「コマの間を補ってなめらかにする」を出し、保存値を切り替える（既定 ON）', () => {
+    renderPreviewSection();
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    expect(screen.queryByTestId('export-frame-interpolation-toggle')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '60fps（なめらか）' }));
+    const toggle = screen.getByTestId('export-frame-interpolation-toggle');
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('コマの間を補ってなめらかにする')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(useCanvasStore.getState().exportFrameInterpolation).toBe(false);
+    expect(toggle).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: '30fps（標準）' }));
+    expect(screen.queryByTestId('export-frame-interpolation-toggle')).not.toBeInTheDocument();
+  });
+
+  it('生成済み動画がある間はフレーム補間も変更できない', () => {
+    useCanvasStore.getState().setExportFrameRate(60);
+    renderPreviewSection({ exportUrl: 'blob:done', exportExt: 'mp4' });
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    const toggle = screen.getByTestId('export-frame-interpolation-toggle');
+    expect(toggle).toBeDisabled();
+    fireEvent.click(toggle);
+    expect(useCanvasStore.getState().exportFrameInterpolation).toBe(true);
   });
 
   it('生成済み動画がある間はフレームレートを変更できない', () => {

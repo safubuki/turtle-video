@@ -57,4 +57,32 @@ describe('createExportFrameSnapshotRing', () => {
     ring.clear();
     expect(ring.get(9)).toBeNull();
   });
+
+  it('size は保持できる枚数を返す（既定は 3）', () => {
+    expect(createExportFrameSnapshotRing(undefined, () => createStubCanvas(0, 0).canvas).size).toBe(3);
+    expect(createExportFrameSnapshotRing(8, () => createStubCanvas(0, 0).canvas).size).toBe(8);
+  });
+
+  it('replace は保持中のコマだけを同じ大きさの画で差し替える（フレーム補間）', () => {
+    const dest = createStubCanvas(0, 0);
+    const ring = createExportFrameSnapshotRing(1, () => dest.canvas);
+    expect(ring.store(4, createStubCanvas(64, 36).canvas)).toBe(true);
+    expect(ring.replace(4, createStubCanvas(64, 36).canvas)).toBe(true);
+    expect(dest.drawn).toHaveLength(2);
+    // 大きさ違い・保持していない番号は差し替えない
+    expect(ring.replace(4, createStubCanvas(32, 18).canvas)).toBe(false);
+    expect(ring.replace(5, createStubCanvas(64, 36).canvas)).toBe(false);
+    expect(dest.drawn).toHaveLength(2);
+    expect(ring.get(4)).toBe(dest.canvas);
+  });
+
+  it('release は画素のメモリを手放し、どの index も取れなくなる', () => {
+    const dest = createStubCanvas(0, 0);
+    const ring = createExportFrameSnapshotRing(1, () => dest.canvas);
+    ring.store(2, createStubCanvas(64, 36).canvas);
+    ring.release();
+    expect(ring.get(2)).toBeNull();
+    expect(dest.canvas.width).toBe(0);
+    expect(dest.canvas.height).toBe(0);
+  });
 });
