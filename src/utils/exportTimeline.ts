@@ -277,11 +277,63 @@ export interface ExportCanvasCaptureDecisionInput {
   peerPresentedFrameId?: number | null;
   /** 直前スナップショット時の peerPresentedFrameId（peer が変わったら null） */
   lastCapturedPeerPresentedFrameId?: number | null;
+  /**
+   * もう 1 rAF 見送っても同じ出力スロット内に収まる余裕があるか（省略時は true）。
+   * 59.94Hz の位相ドリフトや 2 VSync 落ちでスロット後半に入ったときに無理に見送ると、
+   * 次の rAF が次スロットへ抜けて現在スロットが永久に欠落するため、余裕が無いときは即確定する。
+   */
+  canDeferSafely?: boolean;
 }
 
 export interface ExportCanvasCaptureDecision {
   action: ExportCanvasCaptureAction;
   nextDeferredCurrentIndex: boolean;
+}
+
+export interface ExportCanvasDeferBudgetInput {
+  /** 現在の出力スロット内の経過割合 [0, 1) */
+  slotProgress: number;
+  /** 出力フレームレート（fps） */
+  fps: number;
+  /** タイムライン 1 秒あたりの壁時計倍率（wallDivisor * exportPacingFactor） */
+  effectiveWallDivisor: number;
+  /** 直近の安定した rAF 間隔の見積もり（ms）。未確定なら null（60Hz 基準で評価） */
+  estimatedRafIntervalMs?: number | null;
+}
+
+/** 1 rAF 見送った後のスロット内位置がこれを超える見込みなら、欠落を避けて即確定する */
+export const EXPORT_CAPTURE_DEFER_MAX_PROJECTED_PROGRESS = 0.85;
+/** rAF 間隔の見積もり下限（120Hz 相当）。極小値で無制限に defer されるのを防ぐ */
+const EXPORT_CAPTURE_DEFER_MIN_RAF_MS = 1000 / 120;
+/** rAF 間隔が未確定のときに使う既定値（60Hz 相当） */
+const EXPORT_CAPTURE_DEFER_DEFAULT_RAF_MS = 1000 / 60;
+
+/**
+ * 現在の出力スロットを 1 rAF 見送っても、次の rAF が同じスロット内に収まるかを判定する純ロジック。
+ *
+ * 60fps 書き出し（壁時計 2 倍ペーシング）では 1 スロットが壁時計 33.33ms しかない。
+ * 59.94Hz モニタのわずかな位相ドリフトや一時的な描画遅延でスロット後半（16.7ms 以降）に
+ * 1 回目の rAF が入った状態で defer すると、次の rAF は必ず次スロットへ抜けて現在スロットが欠落し、
+ * 60fps フレーム補間の連続性まで途切れて複数コマ連続の静止・カクつきに発展する。
+ * そのため、次 rAF までにスロット終端付近（85%）を超える見込みなら見送らず即確定する。
+ */
+export function canDeferExportCanvasCaptureSlot(
+  input: ExportCanvasDeferBudgetInput,
+): boolean {
+  const safeFps = Number.isFinite(input.fps) && input.fps > 0 ? input.fps : 30;
+  const safeDivisor = Number.isFinite(input.effectiveWallDivisor) && input.effectiveWallDivisor > 0
+    ? input.effectiveWallDivisor
+    : 1;
+  const safeProgress = Number.isFinite(input.slotProgress)
+    ? Math.max(0, Math.min(1, input.slotProgress))
+    : 0;
+  const slotWallMs = (1000 / safeFps) * safeDivisor;
+  const rawRafMs = input.estimatedRafIntervalMs;
+  const expectedRafMs = rawRafMs !== null && rawRafMs !== undefined && Number.isFinite(rawRafMs) && rawRafMs > 0
+    ? Math.max(EXPORT_CAPTURE_DEFER_MIN_RAF_MS, rawRafMs)
+    : EXPORT_CAPTURE_DEFER_DEFAULT_RAF_MS;
+  const projectedProgress = safeProgress + (expectedRafMs / slotWallMs);
+  return projectedProgress <= EXPORT_CAPTURE_DEFER_MAX_PROJECTED_PROGRESS;
 }
 
 /**
@@ -291,7 +343,7 @@ export interface ExportCanvasCaptureDecision {
  * 「同じ 30fps スロットの先頭で古い画を焼く」のを避けるタイミングだけ。
  *
  * - 同じ index は再利用（2回目の rAF で次ソースフレームへ上書きしない）
- * - 動画で中身がまだ変わっていない連続スロットは 1 rAF だけ見送る
+ * - 動画で中身がまだ変わっていない連続スロットは、スロット内に余裕があるときだけ 1 rAF 見送る
  * - 見送りは 1 回まで。時計を止めない（hold / フレーム駆動化はしない）
  */
 export function resolveExportCanvasCaptureDecision(
@@ -330,7 +382,7 @@ export function resolveExportCanvasCaptureDecision(
     return { action: 'capture', nextDeferredCurrentIndex: false };
   }
 
-  if (!input.deferredCurrentIndex) {
+  if (!input.deferredCurrentIndex && input.canDeferSafely !== false) {
     return { action: 'defer', nextDeferredCurrentIndex: true };
   }
 

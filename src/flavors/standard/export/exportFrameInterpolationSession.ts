@@ -92,6 +92,8 @@ export interface ExportFrameInterpolationSummary {
   releasedWithoutInterpolation: number;
   /** 重複が続きすぎて補間しなかった回数（静止・低 fps 素材） */
   runOverflowCount: number;
+  /** 小さなフレーム飛びで欠落したスロットを補間で補完したコマ数 */
+  recoveredGapFrames: number;
   /** フェード・ディゾルブ区間でスキップしたコマ数（ソース単位補間では常に 0・ログ互換用） */
   skippedInTransitions: number;
   averageCpuMs: number | null;
@@ -131,6 +133,11 @@ export interface CreateExportFrameInterpolationSessionParams {
     renderTimeSec: number,
     overrides: ReadonlyMap<string, ExportFrameInterpolationCompositeOverride>,
   ) => boolean;
+  /**
+   * 小さなフレーム飛びで欠落したスロットを補完するときに、
+   * そのフレーム番号本来のタイムライン時刻（秒）を返すコールバック（未指定時は frameIndex / fps）。
+   */
+  resolveFrameRenderTimeSec?: (frameIndex: number) => number;
   /** テスト用: 補間器の生成を差し替える */
   createInterpolator?: (width: number, height: number) => CreateExportFrameInterpolatorResult;
   /** テスト用: 作業キャンバスの生成を差し替える */
@@ -397,9 +404,23 @@ export function createExportFrameInterpolationSession(
       });
 
       for (const resolvedFrame of step.readyToRecomposite) {
-        const renderTimeSec = pendingRenderTimes.get(resolvedFrame.frameIndex);
-        if (renderTimeSec === undefined) {
-          failedFrames += 1;
+        const recordedRenderTimeSec = pendingRenderTimes.get(resolvedFrame.frameIndex);
+        const isGapFillFrame = recordedRenderTimeSec === undefined;
+        const renderTimeSec = recordedRenderTimeSec !== undefined
+          ? recordedRenderTimeSec
+          : (
+            params.resolveFrameRenderTimeSec
+              ? params.resolveFrameRenderTimeSec(resolvedFrame.frameIndex)
+              : (Number.isFinite(params.fps) && params.fps > 0 ? resolvedFrame.frameIndex / params.fps : undefined)
+          );
+        if (renderTimeSec === undefined || !Number.isFinite(renderTimeSec)) {
+          if (resolvedFrame.needsInterpolation) {
+            failedFrames += 1;
+          }
+          continue;
+        }
+        // 補間不要な仮想ギャップフレームは、リング未登録のときだけ直前実動画からその時刻の絵を補完する
+        if (!resolvedFrame.needsInterpolation && (!isGapFillFrame || ring.get(resolvedFrame.frameIndex) !== null)) {
           continue;
         }
         const interpCount = resolvedFrame.tracks.filter((t) => t.kind === 'interpolate').length;
@@ -507,20 +528,38 @@ export function createExportFrameInterpolationSession(
           }
         }
 
-        if (missingRequiredSource || !interpolatedAnyTrack) {
-          failedFrames += 1;
-        } else {
+        if (resolvedFrame.needsInterpolation) {
+          if (missingRequiredSource || !interpolatedAnyTrack) {
+            failedFrames += 1;
+          } else {
+            if (compositeCanvas.width !== Math.max(1, Math.round(params.width))) {
+              compositeCanvas.width = Math.max(1, Math.round(params.width));
+            }
+            if (compositeCanvas.height !== Math.max(1, Math.round(params.height))) {
+              compositeCanvas.height = Math.max(1, Math.round(params.height));
+            }
+            const composited = params.compositeFrame(compositeCanvas, renderTimeSec, overrides);
+            const committed = composited && (
+              isGapFillFrame
+                ? (ring.replace(resolvedFrame.frameIndex, compositeCanvas) || ring.store(resolvedFrame.frameIndex, compositeCanvas))
+                : ring.replace(resolvedFrame.frameIndex, compositeCanvas)
+            );
+            if (committed) {
+              interpolatedFrames += 1;
+            } else {
+              failedFrames += 1;
+            }
+          }
+        } else if (!missingRequiredSource && overrides.size > 0) {
+          // 補間なしで解放された欠落スロット: 直前実動画から本来の時刻で描き、未来コマの逆流を防ぐ
           if (compositeCanvas.width !== Math.max(1, Math.round(params.width))) {
             compositeCanvas.width = Math.max(1, Math.round(params.width));
           }
           if (compositeCanvas.height !== Math.max(1, Math.round(params.height))) {
             compositeCanvas.height = Math.max(1, Math.round(params.height));
           }
-          const composited = params.compositeFrame(compositeCanvas, renderTimeSec, overrides);
-          if (composited && ring.replace(resolvedFrame.frameIndex, compositeCanvas)) {
-            interpolatedFrames += 1;
-          } else {
-            failedFrames += 1;
+          if (params.compositeFrame(compositeCanvas, renderTimeSec, overrides)) {
+            ring.store(resolvedFrame.frameIndex, compositeCanvas);
           }
         }
 
@@ -569,6 +608,7 @@ export function createExportFrameInterpolationSession(
           failedFrames,
           releasedWithoutInterpolation: stats.releasedWithoutInterpolation,
           runOverflowCount: stats.runOverflowCount,
+          recoveredGapFrames: stats.recoveredGapFrames ?? 0,
           skippedInTransitions: 0,
           averageCpuMs: cpuCount > 0 ? Math.round((cpuTotal / cpuCount) * 100) / 100 : null,
           maxCpuMs: maxCpuMs === null ? null : Math.round(maxCpuMs * 100) / 100,

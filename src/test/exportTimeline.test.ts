@@ -11,6 +11,7 @@ import {
   resolveExportResolutionVerdict,
   resolveExportVideoFrameBudget,
   evaluateFrameDrivenExportStall,
+  canDeferExportCanvasCaptureSlot,
   resolveExportCanvasCaptureDecision,
   resolveExportPresentedFrameId,
 } from '../utils/exportTimeline';
@@ -721,5 +722,62 @@ describe('resolveExportCanvasCaptureDecision', () => {
       presentedFrameId: 333,
       lastCapturedPresentedFrameId: 333,
     }).action).toBe('capture');
+  });
+
+  it('スロット残り時間に余裕がない（canDeferSafely=false）ときは見送らず即確定して欠落を防ぐ', () => {
+    expect(resolveExportCanvasCaptureDecision({
+      currentIndex: 11,
+      lastCapturedIndex: 10,
+      deferredCurrentIndex: false,
+      hasActiveVideo: true,
+      presentedFrameId: 333,
+      lastCapturedPresentedFrameId: 333,
+      canDeferSafely: false,
+    })).toEqual({ action: 'capture', nextDeferredCurrentIndex: false });
+  });
+});
+
+describe('canDeferExportCanvasCaptureSlot', () => {
+  it('60fps 半速ペーシング（33.33ms/slot）では 60Hz でスロット前半だけ見送りを許可し、後半は欠落防止のため拒否する', () => {
+    // 開始直後（0.10 + 0.50 = 0.60 <= 0.85）→ 次 rAF が同じスロットに収まる
+    expect(canDeferExportCanvasCaptureSlot({
+      slotProgress: 0.1,
+      fps: 60,
+      effectiveWallDivisor: 2,
+      estimatedRafIntervalMs: 1000 / 60,
+    })).toBe(true);
+
+    // 59.94Hz 位相ドリフト等でスロット後半（0.45 + 0.50 = 0.95 > 0.85）→ 見送ると次スロットへ飛ぶため拒否
+    expect(canDeferExportCanvasCaptureSlot({
+      slotProgress: 0.45,
+      fps: 60,
+      effectiveWallDivisor: 2,
+      estimatedRafIntervalMs: 1001 / 60,
+    })).toBe(false);
+  });
+
+  it('30Hz 相当（2 VSync 落ち）ではスロット先頭でも見送らず即確定する', () => {
+    expect(canDeferExportCanvasCaptureSlot({
+      slotProgress: 0.02,
+      fps: 60,
+      effectiveWallDivisor: 2,
+      estimatedRafIntervalMs: 33.33,
+    })).toBe(false);
+  });
+
+  it('120Hz 環境や倍速 dilation（壁時計幅が広い）では十分な余裕があるため見送りを許可する', () => {
+    expect(canDeferExportCanvasCaptureSlot({
+      slotProgress: 0.5,
+      fps: 60,
+      effectiveWallDivisor: 2,
+      estimatedRafIntervalMs: 1000 / 120,
+    })).toBe(true);
+
+    expect(canDeferExportCanvasCaptureSlot({
+      slotProgress: 0.5,
+      fps: 60,
+      effectiveWallDivisor: 4,
+      estimatedRafIntervalMs: 1000 / 60,
+    })).toBe(true);
   });
 });

@@ -3363,6 +3363,280 @@ describe('standard preview engine', () => {
       }
     });
 
+    it('60fps のフレーム補間: スロット後半到着や 30Hz 相当の rAF でも defer 欠落を起こさず 24fps 素材を連続補間し、BGM audio の等倍再生・シークを止める', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const ctxMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        function (this: HTMLCanvasElement) {
+          let ctx = ctxMap.get(this);
+          if (!ctx) {
+            const mockCtx = createMockCanvasContext({ width: this.width || 1280, height: this.height || 720 });
+            Object.defineProperty(mockCtx, 'canvas', { get: () => this });
+            ctx = mockCtx;
+            ctxMap.set(this, ctx);
+          }
+          return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext,
+      );
+      const interpolateCalls: FrameInterpolationInput[] = [];
+      const interpolatedOutput = { width: 1280, height: 720, tag: 'interp-24fps' };
+      interpolatorMock.create = () => ({
+        ok: true,
+        interpolator: {
+          width: 1280,
+          height: 720,
+          interpolate: (input) => {
+            interpolateCalls.push(input);
+            return interpolatedOutput as unknown as HTMLCanvasElement;
+          },
+          poll: vi.fn(),
+          getStats: () => ({
+            processedFrames: interpolateCalls.length,
+            confidenceSamples: 0,
+            gatedFrames: 0,
+            averageConfidence: null,
+            minConfidence: null,
+            riskGatedFrames: 0,
+            lastConfidence: null,
+            lastRisk: null,
+            gpuLatencySamples: 0,
+            averageGpuLatencyMs: null,
+            contextLost: false,
+          }),
+          dispose: vi.fn(),
+        },
+      });
+      try {
+        const mediaItem = createVideoItem({ id: 'video-24', duration: 6, trimStart: 0, trimEnd: 6 });
+        const videoElement = createMockVideoElement() as ReturnType<typeof createMockVideoElement> & {
+          requestVideoFrameCallback: ReturnType<typeof vi.fn>;
+          cancelVideoFrameCallback: ReturnType<typeof vi.fn>;
+          playbackRate: number;
+        };
+        videoElement.readyState = 3;
+        videoElement.seeking = false;
+        videoElement.paused = false;
+        videoElement.playbackRate = 1;
+        let frameCallback: ((now: number, meta: { presentedFrames?: number; mediaTime?: number }) => void) | null = null;
+        videoElement.requestVideoFrameCallback = vi.fn((callback) => {
+          frameCallback = callback;
+          return 1;
+        });
+        videoElement.cancelVideoFrameCallback = vi.fn();
+        const present = (presentedFrames: number, mediaTime: number) => {
+          videoElement.currentTime = mediaTime;
+          const callback = frameCallback;
+          frameCallback = null;
+          callback?.(0, { presentedFrames, mediaTime });
+        };
+        const bgmAudioEl = createMockAudioElement();
+        bgmAudioEl.readyState = 4;
+        bgmAudioEl.paused = true;
+        bgmAudioEl.currentTime = 0;
+        const bgmClip = {
+          id: 'bgm:clip-1',
+          sourceType: 'file' as const,
+          file: new File([''], 'bgm.mp3', { type: 'audio/mpeg' }),
+          url: 'blob:bgm-clip',
+          startTime: 0,
+          duration: 6,
+          trimStart: 0,
+          trimEnd: 6,
+          volume: 1,
+          isMuted: false,
+          fadeIn: false,
+          fadeOut: false,
+          fadeInDuration: 0,
+          fadeOutDuration: 0,
+          isAiEditable: false,
+        };
+        const canvas = {
+          width: 1280,
+          height: 720,
+          getContext: vi.fn(() => createMockCanvasContext({ width: 1280, height: 720 })),
+        } as unknown as HTMLCanvasElement;
+        const clock = { nowMs: 0 };
+        vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+        const { hook, loopIdRef, startWebCodecsExport } = setupPreviewEngineHarness({
+          mediaItems: [mediaItem],
+          narrations: [bgmClip],
+          mediaElements: {
+            [mediaItem.id]: videoElement as unknown as HTMLVideoElement,
+            [`narration:${bgmClip.id}`]: bgmAudioEl as unknown as HTMLAudioElement,
+          },
+          totalDuration: 6,
+          canvas,
+          enableWebCodecsExport: true,
+        });
+
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+        bgmAudioEl.play.mockClear();
+        // 大きくずれた currentTime にしておいても、60fps 書き出し中はシーク・再生を行わない
+        bgmAudioEl.currentTime = 10;
+
+        // フェーズ 1: 18ms 刻み（59.94Hz 位相ドリフト相当）でスロット前半→後半（slotProgress >= 0.48）を通過させる。
+        // フェーズ 2: そこから突然 30Hz 相当（33.33ms 刻み = 1 スロットに rAF 1 回）へ落として 12 スロット進める。
+        // 実機の <video> と同様に currentTime は連続進行させつつ、rVFC の presentedFrames だけを 24fps 刻みで更新する。
+        // 従来はスロット後半到着や 30Hz 落ちのたびに defer で次スロットへ抜けて大量欠落していたが、
+        // スロット余裕ガード＋直近最大 rAF 間隔の見積もりにより 1 コマも欠落せず全重複コマが補間される。
+        let lastPresented = 0;
+        present(0, 0);
+        const advanceAt = (nowMs: number) => {
+          clock.nowMs = nowMs;
+          const timelineSec = (clock.nowMs / 1000) / 2;
+          videoElement.currentTime = timelineSec;
+          const nextPresented = Math.floor(timelineSec * 24 + 1e-9);
+          if (nextPresented > lastPresented) {
+            lastPresented = nextPresented;
+            present(nextPresented, timelineSec);
+          }
+          hook.result.current.loop(true, loopIdRef.current);
+        };
+        for (let k = 1; k <= 16; k += 1) {
+          advanceAt(k * 18);
+        }
+        for (let step = 1; step <= 12; step += 1) {
+          advanceAt(288 + step * (1000 / 30));
+        }
+
+        const stats = audioSources.getRenderedFrameStats?.();
+        expect(stats?.renderSkipCount).toBe(0);
+        expect(stats?.distinctRenderedFrames).toBeGreaterThanOrEqual(21);
+        expect(interpolateCalls.length).toBeGreaterThanOrEqual(9);
+        // 60fps 書き出し中はオフライン音声を使うため、ライブ BGM <audio> を等倍再生・シークしない
+        expect(bgmAudioEl.play).not.toHaveBeenCalled();
+        expect(bgmAudioEl.currentTime).toBe(10);
+      } finally {
+        interpolatorMock.create = null;
+        getContextSpy.mockRestore();
+      }
+    });
+
+    it('60fps のフレーム補間: 突発遅延で 1 スロット飛んでも欠落スロットを補間・再合成してリングへ補完する', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const ctxMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        function (this: HTMLCanvasElement) {
+          let ctx = ctxMap.get(this);
+          if (!ctx) {
+            const mockCtx = createMockCanvasContext({ width: this.width || 1280, height: this.height || 720 });
+            Object.defineProperty(mockCtx, 'canvas', { get: () => this });
+            ctx = mockCtx;
+            ctxMap.set(this, ctx);
+          }
+          return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext,
+      );
+      const interpolateCalls: FrameInterpolationInput[] = [];
+      const interpolatedOutput = { width: 1280, height: 720, tag: 'interp-gap' };
+      interpolatorMock.create = () => ({
+        ok: true,
+        interpolator: {
+          width: 1280,
+          height: 720,
+          interpolate: (input) => {
+            interpolateCalls.push(input);
+            return interpolatedOutput as unknown as HTMLCanvasElement;
+          },
+          poll: vi.fn(),
+          getStats: () => ({
+            processedFrames: interpolateCalls.length,
+            confidenceSamples: 0,
+            gatedFrames: 0,
+            averageConfidence: null,
+            minConfidence: null,
+            riskGatedFrames: 0,
+            lastConfidence: null,
+            lastRisk: null,
+            gpuLatencySamples: 0,
+            averageGpuLatencyMs: null,
+            contextLost: false,
+          }),
+          dispose: vi.fn(),
+        },
+      });
+      try {
+        const mediaItem = createVideoItem({ id: 'video-gap', duration: 6, trimStart: 0, trimEnd: 6 });
+        const videoElement = createMockVideoElement() as ReturnType<typeof createMockVideoElement> & {
+          requestVideoFrameCallback: ReturnType<typeof vi.fn>;
+          cancelVideoFrameCallback: ReturnType<typeof vi.fn>;
+          playbackRate: number;
+        };
+        videoElement.readyState = 3;
+        videoElement.seeking = false;
+        videoElement.paused = false;
+        videoElement.playbackRate = 1;
+        let frameCallback: ((now: number, meta: { presentedFrames?: number; mediaTime?: number }) => void) | null = null;
+        videoElement.requestVideoFrameCallback = vi.fn((callback) => {
+          frameCallback = callback;
+          return 1;
+        });
+        videoElement.cancelVideoFrameCallback = vi.fn();
+        const present = (presentedFrames: number, mediaTime: number) => {
+          videoElement.currentTime = mediaTime;
+          const callback = frameCallback;
+          frameCallback = null;
+          callback?.(0, { presentedFrames, mediaTime });
+        };
+        const canvas = {
+          width: 1280,
+          height: 720,
+          getContext: vi.fn(() => createMockCanvasContext({ width: 1280, height: 720 })),
+        } as unknown as HTMLCanvasElement;
+        const clock = { nowMs: 0 };
+        vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+        const { hook, loopIdRef, startWebCodecsExport } = setupPreviewEngineHarness({
+          mediaItems: [mediaItem],
+          mediaElements: { [mediaItem.id]: videoElement as unknown as HTMLVideoElement },
+          totalDuration: 6,
+          canvas,
+          enableWebCodecsExport: true,
+        });
+
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+
+        // f=1: 実コマ到着
+        present(1, 1 / 60);
+        clock.nowMs = 34;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
+
+        // f=2: 重複コマ（スロット後半のため即確定・公開保留）
+        clock.nowMs = 85;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
+
+        // f=3 が突発遅延（60ms スパイク）で飛び、f=4 で実コマ到着
+        present(2, 4 / 60);
+        clock.nowMs = 145;
+        hook.result.current.loop(true, loopIdRef.current);
+
+        // f=2 (phase=1/3) と欠落した f=3 (phase=2/3) の両方が補間され、リングにも f=3 が補完されている
+        expect(interpolateCalls).toHaveLength(2);
+        expect(interpolateCalls[0]).toMatchObject({ prevKey: 'video-gap:1', nextKey: 'video-gap:4' });
+        expect(interpolateCalls[0].phase).toBeCloseTo(1 / 3, 9);
+        expect(interpolateCalls[1]).toMatchObject({ prevKey: 'video-gap:1', nextKey: 'video-gap:4' });
+        expect(interpolateCalls[1].phase).toBeCloseTo(2 / 3, 9);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(4);
+        expect(audioSources.getRenderedExportFrameSource(2)).not.toBeNull();
+        expect(audioSources.getRenderedExportFrameSource(3)).not.toBeNull();
+        expect(audioSources.getRenderedExportFrameSource(4)).not.toBeNull();
+      } finally {
+        interpolatorMock.create = null;
+        getContextSpy.mockRestore();
+      }
+    });
+
     it('60fps でもフレーム補間を OFF にしたときは補間器を用意せず、コマをすぐ公開する（従来どおり）', async () => {
       vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
       useCanvasStore.getState().setExportFrameRate(60);
