@@ -126,6 +126,7 @@ import {
   resolveStampHoldOpenCaptionId,
 } from '../../../utils/captionTimeline';
 import {
+  canDeferExportCanvasCaptureSlot,
   getExportFrameTiming,
   resolveExportCanvasCaptureDecision,
   resolveExportDuration,
@@ -1266,6 +1267,8 @@ export function usePreviewEngine({
   const exportLastCapturedIndexRef = useRef<number | null>(null);
   const exportCaptureDeferredIndexRef = useRef<number | null>(null);
   const exportLastCapturedPresentedFrameIdRef = useRef<number | null>(null);
+  // 書き出し中の直近 rAF 間隔（ms, 最大 4 件）。スロット残り時間から安全に defer できるか判定する。
+  const exportRecentRafGapsMsRef = useRef<number[]>([]);
   // 並べて比較の peer について、直前スナップショット時の提示数（peer が変わったら捨てる）
   const exportLastCapturedPeerPresentedRef = useRef<{ videoId: string; frames: number } | null>(null);
   // 60fps フレーム補間用: 動画クリップ ID ごとの直前キャプチャ時の rVFC 提示フレーム数（active↔peer 移動でも連続追跡する）
@@ -1417,6 +1420,7 @@ export function usePreviewEngine({
     exportLastCapturedIndexRef.current = null;
     exportCaptureDeferredIndexRef.current = null;
     exportLastCapturedPresentedFrameIdRef.current = null;
+    exportRecentRafGapsMsRef.current = [];
     exportLastCapturedPeerPresentedRef.current = null;
     exportLastCapturedVideoPresentedRef.current.clear();
     exportFrameSnapshotRingRef.current.clear();
@@ -4990,6 +4994,21 @@ export function usePreviewEngine({
               && !_isExporting;
 
             if (isActivePlaying) {
+              // 60fps 書き出し（壁時計半速ペーシング）ではオフライン事前レンダリング音声が必須のため、
+              // ライブ <audio> を等倍で再生・毎秒シークし直す必要がない（デコード・シーク負荷の抑止）。
+              if (_isExporting && exportPacingFactorRef.current > 1) {
+                applyPreviewAudioOutputState(previewPlatformPolicy, element, {
+                  hasAudioNode,
+                  desiredVolume: 0,
+                  audibleSourceCount: 0,
+                  isExporting: true,
+                });
+                if (gainNode && audioCtxRef.current) {
+                  gainNode.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.01);
+                }
+                if (!element.paused) element.pause();
+                return;
+              }
               if (time < track.delay) {
                 applyPreviewAudioOutputState(previewPlatformPolicy, element, {
                   hasAudioNode,
@@ -5200,6 +5219,21 @@ export function usePreviewEngine({
           };
 
           if (isActivePlaying) {
+            // 60fps 書き出し（壁時計半速ペーシング）ではオフライン音声を使用するため、
+            // BGM / ナレーション <audio> の等倍再生と 0.5 秒超過ごとのシーク連打を止める。
+            if (_isExporting && exportPacingFactorRef.current > 1) {
+              applyPreviewAudioOutputState(previewPlatformPolicy, element, {
+                hasAudioNode,
+                desiredVolume: 0,
+                audibleSourceCount: 0,
+                isExporting: true,
+              });
+              if (gainNode && audioCtxRef.current) {
+                gainNode.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.01);
+              }
+              if (!element.paused) element.pause();
+              return;
+            }
             if (!inRange) {
               applyPreviewAudioOutputState(previewPlatformPolicy, element, {
                 hasAudioNode,
@@ -5851,6 +5885,11 @@ export function usePreviewEngine({
       const exportVideoBoundaryStall = isExportMode
         ? exportVideoBoundaryStallRef.current
         : null;
+      if (isExportMode && !exportVideoBoundaryStall && frameGapMs !== null && frameGapMs > 0 && frameGapMs < 250) {
+        const gaps = exportRecentRafGapsMsRef.current;
+        gaps.push(frameGapMs);
+        if (gaps.length > 4) gaps.shift();
+      }
       let elapsed: number;
       if (useFrameDrivenExportTime) {
         elapsed = resolveFrameDrivenExportTimeSec({
@@ -6793,6 +6832,7 @@ export function usePreviewEngine({
             // 再停止しない。以降は既存の native 連続再生 + wall dilation に戻す。
             exportVideoBoundaryHandledKeyRef.current = boundaryKey;
             exportLastWallNowMsRef.current = now;
+            exportRecentRafGapsMsRef.current = [];
             if (stallDecision.timedOut) {
               logWarn('RENDER', 'standard.export.timeline.videoBoundaryTimeout', {
                 previousVideoId: previousItem?.id ?? null,
@@ -6872,6 +6912,23 @@ export function usePreviewEngine({
           ? (peerRvfcState.presentedFrames ?? peerRvfcState.frames)
           : null;
         const lastCapturedPeer = exportLastCapturedPeerPresentedRef.current;
+        const activeWallDivisorForDefer = resolveExportTimelineWallDivisorForItem(
+          activeExportVideoItem,
+          resolvedSegment?.localTime,
+        );
+        const recentRafGaps = exportRecentRafGapsMsRef.current;
+        // 直近 4 rAF の最大間隔で次 rAF を保守的に見積もる。
+        // 平均だと 60Hz→30Hz 急落の最初の数フレームや 16.7ms/33.3ms 交互落ちで defer 欠落が残るため。
+        const estimatedRafIntervalMs = recentRafGaps.length >= 3
+          ? Math.max(...recentRafGaps)
+          : null;
+        const slotProgress = Math.max(0, Math.min(1, clampedElapsed * exportFpsRef.current - exportFrameIndex));
+        const canDeferSafely = canDeferExportCanvasCaptureSlot({
+          slotProgress,
+          fps: exportFpsRef.current,
+          effectiveWallDivisor: activeWallDivisorForDefer * exportPacingFactorRef.current,
+          estimatedRafIntervalMs,
+        });
         const captureDecision = resolveExportCanvasCaptureDecision({
           currentIndex: exportFrameIndex,
           lastCapturedIndex: exportLastCapturedIndexRef.current,
@@ -6884,6 +6941,7 @@ export function usePreviewEngine({
           lastCapturedPeerPresentedFrameId: lastCapturedPeer && lastCapturedPeer.videoId === capturePeerVideoId
             ? lastCapturedPeer.frames
             : null,
+          canDeferSafely,
         });
         exportCaptureDeferredIndexRef.current = captureDecision.nextDeferredCurrentIndex
           ? exportFrameIndex
@@ -8059,6 +8117,7 @@ export function usePreviewEngine({
               startTimeRef.current += pausedDurationMs;
               // dilation 用の前回壁時刻も待機区間を捨て、再開直後の timeline ジャンプを防ぐ。
               exportLastWallNowMsRef.current = nowMs;
+              exportRecentRafGapsMsRef.current = [];
               exportBackpressurePausedAtMsRef.current = null;
               exportBackpressurePausedRef.current = false;
               logInfo('RENDER', 'standard.export.timeline.backpressureResumed', {
@@ -8088,6 +8147,11 @@ export function usePreviewEngine({
                   totalDuration: totalDurationRef.current,
                   compositeFrame: (targetCanvas, frameTimeSec, overrides) =>
                     compositeExportFrameAtTimeRef.current(targetCanvas, frameTimeSec, overrides),
+                  resolveFrameRenderTimeSec: (missingFrameIndex) => {
+                    const alignment = resolveExportDuration(totalDurationRef.current, exportFpsRef.current);
+                    const timing = getExportFrameTiming(alignment, exportFpsRef.current, missingFrameIndex);
+                    return toDisplayTime(timing.timestampUs / 1e6);
+                  },
                 });
                 if (created.ok) {
                   exportFrameInterpolationSessionRef.current = created.session;

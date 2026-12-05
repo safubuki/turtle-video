@@ -70,6 +70,8 @@ export interface ExportInterpolationSchedulerStats {
   releasedWithoutInterpolation: number;
   /** 重複が MAX_RUN を超えて補間をあきらめた回数（静止・低 fps 素材） */
   runOverflowCount: number;
+  /** 小さなフレーム飛びで欠落したスロットを補間で補完したコマ数（マルチトラック専用） */
+  recoveredGapFrames?: number;
 }
 
 export interface ExportInterpolationScheduler {
@@ -215,6 +217,8 @@ type PendingTrackSlot =
 interface PendingOutputEntry {
   frameIndex: number;
   slots: Map<string, PendingTrackSlot>;
+  /** 描画の小さなコマ飛びで欠落したスロットを仮想補完したエントリか */
+  isGapFill?: boolean;
 }
 
 /**
@@ -223,6 +227,10 @@ interface PendingOutputEntry {
  * ディゾルブや 2 画面表示で 2 本の動画が異なるタイミングでコマを進めるときも、
  * 各動画トラックを独立して保留・補間計画し、出力フレームごとに全トラックが揃った順で
  * 遅延再合成と公開（publishThrough）を進める。
+ *
+ * 描画ループが 1〜2 コマ飛んだだけの小さなギャップでは、同じ動画トラックが継続していて
+ * スパンが上限内なら欠落スロットを仮想の待機エントリとして補完し、前後フレームからの
+ * 補間を途切れさせない（カット跨ぎや大きな飛びでは従来どおり安全に解放する）。
  */
 export function createExportMultiTrackInterpolationScheduler(
   maxRun: number = EXPORT_INTERPOLATION_MAX_RUN,
@@ -234,6 +242,7 @@ export function createExportMultiTrackInterpolationScheduler(
   let plannedFrames = 0;
   let releasedWithoutInterpolation = 0;
   let runOverflowCount = 0;
+  let recoveredGapFrames = 0;
 
   const findEntry = (frameIndex: number): PendingOutputEntry | undefined =>
     queue.find((entry) => entry.frameIndex === frameIndex);
@@ -253,10 +262,13 @@ export function createExportMultiTrackInterpolationScheduler(
   return {
     onCapture(capture) {
       const frameIndex = Math.floor(capture.frameIndex);
-      const contiguous = lastFrameIndex !== null && frameIndex === lastFrameIndex + 1;
+      const prevLastFrameIndex = lastFrameIndex;
+      const gap = prevLastFrameIndex !== null ? frameIndex - prevLastFrameIndex - 1 : 0;
+      const contiguous = prevLastFrameIndex !== null && gap === 0;
+      const canBridgeSmallGap = prevLastFrameIndex !== null && gap >= 1 && gap <= safeMaxRun;
       lastFrameIndex = frameIndex;
 
-      if (!contiguous) {
+      if (!contiguous && !canBridgeSmallGap) {
         for (const [videoId, state] of trackStates) {
           releaseTrackPending(videoId, state);
           state.anchorFrame = null;
@@ -268,6 +280,68 @@ export function createExportMultiTrackInterpolationScheduler(
         if (!activeIds.has(videoId)) {
           releaseTrackPending(videoId, state);
           trackStates.delete(videoId);
+        }
+      }
+
+      // 小さなフレーム飛び（1〜safeMaxRun コマ欠落）では、継続中トラックの前後フレームから
+      // 欠落スロットも補間できるよう仮想の待機エントリを昇順で差し込む。
+      if (canBridgeSmallGap && prevLastFrameIndex !== null) {
+        const bridgableTrackIds = new Set<string>();
+        const carryoverRealTrackIds = new Set<string>();
+        for (const track of capture.tracks) {
+          const state = trackStates.get(track.videoId);
+          if (!state || state.lastSeenFrame !== prevLastFrameIndex) continue;
+          const spanWithinLimit = state.anchorFrame !== null
+            && frameIndex - state.anchorFrame <= safeMaxRun + 1;
+          const canContinueAcrossGap = state.anchorFrame !== null
+            && spanWithinLimit
+            && track.canResolvePending
+            && (track.videoAdvanced || track.allowPending)
+            && state.pendingFrames.length + gap <= safeMaxRun;
+          if (canContinueAcrossGap) {
+            bridgableTrackIds.add(track.videoId);
+          } else {
+            if (
+              state.anchorFrame !== null
+              && !track.videoAdvanced
+              && track.allowPending
+              && state.pendingFrames.length + gap >= safeMaxRun
+            ) {
+              runOverflowCount += 1;
+            }
+            releaseTrackPending(track.videoId, state);
+            state.anchorFrame = null;
+            if (state.lastStoredSourceFrame !== null) {
+              carryoverRealTrackIds.add(track.videoId);
+            }
+          }
+        }
+
+        if (bridgableTrackIds.size > 0) {
+          for (let missingFrame = prevLastFrameIndex + 1; missingFrame < frameIndex; missingFrame += 1) {
+            const gapSlots = new Map<string, PendingTrackSlot>();
+            for (const videoId of bridgableTrackIds) {
+              const state = trackStates.get(videoId);
+              if (!state || state.anchorFrame === null) continue;
+              state.pendingFrames.push(missingFrame);
+              state.lastSeenFrame = missingFrame;
+              gapSlots.set(videoId, {
+                kind: 'waiting',
+                fallbackSourceFrameIndex: state.lastStoredSourceFrame ?? state.anchorFrame,
+              });
+            }
+            for (const videoId of carryoverRealTrackIds) {
+              const state = trackStates.get(videoId);
+              if (!state || state.lastStoredSourceFrame === null) continue;
+              gapSlots.set(videoId, {
+                kind: 'real',
+                sourceFrameIndex: state.lastStoredSourceFrame,
+              });
+            }
+            if (gapSlots.size > 0) {
+              queue.push({ frameIndex: missingFrame, slots: gapSlots, isGapFill: true });
+            }
+          }
         }
       }
 
@@ -284,7 +358,7 @@ export function createExportMultiTrackInterpolationScheduler(
           trackStates.set(track.videoId, state);
         }
 
-        const trackContiguous = contiguous
+        const trackContiguous = (contiguous || canBridgeSmallGap)
           && state.lastSeenFrame !== null
           && frameIndex === state.lastSeenFrame + 1;
         state.lastSeenFrame = frameIndex;
@@ -390,10 +464,13 @@ export function createExportMultiTrackInterpolationScheduler(
             });
           }
         }
-        if (needsInterpolation) {
+        if (head.isGapFill && needsInterpolation) {
+          recoveredGapFrames += 1;
+        }
+        if (needsInterpolation || (head.isGapFill && resolvedTracks.length > 0)) {
           readyToRecomposite.push({
             frameIndex: head.frameIndex,
-            needsInterpolation: true,
+            needsInterpolation,
             tracks: resolvedTracks,
           });
         }
@@ -425,9 +502,10 @@ export function createExportMultiTrackInterpolationScheduler(
       plannedFrames = 0;
       releasedWithoutInterpolation = 0;
       runOverflowCount = 0;
+      recoveredGapFrames = 0;
     },
     getStats() {
-      return { plannedFrames, releasedWithoutInterpolation, runOverflowCount };
+      return { plannedFrames, releasedWithoutInterpolation, runOverflowCount, recoveredGapFrames };
     },
   };
 }

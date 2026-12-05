@@ -351,6 +351,66 @@ describe('createExportMultiTrackInterpolationScheduler', () => {
     }).publishThrough).toBe(13);
   });
 
+  it('小さな 1 コマ飛び（1615→1616→欠落1617→1618）でも保留分を破棄せず欠落スロットを含めて 1/3・2/3 で補間する', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+    expect(scheduler.onCapture({ frameIndex: 1615, tracks: [track('A', true)] }).publishThrough).toBe(1615);
+    expect(scheduler.onCapture({ frameIndex: 1616, tracks: [track('A', false)] }).publishThrough).toBeNull();
+    // 1617 が欠落し、1618 で動画が進んだ
+    const step1618 = scheduler.onCapture({ frameIndex: 1618, tracks: [track('A', true)] });
+    expect(step1618.publishThrough).toBe(1618);
+    expect(step1618.readyToRecomposite.map((r) => r.frameIndex)).toEqual([1616, 1617]);
+    expect(step1618.readyToRecomposite[0].needsInterpolation).toBe(true);
+    expect(step1618.readyToRecomposite[1].needsInterpolation).toBe(true);
+    const t0 = step1618.readyToRecomposite[0].tracks[0];
+    const t1 = step1618.readyToRecomposite[1].tracks[0];
+    expect(t0.kind === 'interpolate' && t0.prevFrameIndex).toBe(1615);
+    expect(t0.kind === 'interpolate' && t0.nextFrameIndex).toBe(1618);
+    expect(t0.kind === 'interpolate' && t0.phase).toBeCloseTo(1 / 3, 9);
+    expect(t1.kind === 'interpolate' && t1.prevFrameIndex).toBe(1615);
+    expect(t1.kind === 'interpolate' && t1.nextFrameIndex).toBe(1618);
+    expect(t1.kind === 'interpolate' && t1.phase).toBeCloseTo(2 / 3, 9);
+    expect(scheduler.getStats()).toMatchObject({
+      plannedFrames: 2,
+      releasedWithoutInterpolation: 0,
+      recoveredGapFrames: 1,
+    });
+  });
+
+  it('重複継続中の 1 コマ飛び（1824→1825→欠落1826→1827未進行→1828進行）でもアンカーを維持して 3 コマ全て補間する', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+    scheduler.onCapture({ frameIndex: 1824, tracks: [track('A', true)] });
+    expect(scheduler.onCapture({ frameIndex: 1825, tracks: [track('A', false)] }).publishThrough).toBeNull();
+    // 1826 が欠落し、1827 もまだ未進行 → pending=[1825, 1826, 1827] として保留を継続
+    expect(scheduler.onCapture({ frameIndex: 1827, tracks: [track('A', false)] }).publishThrough).toBeNull();
+    const step1828 = scheduler.onCapture({ frameIndex: 1828, tracks: [track('A', true)] });
+    expect(step1828.publishThrough).toBe(1828);
+    expect(step1828.readyToRecomposite.map((r) => r.frameIndex)).toEqual([1825, 1826, 1827]);
+    const phases = step1828.readyToRecomposite.map((r) => (
+      r.tracks[0].kind === 'interpolate' ? r.tracks[0].phase : -1
+    ));
+    expect(phases[0]).toBeCloseTo(1 / 4, 9);
+    expect(phases[1]).toBeCloseTo(2 / 4, 9);
+    expect(phases[2]).toBeCloseTo(3 / 4, 9);
+    expect(scheduler.getStats().recoveredGapFrames).toBe(1);
+  });
+
+  it('大きな飛び（MAX_RUN 超過）やカット跨ぎでは欠落を補間せず安全に解放する', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+    scheduler.onCapture({ frameIndex: 10, tracks: [track('A', true)] });
+    scheduler.onCapture({ frameIndex: 11, tracks: [track('A', false)] });
+    // 5 コマ飛び（gap=4 > MAX_RUN=3）→ 従来どおり補間せず解放
+    const bigJump = scheduler.onCapture({ frameIndex: 16, tracks: [track('A', true)] });
+    expect(bigJump.publishThrough).toBe(16);
+    expect(bigJump.readyToRecomposite).toEqual([]);
+    expect(scheduler.getStats().releasedWithoutInterpolation).toBe(1);
+
+    // カット跨ぎの 1 コマ飛び（A→B）→ A と B を混ぜて補間しない
+    scheduler.onCapture({ frameIndex: 17, tracks: [track('A', false)] });
+    const cutJump = scheduler.onCapture({ frameIndex: 19, tracks: [track('B', true)] });
+    expect(cutJump.publishThrough).toBe(19);
+    expect(cutJump.readyToRecomposite).toEqual([]);
+  });
+
   it('ソースリングは最悪位相差でも上書きされない十分な枚数を持つ', () => {
     expect(EXPORT_INTERPOLATION_SOURCE_RING_SIZE).toBeGreaterThanOrEqual(EXPORT_INTERPOLATION_MAX_RUN * 2 + 2);
   });

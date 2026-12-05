@@ -466,4 +466,53 @@ describe('createExportFrameInterpolationSession', () => {
     expect(session.onCapture(singleCapture(3, false), ring)).toBe(3);
     expect(session.finish().summary).toMatchObject({ disabledReason: 'context-lost', disabledAtFrame: 2 });
   });
+
+  it('小さな 1 コマ飛びが起きても欠落スロットを本来の 60fps 時刻で補間・再合成してリングへ補完する', () => {
+    const fake = createFakeInterpolator();
+    const { createCanvas } = createFakeCanvasFactory();
+    const compositeTimes: number[] = [];
+    const created = createExportFrameInterpolationSession({
+      width: 640,
+      height: 360,
+      fps: FPS,
+      mediaItems: [videoItem('v1', 5)],
+      totalDuration: 5,
+      compositeFrame: (_canvas, renderTimeSec) => {
+        compositeTimes.push(renderTimeSec);
+        return true;
+      },
+      resolveFrameRenderTimeSec: (idx) => idx / FPS + 0.0005,
+      createInterpolator: fake.create,
+      createCanvas,
+    });
+    if (!created.ok) throw new Error('session not created');
+    const { session } = created;
+    const { ring, frames, replaced } = createFakeRing();
+
+    ring.store(10, {} as HTMLCanvasElement);
+    expect(session.onCapture(singleCapture(10, true), ring)).toBe(10);
+    ring.store(11, {} as HTMLCanvasElement);
+    expect(session.onCapture(singleCapture(11, false), ring)).toBeNull();
+    // フレーム 12 が描画飛びで ring へ入らず、13 で動画が進んだ
+    ring.store(13, {} as HTMLCanvasElement);
+    expect(session.onCapture(singleCapture(13, true), ring)).toBe(13);
+
+    expect(fake.calls).toHaveLength(2);
+    expect(fake.calls[0]).toMatchObject({ prevKey: 'v1:10', nextKey: 'v1:13' });
+    expect(fake.calls[0].phase).toBeCloseTo(1 / 3, 9);
+    expect(fake.calls[1]).toMatchObject({ prevKey: 'v1:10', nextKey: 'v1:13' });
+    expect(fake.calls[1].phase).toBeCloseTo(2 / 3, 9);
+    // 11 は通常どおり replace、欠落していた 12 は store でリングへ登録される
+    expect(replaced.has(11)).toBe(true);
+    expect(frames.has(12)).toBe(true);
+    expect(compositeTimes).toHaveLength(2);
+    expect(compositeTimes[0]).toBeCloseTo(11 / FPS, 9);
+    expect(compositeTimes[1]).toBeCloseTo(12 / FPS + 0.0005, 9);
+    expect(session.finish().summary).toMatchObject({
+      plannedFrames: 2,
+      interpolatedFrames: 2,
+      failedFrames: 0,
+      recoveredGapFrames: 1,
+    });
+  });
 });

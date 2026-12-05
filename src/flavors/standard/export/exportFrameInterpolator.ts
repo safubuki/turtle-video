@@ -871,6 +871,8 @@ interface SizePipeline {
   riskTarget: RenderTarget;
   textures: WebGLTexture[];
   framebuffers: WebGLFramebuffer[];
+  /** 直前に動き推定（fieldSmooth / riskTarget）を計算した (prevKey, nextKey) ペア */
+  lastMotionPairKey: string | null;
   lastUsed: number;
 }
 
@@ -1128,6 +1130,7 @@ export function createExportFrameInterpolator(
         riskTarget,
         textures: pTex,
         framebuffers: pFb,
+        lastMotionPairKey: null,
         lastUsed: pipelineCounter,
       };
     } catch (error) {
@@ -1264,6 +1267,8 @@ export function createExportFrameInterpolator(
     g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, source as TexImageSource);
     victim.key = key;
     victim.lastUsed = useCounter;
+    // フレーム内容が新しくなったため、既存の動き場キャッシュは無効化する
+    pipeline.lastMotionPairKey = null;
     buildPyramid(pipeline, victim);
     return victim;
   };
@@ -1354,6 +1359,7 @@ export function createExportFrameInterpolator(
     phase: number,
     usePrevAsReal: boolean,
     collectStats: boolean,
+    reuseMotionField: boolean,
   ) => {
     const { w: pw, h: ph } = pipeline.size;
     const l0Size = pipeline.levelSizes[0];
@@ -1368,16 +1374,28 @@ export function createExportFrameInterpolator(
       draw(pass, pipeline.realLuma);
     }
 
-    // 動きの推定（粗→細）
-    runMotionSearch(pipeline, 'meTop', p, n, 4, null, pipeline.fieldTop, MOTION_LAMBDA_TOP, 0);
-    runMotionSearch(pipeline, 'meCoarse', p, n, 3, pipeline.fieldTop, pipeline.fieldCoarse, MOTION_LAMBDA, MOTION_PREDICTION_MU);
-    runMotionSearch(pipeline, 'meMid', p, n, 2, pipeline.fieldCoarse, pipeline.fieldMid, MOTION_LAMBDA, MOTION_PREDICTION_MU);
-    runMotionSearch(pipeline, 'meFine', p, n, 1, pipeline.fieldMid, pipeline.fieldFine, MOTION_LAMBDA, MOTION_PREDICTION_MU);
+    // 動きの推定（粗→細）と危険度マップは P / N ペアのみに依存し phase に依存しない。
+    // 24fps 素材の 3 コマ周期やスロー再生で同じ P / N から複数枚（1/3・2/3 等）を補間するときは再利用する。
+    if (!reuseMotionField) {
+      runMotionSearch(pipeline, 'meTop', p, n, 4, null, pipeline.fieldTop, MOTION_LAMBDA_TOP, 0);
+      runMotionSearch(pipeline, 'meCoarse', p, n, 3, pipeline.fieldTop, pipeline.fieldCoarse, MOTION_LAMBDA, MOTION_PREDICTION_MU);
+      runMotionSearch(pipeline, 'meMid', p, n, 2, pipeline.fieldCoarse, pipeline.fieldMid, MOTION_LAMBDA, MOTION_PREDICTION_MU);
+      runMotionSearch(pipeline, 'meFine', p, n, 1, pipeline.fieldMid, pipeline.fieldFine, MOTION_LAMBDA, MOTION_PREDICTION_MU);
 
-    pass = use('median');
-    bindSampler(pass, 'uField', 0, pipeline.fieldFine.texture);
-    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
-    draw(pass, pipeline.fieldSmooth);
+      pass = use('median');
+      bindSampler(pass, 'uField', 0, pipeline.fieldFine.texture);
+      setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
+      draw(pass, pipeline.fieldSmooth);
+
+      pass = use('risk');
+      bindSampler(pass, 'uField', 0, pipeline.fieldSmooth.texture);
+      setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
+      setUniform(pass, 'uRiskLow', FRAME_INTERPOLATION_RISK_MOTION_LOW);
+      setUniform(pass, 'uRiskHigh', FRAME_INTERPOLATION_RISK_MOTION_HIGH);
+      draw(pass, pipeline.riskTarget);
+      g.bindTexture(g.TEXTURE_2D, pipeline.riskTarget.texture);
+      g.generateMipmap(g.TEXTURE_2D);
+    }
 
     pass = use('select');
     bindSampler(pass, 'uP0', 0, p.levels[0].texture);
@@ -1409,15 +1427,6 @@ export function createExportFrameInterpolator(
     setUniform(pass, 'uL0Size', [l0Size.w, l0Size.h]);
     draw(pass, pipeline.mask);
     g.bindTexture(g.TEXTURE_2D, pipeline.mask.texture);
-    g.generateMipmap(g.TEXTURE_2D);
-
-    pass = use('risk');
-    bindSampler(pass, 'uField', 0, pipeline.fieldSmooth.texture);
-    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
-    setUniform(pass, 'uRiskLow', FRAME_INTERPOLATION_RISK_MOTION_LOW);
-    setUniform(pass, 'uRiskHigh', FRAME_INTERPOLATION_RISK_MOTION_HIGH);
-    draw(pass, pipeline.riskTarget);
-    g.bindTexture(g.TEXTURE_2D, pipeline.riskTarget.texture);
     g.generateMipmap(g.TEXTURE_2D);
 
     pass = use('stats');
@@ -1487,12 +1496,15 @@ export function createExportFrameInterpolator(
         if (canvas.height !== nextCanvasH) canvas.height = nextCanvasH;
         const p = acquireFrame(pipeline, input.prevKey, input.prev, null);
         const n = acquireFrame(pipeline, input.nextKey, input.next, p);
+        const motionPairKey = `${typeof input.prevKey}:${String(input.prevKey)}\0${typeof input.nextKey}:${String(input.nextKey)}`;
+        const reuseMotionField = pipeline.lastMotionPairKey === motionPairKey;
         const usePrevAsReal = realSource === input.prev;
         if (!usePrevAsReal) {
           g.bindTexture(g.TEXTURE_2D, pipeline.realColor);
           g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, realSource as TexImageSource);
         }
-        renderPasses(pipeline, p, n, phase, usePrevAsReal, true);
+        renderPasses(pipeline, p, n, phase, usePrevAsReal, true, reuseMotionField);
+        pipeline.lastMotionPairKey = motionPairKey;
         g.flush();
         processedFrames += 1;
         return canvas;
@@ -1552,7 +1564,7 @@ export function createExportFrameInterpolator(
   try {
     buildPyramid(initialPipeline, initialPipeline.frameEntries[0]);
     buildPyramid(initialPipeline, initialPipeline.frameEntries[1]);
-    renderPasses(initialPipeline, initialPipeline.frameEntries[0], initialPipeline.frameEntries[1], 0.5, false, false);
+    renderPasses(initialPipeline, initialPipeline.frameEntries[0], initialPipeline.frameEntries[1], 0.5, false, false, false);
     const pixel = new Uint8Array(4);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, pixel);
