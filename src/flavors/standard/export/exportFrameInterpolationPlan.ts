@@ -28,6 +28,13 @@ export const EXPORT_INTERPOLATION_MAX_RUN = 3;
  */
 export const EXPORT_INTERPOLATION_SNAPSHOT_RING_SIZE = EXPORT_INTERPOLATION_MAX_RUN + 5;
 
+/**
+ * 動画クリップごとの素フレームを保持するリングの枚数。
+ * ディゾルブ／2 画面表示で 2 本の動画の補間待ちが最大 MAX_RUN ずつズレても、
+ * 補間元（P/N）や静止中の最新実フレームが上書きされない余裕を持つ。
+ */
+export const EXPORT_INTERPOLATION_SOURCE_RING_SIZE = EXPORT_INTERPOLATION_MAX_RUN * 2 + 2;
+
 export interface ExportInterpolationCapture {
   frameIndex: number;
   /** 前に確定したコマから、映っている動画のコマが進んだか（動画が映っていないコマは true） */
@@ -135,6 +142,286 @@ export function createExportInterpolationScheduler(
       anchor = null;
       pending = [];
       lastIndex = null;
+      plannedFrames = 0;
+      releasedWithoutInterpolation = 0;
+      runOverflowCount = 0;
+    },
+    getStats() {
+      return { plannedFrames, releasedWithoutInterpolation, runOverflowCount };
+    },
+  };
+}
+
+export interface ExportInterpolationTrackCapture {
+  /** 動画クリップの識別子 */
+  videoId: string;
+  /** 直前にこの動画を観測したコマから、動画のコマが進んだか */
+  videoAdvanced: boolean;
+  /** このコマで素の動画フレームをソースリングへ保存したか */
+  storedSourceFrame: boolean;
+  /** このコマを新たな補間待ち（または次のアンカー）にしてよいか（終端付近は false） */
+  allowPending: boolean;
+  /** 保留中の待ちをこのコマで補間完了してよいか（rVFC あり・描画可能） */
+  canResolvePending: boolean;
+}
+
+export interface ExportMultiTrackCapture {
+  frameIndex: number;
+  /** この出力フレームに映っている動画トラック（0〜2 本。通常 1 本、ディゾルブ／2 画面は最大 2 本） */
+  tracks: ReadonlyArray<ExportInterpolationTrackCapture>;
+}
+
+export type ExportResolvedTrackSource =
+  | { kind: 'real'; videoId: string; sourceFrameIndex: number | null }
+  | { kind: 'interpolate'; videoId: string; prevFrameIndex: number; nextFrameIndex: number; phase: number };
+
+export interface ExportResolvedOutputFrame {
+  frameIndex: number;
+  /** 少なくとも 1 本のトラックで補間が必要か */
+  needsInterpolation: boolean;
+  /** このフレームに映る全動画トラックの解決結果 */
+  tracks: ExportResolvedTrackSource[];
+}
+
+export interface ExportMultiTrackStep {
+  /** encode 側へ公開してよい最後のフレーム番号（null は保留継続） */
+  publishThrough: number | null;
+  /** 全トラックが確定し、補間＋再合成を実行すべきフレーム（昇順） */
+  readyToRecomposite: ExportResolvedOutputFrame[];
+}
+
+export interface ExportMultiTrackInterpolationScheduler {
+  onCapture(capture: ExportMultiTrackCapture): ExportMultiTrackStep;
+  /** 保留中のコマをすべて補間せずに公開する（終端・補間の打ち切り） */
+  flush(): number | null;
+  /** 現在キューまたはトラック状態で参照中の動画 ID 一覧（不要なソースリング解放用） */
+  getReferencedVideoIds(): Set<string>;
+  reset(): void;
+  getStats(): ExportInterpolationSchedulerStats;
+}
+
+interface MultiTrackState {
+  anchorFrame: number | null;
+  pendingFrames: number[];
+  lastSeenFrame: number | null;
+  lastStoredSourceFrame: number | null;
+}
+
+type PendingTrackSlot =
+  | { kind: 'waiting'; fallbackSourceFrameIndex: number | null }
+  | { kind: 'real'; sourceFrameIndex: number | null }
+  | { kind: 'interpolate'; prevFrameIndex: number; nextFrameIndex: number; phase: number };
+
+interface PendingOutputEntry {
+  frameIndex: number;
+  slots: Map<string, PendingTrackSlot>;
+}
+
+/**
+ * 動画クリップ単位（最大 2 本同時）のフレーム補間スケジューラ。
+ *
+ * ディゾルブや 2 画面表示で 2 本の動画が異なるタイミングでコマを進めるときも、
+ * 各動画トラックを独立して保留・補間計画し、出力フレームごとに全トラックが揃った順で
+ * 遅延再合成と公開（publishThrough）を進める。
+ */
+export function createExportMultiTrackInterpolationScheduler(
+  maxRun: number = EXPORT_INTERPOLATION_MAX_RUN,
+): ExportMultiTrackInterpolationScheduler {
+  const safeMaxRun = Number.isFinite(maxRun) ? Math.max(1, Math.floor(maxRun)) : EXPORT_INTERPOLATION_MAX_RUN;
+  const trackStates = new Map<string, MultiTrackState>();
+  const queue: PendingOutputEntry[] = [];
+  let lastFrameIndex: number | null = null;
+  let plannedFrames = 0;
+  let releasedWithoutInterpolation = 0;
+  let runOverflowCount = 0;
+
+  const findEntry = (frameIndex: number): PendingOutputEntry | undefined =>
+    queue.find((entry) => entry.frameIndex === frameIndex);
+
+  const releaseTrackPending = (videoId: string, state: MultiTrackState) => {
+    for (const pf of state.pendingFrames) {
+      const entry = findEntry(pf);
+      const slot = entry?.slots.get(videoId);
+      if (slot && slot.kind === 'waiting') {
+        entry!.slots.set(videoId, { kind: 'real', sourceFrameIndex: slot.fallbackSourceFrameIndex });
+        releasedWithoutInterpolation += 1;
+      }
+    }
+    state.pendingFrames = [];
+  };
+
+  return {
+    onCapture(capture) {
+      const frameIndex = Math.floor(capture.frameIndex);
+      const contiguous = lastFrameIndex !== null && frameIndex === lastFrameIndex + 1;
+      lastFrameIndex = frameIndex;
+
+      if (!contiguous) {
+        for (const [videoId, state] of trackStates) {
+          releaseTrackPending(videoId, state);
+          state.anchorFrame = null;
+        }
+      }
+
+      const activeIds = new Set(capture.tracks.map((track) => track.videoId));
+      for (const [videoId, state] of Array.from(trackStates.entries())) {
+        if (!activeIds.has(videoId)) {
+          releaseTrackPending(videoId, state);
+          trackStates.delete(videoId);
+        }
+      }
+
+      const slots = new Map<string, PendingTrackSlot>();
+      for (const track of capture.tracks) {
+        let state = trackStates.get(track.videoId);
+        if (!state) {
+          state = {
+            anchorFrame: null,
+            pendingFrames: [],
+            lastSeenFrame: null,
+            lastStoredSourceFrame: null,
+          };
+          trackStates.set(track.videoId, state);
+        }
+
+        const trackContiguous = contiguous
+          && state.lastSeenFrame !== null
+          && frameIndex === state.lastSeenFrame + 1;
+        state.lastSeenFrame = frameIndex;
+        if (track.storedSourceFrame) {
+          state.lastStoredSourceFrame = frameIndex;
+        }
+        const currentSourceFrame = track.storedSourceFrame
+          ? frameIndex
+          : state.lastStoredSourceFrame;
+
+        if (
+          trackContiguous
+          && state.anchorFrame !== null
+          && track.canResolvePending
+          && track.videoAdvanced
+          && track.storedSourceFrame
+          && state.pendingFrames.length > 0
+        ) {
+          const prevIndex = state.anchorFrame;
+          const span = frameIndex - prevIndex;
+          for (const pf of state.pendingFrames) {
+            const entry = findEntry(pf);
+            if (entry) {
+              entry.slots.set(track.videoId, {
+                kind: 'interpolate',
+                prevFrameIndex: prevIndex,
+                nextFrameIndex: frameIndex,
+                phase: (pf - prevIndex) / span,
+              });
+              plannedFrames += 1;
+            }
+          }
+          state.pendingFrames = [];
+          state.anchorFrame = track.allowPending ? frameIndex : null;
+          slots.set(track.videoId, { kind: 'real', sourceFrameIndex: frameIndex });
+          continue;
+        }
+
+        if (
+          trackContiguous
+          && state.anchorFrame !== null
+          && track.allowPending
+          && !track.videoAdvanced
+          && state.pendingFrames.length < safeMaxRun
+        ) {
+          state.pendingFrames.push(frameIndex);
+          slots.set(track.videoId, {
+            kind: 'waiting',
+            fallbackSourceFrameIndex: state.lastStoredSourceFrame ?? state.anchorFrame,
+          });
+          continue;
+        }
+
+        if (
+          trackContiguous
+          && state.anchorFrame !== null
+          && track.allowPending
+          && !track.videoAdvanced
+          && state.pendingFrames.length >= safeMaxRun
+        ) {
+          runOverflowCount += 1;
+        }
+        releaseTrackPending(track.videoId, state);
+        state.anchorFrame = track.allowPending && track.videoAdvanced && track.storedSourceFrame
+          ? frameIndex
+          : null;
+        slots.set(track.videoId, { kind: 'real', sourceFrameIndex: currentSourceFrame });
+      }
+
+      queue.push({ frameIndex, slots });
+
+      let publishThrough: number | null = null;
+      const readyToRecomposite: ExportResolvedOutputFrame[] = [];
+      while (queue.length > 0) {
+        const head = queue[0];
+        let hasWaiting = false;
+        for (const slot of head.slots.values()) {
+          if (slot.kind === 'waiting') {
+            hasWaiting = true;
+            break;
+          }
+        }
+        if (hasWaiting) break;
+        queue.shift();
+
+        const resolvedTracks: ExportResolvedTrackSource[] = [];
+        let needsInterpolation = false;
+        for (const [videoId, slot] of head.slots) {
+          if (slot.kind === 'interpolate') {
+            needsInterpolation = true;
+            resolvedTracks.push({
+              kind: 'interpolate',
+              videoId,
+              prevFrameIndex: slot.prevFrameIndex,
+              nextFrameIndex: slot.nextFrameIndex,
+              phase: slot.phase,
+            });
+          } else if (slot.kind === 'real') {
+            resolvedTracks.push({
+              kind: 'real',
+              videoId,
+              sourceFrameIndex: slot.sourceFrameIndex,
+            });
+          }
+        }
+        if (needsInterpolation) {
+          readyToRecomposite.push({
+            frameIndex: head.frameIndex,
+            needsInterpolation: true,
+            tracks: resolvedTracks,
+          });
+        }
+        publishThrough = head.frameIndex;
+      }
+
+      return { publishThrough, readyToRecomposite };
+    },
+    flush() {
+      for (const [videoId, state] of trackStates) {
+        releaseTrackPending(videoId, state);
+        state.anchorFrame = null;
+      }
+      queue.length = 0;
+      return lastFrameIndex;
+    },
+    getReferencedVideoIds() {
+      const ids = new Set<string>();
+      for (const videoId of trackStates.keys()) ids.add(videoId);
+      for (const entry of queue) {
+        for (const videoId of entry.slots.keys()) ids.add(videoId);
+      }
+      return ids;
+    },
+    reset() {
+      trackStates.clear();
+      queue.length = 0;
+      lastFrameIndex = null;
       plannedFrames = 0;
       releasedWithoutInterpolation = 0;
       runOverflowCount = 0;

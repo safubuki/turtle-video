@@ -5751,3 +5751,11 @@ export 終了（成功/失敗/中断）
 - **注意（不具合）**: ピラミッドの縮小は必ず `textureLod(…, 0.0)` で読む。1/16 段は平均輝度用のミップマップを持ち、暗黙の段で読むと更新前（前のコマ）のミップマップを読み、結果が直前の補間に依存して変わった（連続実行のときだけ 1203 番が崩れた）。
 - **検証**: 実アプリで元動画を 60fps＋補間で書き出し、問題の区間（出力 360〜375・196〜211）に破片なし。GPU 遅延 16ms・CPU 0.3ms。合成・アニメ風・画面録画は同等（ウィンドウの拡大アニメの一部が判定で補間なしになる）。
 
+### 13-343. フレーム補間: ディゾルブ・フェード・ズームイン/アウトで 30fps に落ちて強く引っかかる → 素の動画フレーム単位補間＋正確な 60fps 時刻での遅延再合成へ刷新【standard 限定】
+
+- **ファイル**: `src/flavors/standard/export/exportFrameInterpolator.ts`, `src/flavors/standard/export/exportFrameInterpolationPlan.ts`, `src/flavors/standard/export/exportFrameInterpolationSession.ts`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/constants/sectionHelp.ts`, テスト（`exportFrameInterpolator` / `exportFrameInterpolationPlan` / `exportFrameInterpolationSession` / `standardPreviewEngine`）
+- **問題**: (1) フェードイン/アウト・フェード黒/白・ディゾルブ区間が `skipRanges` と `!exportDissolveOverlap` で丸ごと補間対象外になっており、通常区間の 60fps から急に 30fps へ落ちて強い引っかかり感が出た。(2) 合成後キャンバスを補間していたため、ズームイン/アウトやフェード中は動画が止まっていても倍率・透明度が毎コマ変化して `R≠P` となり、`realNew` マスクが画面全体で発動して補間がキャンセルされていた。(3) ディゾルブ中の前クリップ（`peer`）は `playbackRate` が更新されず、`active→peer` 遷移時の `rVFC.presentedFrames` 引き継ぎも無く、動画→画像ディゾルブでは補間対象からも漏れていた。
+- **対策**: (1) 動画クリップごとにエフェクト適用前の素フレームをソースリング（8 枚、`resolveSourceInterpolationSize` で縦横比維持・出力画素数以下に抑える）へ保存し、`createExportMultiTrackInterpolationScheduler` で最大 2 トラック（ディゾルブ・2 画面）を独立に保留・補間計画する。(2) `exportFrameInterpolator` を 4 枠フレームキャッシュ・最大 2 サイズの `SizePipeline` キャッシュ・`real===prev` 高速パス対応にし、WebGL2 出力キャンバスは拡大のみ（毎フレームのバックバッファ再確保による CPU 遅延を防止）＋左上 `(0,0,w,h)` 切り出しとした。(3) `usePreviewEngine` から副作用なしの純粋描画ヘルパー（`drawMediaItemVisualToCanvas` / `drawPostMediaOverlaysToCanvas`）を切り出して通常描画と遅延再合成（`compositeExportFrameAtTime`）で単一ソース化し、ディゾルブ `peer` の `playbackRate` 同期と `active↔peer` の `rVFC.presentedFrames` 引き継ぎを追加。
+- **注意**: 遅延再合成では絶対に `renderFrame` の副作用（video.play/pause/seek・AudioContext・UI 更新・ログ）を呼ばないこと。2 画面比較で短い方の `peer` が終了静止（`peerFinished`）している間は `videoOverrides` に載らないため停止中の `peerVideoEl`（または `splitComparePeerSnapshotRef`）へフォールバックする。詳細は `references/export-frame-interpolation-2026-12-04.md` の「4 回目の改善」。
+
+

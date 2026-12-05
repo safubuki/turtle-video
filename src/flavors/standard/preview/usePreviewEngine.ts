@@ -138,7 +138,9 @@ import { createExportFrameSnapshotRing, EXPORT_FRAME_SNAPSHOT_RING_SIZE } from '
 import { EXPORT_INTERPOLATION_SNAPSHOT_RING_SIZE } from '../export/exportFrameInterpolationPlan';
 import {
   createExportFrameInterpolationSession,
+  type ExportFrameInterpolationCompositeOverride,
   type ExportFrameInterpolationSession,
+  type ExportFrameInterpolationVideoTrackInput,
 } from '../export/exportFrameInterpolationSession';
 import { createRenderedFrameTracker } from '../../../utils/exportDiagnostics';
 import { createExportFrameProfiler } from '../../../utils/exportFrameProfiler';
@@ -1266,6 +1268,8 @@ export function usePreviewEngine({
   const exportLastCapturedPresentedFrameIdRef = useRef<number | null>(null);
   // 並べて比較の peer について、直前スナップショット時の提示数（peer が変わったら捨てる）
   const exportLastCapturedPeerPresentedRef = useRef<{ videoId: string; frames: number } | null>(null);
+  // 60fps フレーム補間用: 動画クリップ ID ごとの直前キャプチャ時の rVFC 提示フレーム数（active↔peer 移動でも連続追跡する）
+  const exportLastCapturedVideoPresentedRef = useRef<Map<string, number>>(new Map());
   const exportRvfcStateRef = useRef<{
     video: HTMLVideoElement | null;
     videoId: string | null;
@@ -1303,7 +1307,18 @@ export function usePreviewEngine({
     lastPresentedAtMs: number | null;
     maxGapMs: number;
     frames: number;
-  }>({ video: null, videoId: null, handle: null, lastPresentedAtMs: null, maxGapMs: 0, frames: 0 });
+    presentedFrames: number | null;
+    mediaTimeSec: number | null;
+  }>({
+    video: null,
+    videoId: null,
+    handle: null,
+    lastPresentedAtMs: null,
+    maxGapMs: 0,
+    frames: 0,
+    presentedFrames: null,
+    mediaTimeSec: null,
+  });
   const cancelExportPeerRvfc = () => {
     const state = exportPeerRvfcStateRef.current;
     const video = state.video;
@@ -1327,13 +1342,19 @@ export function usePreviewEngine({
     state.lastPresentedAtMs = null;
     state.maxGapMs = 0;
     state.frames = 0;
+    state.presentedFrames = null;
+    state.mediaTimeSec = null;
   };
-  const bindExportPeerRvfc = (video: HTMLVideoElement | null, videoId: string | null) => {
+  const bindExportPeerRvfc = (
+    video: HTMLVideoElement | null,
+    videoId: string | null,
+    initialPresentedFrames: number | null = null,
+  ) => {
     const state = exportPeerRvfcStateRef.current;
     if (state.videoId === videoId && (state.handle !== null || videoId === null)) return;
     cancelExportPeerRvfc();
     if (!video || !videoId || typeof video.requestVideoFrameCallback !== 'function') return;
-    const onFrame = (now: number, meta: { mediaTime?: number }) => {
+    const onFrame = (now: number, meta: { presentedFrames?: number; mediaTime?: number }) => {
       const current = exportPeerRvfcStateRef.current;
       if (current.videoId !== videoId) return;
       if (current.lastPresentedAtMs !== null) {
@@ -1349,6 +1370,12 @@ export function usePreviewEngine({
       }
       current.lastPresentedAtMs = now;
       current.frames += 1;
+      if (Number.isFinite(meta.presentedFrames)) {
+        current.presentedFrames = meta.presentedFrames as number;
+      }
+      if (Number.isFinite(meta.mediaTime)) {
+        current.mediaTimeSec = meta.mediaTime as number;
+      }
       try {
         current.handle = video.requestVideoFrameCallback(onFrame);
       } catch {
@@ -1357,6 +1384,8 @@ export function usePreviewEngine({
     };
     state.video = video;
     state.videoId = videoId;
+    state.presentedFrames = initialPresentedFrames;
+    state.mediaTimeSec = null;
     try {
       state.handle = video.requestVideoFrameCallback(onFrame);
     } catch {
@@ -1389,11 +1418,16 @@ export function usePreviewEngine({
     exportCaptureDeferredIndexRef.current = null;
     exportLastCapturedPresentedFrameIdRef.current = null;
     exportLastCapturedPeerPresentedRef.current = null;
+    exportLastCapturedVideoPresentedRef.current.clear();
     exportFrameSnapshotRingRef.current.clear();
     exportRvfcStateRef.current.presentedFrames = null;
     exportRvfcStateRef.current.mediaTimeSec = null;
   };
-  const bindExportRvfc = (video: HTMLVideoElement | null, videoId: string | null) => {
+  const bindExportRvfc = (
+    video: HTMLVideoElement | null,
+    videoId: string | null,
+    initialPresentedFrames: number | null = null,
+  ) => {
     const state = exportRvfcStateRef.current;
     if (state.videoId === videoId && state.handle !== null) return;
     cancelExportRvfc();
@@ -1419,7 +1453,7 @@ export function usePreviewEngine({
     };
     exportRvfcStateRef.current.video = video;
     exportRvfcStateRef.current.videoId = videoId;
-    exportRvfcStateRef.current.presentedFrames = null;
+    exportRvfcStateRef.current.presentedFrames = initialPresentedFrames;
     exportRvfcStateRef.current.mediaTimeSec = null;
     try {
       exportRvfcStateRef.current.handle = video.requestVideoFrameCallback(onFrame);
@@ -2145,6 +2179,818 @@ export function usePreviewEngine({
     }
     return state;
   };
+
+  type SplitCompareFrameVisualState = {
+    geometry: SplitCompareGeometry;
+    fit: 'cover' | 'contain';
+    regionById: Map<string, SplitCompareRegion>;
+    peerFinished: boolean;
+    fade: SplitComparePairFadeState;
+    fadeSettings: SplitComparePairFade;
+  };
+
+  /**
+   * クリップ 1 枚ぶん（ズーム・パン・回転・色補正・ぼかし・フェード・2 画面クリップ）を
+   * 副作用なしで Canvas 2D へ描画する共有ヘルパー。
+   * 通常の renderFrame と 60fps 補間の遅延再合成で単一ソースを共有し、WYSIWYG を 100% 一致させる。
+   */
+  const drawMediaItemVisualToCanvas = (
+    ctx: CanvasRenderingContext2D,
+    params: {
+      conf: MediaItem;
+      source: CanvasImageSource;
+      sourceWidth: number;
+      sourceHeight: number;
+      elemW: number;
+      elemH: number;
+      scaleTime: number;
+      compareRegion: SplitCompareRegion | null;
+      splitCompareFrame: SplitCompareFrameVisualState | null;
+      alpha: number;
+      isVideo: boolean;
+    },
+  ): boolean => {
+    const {
+      conf,
+      source,
+      sourceWidth,
+      sourceHeight,
+      elemW,
+      elemH,
+      scaleTime,
+      compareRegion,
+      splitCompareFrame,
+      alpha,
+      isVideo,
+    } = params;
+    if (!(elemW > 0 && elemH > 0 && sourceWidth > 0 && sourceHeight > 0)) return false;
+    const scaleFactor = resolveMediaScaleFactor(conf, scaleTime);
+    // 位置の移動（パン）もズームと同じ時刻・同じ進み方で補間する
+    const userPosition = resolveMediaPosition(conf, scaleTime);
+    const rotationDeg = normalizeRotation(conf.rotation);
+    // 90/270 度回転では素材の縦横がキャンバス上で入れ替わるため、
+    // fit 計算には回転後の実効寸法を渡す（回転しても cover/contain が成立する）。
+    const fitDims = resolveRotatedFitDimensions(elemW, elemH, rotationDeg);
+    // 縦固定(9:16)は cover、横固定(16:9)および素材に合わせる(auto)は contain。
+    const baseScale = resolveMediaBaseScale({
+      canvasWidth: compareRegion ? compareRegion.fitRect.width : ctx.canvas.width,
+      canvasHeight: compareRegion ? compareRegion.fitRect.height : ctx.canvas.height,
+      elementWidth: fitDims.width,
+      elementHeight: fitDims.height,
+      mode: compareRegion && splitCompareFrame
+        ? splitCompareFrame.fit
+        : resolveMediaFitMode(useCanvasStore.getState().aspectRatio),
+    });
+    const renderScale = baseScale * scaleFactor;
+    // 色合い（WebGL・個別＋全体重ね掛け）→ ぼかしの順
+    const mediaStoreForColor = useMediaStore.getState();
+    const globalColor = resolveEffectiveGlobalColorAdjust(
+      mediaStoreForColor.bulkColorEnabled,
+      mediaStoreForColor.bulkColorAdjust,
+    );
+    const rawDrawSource = prepareColorGradedSource(
+      source,
+      sourceWidth,
+      sourceHeight,
+      resolveMediaColorGrade(conf, globalColor),
+    );
+    const blurPixels = resolveMediaBlurPixels(
+      conf.blur,
+      ctx.canvas.width,
+      ctx.canvas.height,
+    );
+    const drawSource = !isVideo && blurPixels > 0
+      ? prepareUniformMediaBlurSource(
+          rawDrawSource,
+          sourceWidth,
+          sourceHeight,
+          blurPixels,
+          renderScale,
+        )
+      : rawDrawSource;
+
+    ctx.save();
+    if (compareRegion) {
+      clipToSplitCompareRegion(ctx, compareRegion);
+    }
+    ctx.filter = isVideo
+      ? resolveMediaBlurFilter(conf.blur, ctx.canvas.width, ctx.canvas.height)
+      : 'none';
+    if (compareRegion) {
+      ctx.translate(
+        compareRegion.fitRect.x + compareRegion.fitRect.width / 2 + userPosition.x,
+        compareRegion.fitRect.y + compareRegion.fitRect.height / 2 + userPosition.y,
+      );
+    } else {
+      ctx.translate(ctx.canvas.width / 2 + userPosition.x, ctx.canvas.height / 2 + userPosition.y);
+    }
+    if (rotationDeg !== 0) {
+      ctx.rotate((rotationDeg * Math.PI) / 180);
+    }
+    ctx.scale(renderScale, renderScale);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    let drawn = false;
+    try {
+      ctx.drawImage(
+        drawSource,
+        -elemW / 2,
+        -elemH / 2,
+        elemW,
+        elemH,
+      );
+      drawn = true;
+    } catch {
+      drawn = false;
+    } finally {
+      ctx.restore();
+      ctx.filter = 'none';
+      ctx.globalAlpha = 1.0;
+    }
+    return drawn;
+  };
+
+  /**
+   * クリップ単体／2 画面ペア／ディゾルブの映像不透明度を算出する（renderFrame と遅延再合成で共有）。
+   */
+  const resolveActiveMediaAlpha = (params: {
+    conf: MediaItem;
+    localTime: number;
+    compareRegion: SplitCompareRegion | null;
+    splitCompareFrame: SplitCompareFrameVisualState | null;
+    overlapCrossInAlpha: number | null;
+  }): number => {
+    const { conf, localTime, compareRegion, splitCompareFrame, overlapCrossInAlpha } = params;
+    let alpha = 1.0;
+    if (compareRegion && splitCompareFrame) {
+      // 並べて比較: 2 画面を 1 つの画面としてフェードする（peer・境界線と同じ係数）
+      alpha = splitCompareFrame.fade.alpha;
+    } else {
+      let fadeInDur = conf.fadeIn ? (conf.fadeInDuration || 1.0) : 0;
+      let fadeOutDur = conf.fadeOut ? (conf.fadeOutDuration || 1.0) : 0;
+      // フェード時間のクランプ（フェードイン + フェードアウト > クリップ長の場合に按分）。
+      if (fadeInDur + fadeOutDur > conf.duration && conf.duration > 0) {
+        const ratio = conf.duration / (fadeInDur + fadeOutDur);
+        fadeInDur *= ratio;
+        fadeOutDur *= ratio;
+      }
+      if (fadeInDur > 0 && localTime < fadeInDur) {
+        alpha = localTime / fadeInDur;
+      } else if (fadeOutDur > 0 && localTime > conf.duration - fadeOutDur) {
+        const remaining = conf.duration - localTime;
+        alpha = remaining / fadeOutDur;
+      }
+    }
+    if (overlapCrossInAlpha !== null) {
+      alpha *= overlapCrossInAlpha;
+    }
+    return Math.max(0, Math.min(1, alpha));
+  };
+
+  /**
+   * 映像クリップより上に重なる全オーバーレイ（2 画面境界線・トランジション色板・エンドロール・
+   * ウォーターマーク・キャプション・動画タイトル・倍速バッジ）を描く共有ヘルパー。
+   */
+  const drawPostMediaOverlaysToCanvas = (
+    ctx: CanvasRenderingContext2D,
+    params: {
+      time: number;
+      activeId: string | null;
+      activeIndex: number;
+      localTime: number;
+      currentItems: MediaItem[];
+      timelineRanges: Map<string, { start: number; end: number }>;
+      splitCompareRoles: ReturnType<typeof resolveSplitCompareRoles>;
+      splitCompareFrame: SplitCompareFrameVisualState | null;
+      zoomPreview: ReturnType<typeof resolveMediaZoomEndpointPreview>;
+      isEndrollFrame: boolean;
+      endrollDurationSec: number;
+      clipsDurationSec: number;
+      isExporting: boolean;
+      isRecomposite: boolean;
+    },
+  ): boolean => {
+    const {
+      time,
+      activeId,
+      activeIndex,
+      localTime,
+      currentItems,
+      timelineRanges,
+      splitCompareRoles,
+      splitCompareFrame,
+      zoomPreview,
+      isEndrollFrame,
+      endrollDurationSec,
+      clipsDurationSec,
+      isExporting,
+      isRecomposite,
+    } = params;
+    let updated = false;
+
+    // 並べて比較の境界線（両方の映像の上・キャプションやトランジションより下）。
+    // 左右の映像と同じ共通フェードを掛け、暗転し切った画面に線だけが残らないようにする。
+    if (
+      splitCompareFrame
+      && drawSplitCompareDivider(ctx, splitCompareFrame.geometry, splitCompareFrame.fade.alpha)
+    ) {
+      updated = true;
+    }
+
+    const previewCaptionIds = previewCaptionIdsRef?.current;
+    const holdOpenCaptionId = resolveStampHoldOpenCaptionId(
+      stampHoldOpenCaptionIdRef?.current,
+      previewCaptionIds,
+      isExporting,
+    );
+    const currentCaptions = filterCaptionsForPreview(
+      captionsRef.current,
+      previewCaptionIds,
+      isExporting,
+    );
+    const currentCaptionSettings = captionSettingsRef.current;
+    const exportFrameIndex = isExporting ? Math.max(0, Math.floor(time * exportFpsRef.current + 1e-9)) : null;
+    const exportDurationAlignment = isExporting
+      ? resolveExportDuration(totalDurationRef.current, exportFpsRef.current)
+      : null;
+    const exportFrameTiming = (isExporting && exportDurationAlignment && exportFrameIndex !== null && exportFrameIndex < exportDurationAlignment.frameCount)
+      ? getExportFrameTiming(exportDurationAlignment, exportFpsRef.current, exportFrameIndex)
+      : null;
+
+    // === クリップ間トランジション描画（standard 限定機能） ===
+    // フェード(黒/白): 境界の前後 d/2 秒で色板をディップさせる
+    if (activeId) {
+      const transitionActiveIndex = currentItems.findIndex((item) => item.id === activeId);
+      const transitionActiveItem = transitionActiveIndex >= 0 ? currentItems[transitionActiveIndex] : null;
+      const transitionActiveRange = transitionActiveItem
+        ? timelineRanges.get(transitionActiveItem.id)
+        : undefined;
+      if (!zoomPreview && transitionActiveItem && transitionActiveRange) {
+        const drawTransitionColorOverlay = (color: string, alpha: number) => {
+          const clamped = Math.max(0, Math.min(1, alpha));
+          if (clamped <= 0) return;
+          ctx.save();
+          ctx.globalAlpha = clamped;
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          ctx.restore();
+          ctx.globalAlpha = 1.0;
+          updated = true;
+        };
+
+        const transitionComparePair = getSplitComparePairForIndex(
+          currentItems,
+          transitionActiveIndex,
+          splitCompareRoles,
+        );
+        let fadeOutgoingIndex = transitionActiveIndex;
+        let fadeOutgoingEnd = transitionActiveRange.end;
+        let fadeIncomingIndex = transitionActiveIndex;
+        let fadeIncomingStart = transitionActiveRange.start;
+        if (transitionComparePair) {
+          const headRange = timelineRanges.get(currentItems[transitionComparePair.headIndex].id);
+          const partnerRange = timelineRanges.get(currentItems[transitionComparePair.partnerIndex].id);
+          fadeOutgoingIndex = transitionComparePair.partnerIndex;
+          fadeOutgoingEnd = Math.max(headRange?.end ?? 0, partnerRange?.end ?? 0);
+          fadeIncomingIndex = transitionComparePair.headIndex;
+          fadeIncomingStart = headRange?.start ?? transitionActiveRange.start;
+        }
+        const outgoing = currentItems[fadeOutgoingIndex]?.transitionToNext;
+        if (outgoing && fadeOutgoingIndex < currentItems.length - 1) {
+          const overlay = getOutgoingTransitionOverlay(outgoing, fadeOutgoingEnd - time);
+          if (overlay) {
+            drawTransitionColorOverlay(overlay.color, overlay.alpha);
+          }
+        }
+
+        const transitionPrevItem = fadeIncomingIndex > 0
+          ? currentItems[fadeIncomingIndex - 1]
+          : null;
+        const incoming = splitCompareRoles[fadeIncomingIndex] === 'partner'
+          ? null
+          : transitionPrevItem?.transitionToNext;
+        if (incoming) {
+          const overlayIn = getIncomingTransitionOverlay(incoming, time - fadeIncomingStart);
+          if (overlayIn) {
+            drawTransitionColorOverlay(overlayIn.color, overlayIn.alpha);
+          }
+        }
+      }
+    }
+
+    const activeWatermark = watermarkOverlayRef?.current ?? watermarkOverlay;
+    const activeEndroll = endrollOverlayRef?.current;
+
+    // === エンドロール描画 ===
+    if (isEndrollFrame) {
+      const endrollLocalTime = Math.max(
+        0,
+        Math.min(endrollDurationSec, time - clipsDurationSec),
+      );
+      if (drawEndrollFrame(ctx, activeEndroll, endrollImageRef?.current, endrollLocalTime)) {
+        updated = true;
+      }
+    }
+
+    // === キャプション・ロゴ抜きフレームのスナップショット（通常プレビューのみ） ===
+    if (!isExporting && !isRecomposite && captionFreeSnapshotRef) {
+      captureCaptionFreeSnapshot(ctx, captionFreeSnapshotRef.current);
+    }
+
+    // 重ね順: 映像 → ウォーターマーク → キャプション。字幕がロゴに隠れないようにする。
+    if (
+      shouldDrawWatermarkOnCompositeFrame(isEndrollFrame, activeWatermark?.scope)
+      && drawWatermarkOverlayFrame(
+        ctx,
+        activeWatermark,
+        watermarkImageRef?.current,
+        time,
+        { clipsDuration: clipsDurationSec },
+      )
+    ) {
+      updated = true;
+    }
+
+    if (currentCaptionSettings.enabled && currentCaptions.length > 0) {
+      const glyphCache = captionGlyphCanvasCacheRef.current;
+      const activeCaptions = currentCaptions.filter(
+        (c) => isCaptionActiveForPreview(c, time, totalDurationRef.current, holdOpenCaptionId),
+      );
+      for (const activeCaption of activeCaptions) {
+        const displaySegment = resolveCaptionDisplaySegment(activeCaption, time);
+        if (!displaySegment) continue;
+        if (isExporting && !isRecomposite && exportFrameTiming && time <= 3) {
+          logInfo('RENDER', '[DIAG-CAPTION-EXPORT-TIMING]', {
+            frameIndex: exportFrameIndex,
+            frameTimestampUs: exportFrameTiming.timestampUs,
+            exportFrameTimeSec: time,
+            captionId: activeCaption.id,
+            captionStart: activeCaption.startTime,
+            captionEnd: activeCaption.endTime,
+            isActive: isCaptionActiveAtTime(activeCaption, time, totalDurationRef.current),
+          });
+        }
+        const baseFontSize = resolveCaptionBaseFontSize(activeCaption, currentCaptionSettings);
+        const captionScale = resolveCaptionLayoutScale(ctx.canvas.width, ctx.canvas.height);
+        const fontSize = Math.max(1, baseFontSize * captionScale);
+
+        const effectiveFontStyle = activeCaption.overrideFontStyle ?? currentCaptionSettings.fontStyle;
+        const fontFamily = resolveCaptionFontFamily(effectiveFontStyle);
+
+        const padding = 50 * captionScale;
+        const captionAnchor = resolveCaptionAnchor(activeCaption, currentCaptionSettings, {
+          canvasWidth: ctx.canvas.width,
+          canvasHeight: ctx.canvas.height,
+          fontSize,
+          padding,
+        });
+        const y = captionAnchor.y;
+
+        const useLineFadeBasis = displaySegment.isSequential
+          && activeCaption.sequentialFadeMode === 'line';
+        const fadeBasisStart = useLineFadeBasis ? displaySegment.startTime : activeCaption.startTime;
+        const fadeBasisEnd = useLineFadeBasis ? displaySegment.endTime : activeCaption.endTime;
+
+        const useFadeIn = activeCaption.overrideFadeIn !== undefined
+          ? activeCaption.overrideFadeIn === 'on'
+          : currentCaptionSettings.bulkFadeIn;
+        const storedFadeOut = activeCaption.overrideFadeOut !== undefined
+          ? activeCaption.overrideFadeOut === 'on'
+          : currentCaptionSettings.bulkFadeOut;
+        const useFadeOut = activeCaption.id === holdOpenCaptionId ? false : storedFadeOut;
+
+        const fadeInDur = activeCaption.overrideFadeIn === 'on' && activeCaption.overrideFadeInDuration !== undefined
+          ? activeCaption.overrideFadeInDuration
+          : (currentCaptionSettings.bulkFadeInDuration || 1.0);
+        const fadeOutDur = activeCaption.overrideFadeOut === 'on' && activeCaption.overrideFadeOutDuration !== undefined
+          ? activeCaption.overrideFadeOutDuration
+          : (currentCaptionSettings.bulkFadeOutDuration || 1.0);
+
+        const alpha = calculateCaptionFadeAlpha({
+          startTime: fadeBasisStart,
+          endTime: fadeBasisEnd,
+          timeSec: time,
+          useFadeIn,
+          useFadeOut,
+          fadeInDuration: fadeInDur,
+          fadeOutDuration: fadeOutDur,
+          timelineEndSec: totalDurationRef.current,
+        });
+        if (alpha <= 0) continue;
+
+        ctx.save();
+        ctx.font = `bold ${fontSize}px ${fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const glyphStyle = resolveCaptionGlyphStyle(activeCaption, currentCaptionSettings);
+        const scaledStrokeWidth = glyphStyle.strokeWidth * captionScale;
+        const blurStrength = glyphStyle.blur * captionScale;
+        const glyphCanvas = getOrCreateCaptionGlyphCanvas({
+          text: displaySegment.text,
+          font: `bold ${fontSize}px ${fontFamily}`,
+          fillColor: glyphStyle.fontColor,
+          strokeColor: glyphStyle.strokeColor,
+          strokeWidth: scaledStrokeWidth,
+        }, glyphCache);
+        const glyphW = glyphCanvas.width;
+        const glyphH = glyphCanvas.height;
+        const centerX = resolveCaptionGlyphCenterX(activeCaption, currentCaptionSettings, {
+          canvasWidth: ctx.canvas.width,
+          padding,
+          positionAnchorX: captionAnchor.x,
+          glyphWidth: glyphW,
+        });
+
+        const backgroundStyle = resolveCaptionBackgroundStyle(
+          activeCaption,
+          currentCaptionSettings,
+        );
+        if (
+          drawCaptionBackgroundBand(ctx, {
+            centerX,
+            centerY: y,
+            glyphWidth: glyphW,
+            glyphHeight: glyphH,
+            fontSize,
+            fadeAlpha: alpha,
+            backgroundEnabled: backgroundStyle.backgroundEnabled,
+            backgroundColor: backgroundStyle.backgroundColor,
+            backgroundOpacity: backgroundStyle.backgroundOpacity,
+            backgroundRadius: backgroundStyle.backgroundRadius,
+            layoutScale: captionScale,
+          })
+        ) {
+          updated = true;
+        }
+
+        const drawGlyphAt = (cx: number, cy: number, localAlpha: number) => {
+          const clamped = Math.max(0, Math.min(1, localAlpha));
+          if (clamped <= 0) return;
+          updated = true;
+          ctx.globalAlpha = alpha * clamped;
+          ctx.drawImage(glyphCanvas, cx - glyphW / 2, cy - glyphH / 2);
+        };
+
+        if (shouldUseCaptionBlurFallback(previewPlatformPolicy, blurStrength)) {
+          const blurNorm = Math.min(1, blurStrength / 5);
+          const ringCount = Math.max(3, Math.round(blurStrength * 3.5));
+          const samplesPerRing = 18;
+          const maxRadius = Math.max(1.5, blurStrength * 2.6);
+          const totalSamples = ringCount * samplesPerRing;
+          const prevComposite = ctx.globalCompositeOperation;
+
+          ctx.globalCompositeOperation = 'lighter';
+
+          for (let ring = 1; ring <= ringCount; ring++) {
+            const radius = (ring / ringCount) * maxRadius;
+            const ringWeight = Math.max(0.3, 1 - ((ring - 1) / Math.max(1, ringCount - 1)) * 0.55);
+            const sampleAlpha = ((0.95 + blurNorm * 0.55) * ringWeight) / totalSamples;
+            for (let i = 0; i < samplesPerRing; i++) {
+              const angle = (Math.PI * 2 * i) / samplesPerRing;
+              const offsetX = Math.cos(angle) * radius;
+              const offsetY = Math.sin(angle) * radius;
+              drawGlyphAt(centerX + offsetX, y + offsetY, sampleAlpha);
+            }
+          }
+
+          ctx.globalCompositeOperation = prevComposite;
+
+          const coreAlpha = Math.max(0.35, 0.9 - blurNorm * 0.45);
+          if (coreAlpha > 0.01) {
+            drawGlyphAt(centerX, y, coreAlpha);
+          }
+          ctx.restore();
+          continue;
+        }
+
+        ctx.filter = blurStrength > 0 ? `blur(${blurStrength}px)` : 'none';
+        drawGlyphAt(centerX, y, 1);
+        ctx.restore();
+      }
+    }
+
+    // === 動画タイトル描画（Issue #211・キャプションとは別管理） ===
+    if (!isEndrollFrame && drawVideoTitleFrame(ctx, videoTitleRef.current, time, {
+      useBlurFallback: previewPlatformPolicy.needsCaptionBlurFallback,
+      glyphCanvasCache: captionGlyphCanvasCacheRef.current,
+    })) {
+      updated = true;
+    }
+
+    // 倍速バッジは最前面（キャプションより上）
+    if (!isEndrollFrame) {
+      const badgeItem = activeIndex >= 0 ? currentItems[activeIndex] : null;
+      if (badgeItem?.type === 'video' && drawSpeedBadgeFrame(ctx, badgeItem, localTime)) {
+        updated = true;
+      }
+    }
+
+    return updated;
+  };
+
+  /**
+   * 60fps フレーム補間の遅延再合成（副作用ゼロ）。
+   * 補間済み（または保存済み）の素の動画フレームを `videoOverrides` から受け取り、
+   * 指定されたタイムライン時刻 `time` のズーム・パン・回転・色補正・ぼかし・フェード・
+   * ディゾルブ・2 画面・トランジション色板・ロゴ・キャプション・タイトルをそのまま合成する。
+   */
+  const compositeExportFrameAtTime = (
+    targetCanvas: HTMLCanvasElement,
+    time: number,
+    videoOverrides: ReadonlyMap<string, ExportFrameInterpolationCompositeOverride>,
+  ): boolean => {
+    const ctx = targetCanvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    const currentItems = mediaItemsRef.current;
+    const activeEndroll = endrollOverlayRef?.current;
+    const endrollDurationSec = getEndrollDuration(activeEndroll);
+    const clipsDurationSec = clipsDurationRef?.current ?? totalDurationRef.current;
+    const isEndrollFrame = endrollDurationSec > 0 && time >= clipsDurationSec;
+
+    const timelineRangeList = computeTransitionTimelineRanges(currentItems);
+    const timelineRanges = new Map<string, { start: number; end: number }>();
+    for (const rangeEntry of timelineRangeList) {
+      timelineRanges.set(rangeEntry.id, { start: rangeEntry.start, end: rangeEntry.end });
+    }
+
+    let activeId: string | null = null;
+    let localTime = 0;
+    let activeIndex = -1;
+    const active = findActiveTimelineItemWithTransitions(
+      currentItems,
+      time,
+      totalDurationRef.current,
+      timelineRangeList,
+    );
+    if (active) {
+      activeId = active.id;
+      activeIndex = active.index;
+      localTime = active.localTime;
+    } else if (currentItems.length > 0) {
+      const END_FALLBACK_TOLERANCE_SEC = 0.2;
+      if (time >= totalDurationRef.current - END_FALLBACK_TOLERANCE_SEC) {
+        const lastIndex = currentItems.length - 1;
+        const lastItem = currentItems[lastIndex];
+        activeId = lastItem.id;
+        activeIndex = lastIndex;
+        localTime = Math.max(0, lastItem.duration - 0.001);
+      }
+    }
+
+    let overlapPeerId: string | null = null;
+    let overlapPeerLocalTime: number | null = null;
+    let overlapCrossInAlpha: number | null = null;
+    const splitCompareRoles = resolveSplitCompareRoles(currentItems);
+    if (activeId && activeIndex > 0) {
+      const prevOverlapItem = currentItems[activeIndex - 1];
+      const prevOverlapRange = timelineRanges.get(prevOverlapItem.id);
+      const activeOverlapRange = timelineRanges.get(activeId);
+      const overlapSec = getTimelineOverlapToNext(currentItems, activeIndex - 1, splitCompareRoles);
+      if (
+        overlapSec > 0
+        && prevOverlapRange
+        && activeOverlapRange
+        && time >= activeOverlapRange.start
+        && time < prevOverlapRange.end - 0.001
+      ) {
+        const elapsedInOverlap = time - activeOverlapRange.start;
+        const overlapRatio = Math.max(0, Math.min(1, elapsedInOverlap / overlapSec));
+        overlapPeerId = prevOverlapItem.id;
+        overlapPeerLocalTime = time - prevOverlapRange.start;
+        overlapCrossInAlpha = overlapRatio;
+      }
+    }
+
+    let splitCompareFrame: SplitCompareFrameVisualState | null = null;
+    if (activeId && activeIndex >= 0) {
+      const comparePair = getSplitComparePairForIndex(currentItems, activeIndex, splitCompareRoles);
+      if (comparePair) {
+        const otherIndex = activeIndex === comparePair.headIndex
+          ? comparePair.partnerIndex
+          : comparePair.headIndex;
+        const otherItem = currentItems[otherIndex];
+        const otherRange = otherItem ? timelineRanges.get(otherItem.id) : undefined;
+        if (otherItem && otherRange) {
+          const otherDuration = Math.max(0, otherItem.duration || 0);
+          const rawOtherLocalTime = time - otherRange.start;
+          const geometry = resolveSplitCompareGeometry(
+            comparePair.settings,
+            ctx.canvas.width,
+            ctx.canvas.height,
+          );
+          const headItem = currentItems[comparePair.headIndex];
+          const partnerItem = currentItems[comparePair.partnerIndex];
+          const pairStart = timelineRanges.get(headItem.id)?.start ?? otherRange.start;
+          const pairFadeSettings = resolveSplitComparePairFade(comparePair.settings, headItem, partnerItem);
+          const pairFade = resolveSplitComparePairFadeState(pairFadeSettings, time - pairStart);
+          splitCompareFrame = {
+            geometry,
+            fit: comparePair.settings.fit,
+            regionById: new Map([
+              [headItem.id, geometry.regions[0]],
+              [partnerItem.id, geometry.regions[1]],
+            ]),
+            peerFinished: rawOtherLocalTime >= otherDuration - 0.001,
+            fade: pairFade,
+            fadeSettings: pairFadeSettings,
+          };
+          overlapPeerId = otherItem.id;
+          overlapPeerLocalTime = Math.max(0, Math.min(rawOtherLocalTime, Math.max(0, otherDuration - 0.001)));
+          overlapCrossInAlpha = null;
+        }
+      }
+    }
+
+    let shouldBlackoutFadeTail = false;
+    if (activeId && activeIndex >= 0) {
+      const activeItem = currentItems[activeIndex];
+      const compareFade = splitCompareFrame?.fade ?? null;
+      const compareFadeSettings = splitCompareFrame?.fadeSettings ?? null;
+      const activeFadeOutDur = compareFadeSettings
+        ? compareFadeSettings.fadeOutDuration
+        : activeItem.fadeOutDuration || 1.0;
+      const hasExplicitFadeToBlack = compareFadeSettings
+        ? compareFadeSettings.fadeOutDuration > 0
+        : !!activeItem.fadeOut;
+      const shouldPreferBlackoutAtFadeTail = shouldBlackoutVideoFadeTail({
+        clipLocalTime: compareFade ? compareFade.localTime : localTime,
+        clipDuration: compareFadeSettings ? compareFadeSettings.duration : activeItem.duration,
+        fadeOut: hasExplicitFadeToBlack,
+        fadeOutDuration: activeFadeOutDur,
+      });
+      if (activeItem.type === 'video' && hasExplicitFadeToBlack && shouldPreferBlackoutAtFadeTail) {
+        shouldBlackoutFadeTail = true;
+      }
+    }
+
+    // 描画前に必要な動画オーバーライドが揃っているか確認（不足していれば元スナップショットを守る）。
+    // 2 画面比較で短い方の peer が終了・静止済みのときは、停止中の実動画要素または退避スナップショットから描ける。
+    const activeConf = activeIndex >= 0 ? currentItems[activeIndex] : null;
+    const needsActiveVideo = !isEndrollFrame
+      && activeConf?.type === 'video'
+      && !shouldBlackoutFadeTail;
+    if (needsActiveVideo && activeId && !videoOverrides.has(activeId)) {
+      return false;
+    }
+    const peerConf = overlapPeerId ? currentItems.find((item) => item.id === overlapPeerId) ?? null : null;
+    const isFinishedComparePeer = Boolean(splitCompareFrame?.peerFinished);
+    const needsPeerVideo = !isEndrollFrame && peerConf?.type === 'video' && !isFinishedComparePeer;
+    if (needsPeerVideo && overlapPeerId && !videoOverrides.has(overlapPeerId)) {
+      return false;
+    }
+
+    ctx.globalAlpha = 1.0;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+    // タイムライン配列順に描画（ディゾルブの前クリップ peer が下層、active が上層）
+    if (!isEndrollFrame) {
+      for (const conf of currentItems) {
+        const id = conf.id;
+        if (id === activeId) {
+          if (conf.type === 'video' && shouldBlackoutFadeTail) continue;
+          const compareRegion = splitCompareFrame?.regionById.get(id) ?? null;
+          const alpha = resolveActiveMediaAlpha({
+            conf,
+            localTime,
+            compareRegion,
+            splitCompareFrame,
+            overlapCrossInAlpha,
+          });
+          if (conf.type === 'video') {
+            const override = videoOverrides.get(id);
+            if (!override) return false;
+            if (!drawMediaItemVisualToCanvas(ctx, {
+              conf,
+              source: override.source,
+              sourceWidth: override.sourceWidth,
+              sourceHeight: override.sourceHeight,
+              elemW: override.naturalWidth,
+              elemH: override.naturalHeight,
+              scaleTime: localTime,
+              compareRegion,
+              splitCompareFrame,
+              alpha,
+              isVideo: true,
+            })) {
+              return false;
+            }
+          } else {
+            const imgEl = mediaElementsRef.current[id] as HTMLImageElement | undefined;
+            if (imgEl && imgEl.complete && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+              drawMediaItemVisualToCanvas(ctx, {
+                conf,
+                source: imgEl,
+                sourceWidth: imgEl.naturalWidth,
+                sourceHeight: imgEl.naturalHeight,
+                elemW: imgEl.naturalWidth,
+                elemH: imgEl.naturalHeight,
+                scaleTime: localTime,
+                compareRegion,
+                splitCompareFrame,
+                alpha,
+                isVideo: false,
+              });
+            }
+          }
+        } else if (id === overlapPeerId && overlapPeerLocalTime !== null) {
+          const isComparePeer = splitCompareFrame !== null;
+          const peerRegion = splitCompareFrame?.regionById.get(id) ?? null;
+          const peerAlpha = isComparePeer && splitCompareFrame
+            ? splitCompareFrame.fade.alpha
+            : 1.0;
+          if (conf.type === 'video') {
+            const override = videoOverrides.get(id);
+            if (override) {
+              if (!drawMediaItemVisualToCanvas(ctx, {
+                conf,
+                source: override.source,
+                sourceWidth: override.sourceWidth,
+                sourceHeight: override.sourceHeight,
+                elemW: override.naturalWidth,
+                elemH: override.naturalHeight,
+                scaleTime: overlapPeerLocalTime,
+                compareRegion: peerRegion,
+                splitCompareFrame,
+                alpha: peerAlpha,
+                isVideo: true,
+              })) {
+                return false;
+              }
+            } else if (isComparePeer && splitCompareFrame?.peerFinished) {
+              const peerVideoEl = mediaElementsRef.current[id] as HTMLVideoElement | undefined;
+              const peerReady = !!peerVideoEl
+                && peerVideoEl.readyState >= MIN_VIDEO_READY_STATE_FOR_CURRENT_FRAME
+                && peerVideoEl.videoWidth > 0
+                && peerVideoEl.videoHeight > 0;
+              const peerHoldSnapshot = !peerReady ? splitComparePeerSnapshotRef.current[id] ?? null : null;
+              const fallbackSource = peerReady ? peerVideoEl : peerHoldSnapshot?.canvas ?? null;
+              const fallbackW = peerReady ? peerVideoEl!.videoWidth : peerHoldSnapshot?.width ?? 0;
+              const fallbackH = peerReady ? peerVideoEl!.videoHeight : peerHoldSnapshot?.height ?? 0;
+              if (!fallbackSource || !fallbackW || !fallbackH) return false;
+              if (!drawMediaItemVisualToCanvas(ctx, {
+                conf,
+                source: fallbackSource as CanvasImageSource,
+                sourceWidth: fallbackW,
+                sourceHeight: fallbackH,
+                elemW: fallbackW,
+                elemH: fallbackH,
+                scaleTime: overlapPeerLocalTime,
+                compareRegion: peerRegion,
+                splitCompareFrame,
+                alpha: peerAlpha,
+                isVideo: true,
+              })) {
+                return false;
+              }
+            } else {
+              return false;
+            }
+          } else {
+            const peerImageEl = mediaElementsRef.current[id] as HTMLImageElement | undefined;
+            if (peerImageEl && peerImageEl.naturalWidth > 0 && peerImageEl.naturalHeight > 0) {
+              drawMediaItemVisualToCanvas(ctx, {
+                conf,
+                source: peerImageEl,
+                sourceWidth: peerImageEl.naturalWidth,
+                sourceHeight: peerImageEl.naturalHeight,
+                elemW: peerImageEl.naturalWidth,
+                elemH: peerImageEl.naturalHeight,
+                scaleTime: overlapPeerLocalTime,
+                compareRegion: peerRegion,
+                splitCompareFrame,
+                alpha: peerAlpha,
+                isVideo: false,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    drawPostMediaOverlaysToCanvas(ctx, {
+      time,
+      activeId,
+      activeIndex,
+      localTime,
+      currentItems,
+      timelineRanges,
+      splitCompareRoles,
+      splitCompareFrame,
+      zoomPreview: null,
+      isEndrollFrame,
+      endrollDurationSec,
+      clipsDurationSec,
+      isExporting: true,
+      isRecomposite: true,
+    });
+    return true;
+  };
+  const compositeExportFrameAtTimeRef = useRef(compositeExportFrameAtTime);
+  compositeExportFrameAtTimeRef.current = compositeExportFrameAtTime;
 
   const renderFrame = useCallback(
     (time: number, isActivePlaying = false, _isExporting = false) => {
@@ -3596,114 +4442,28 @@ export function usePreviewEngine({
                 ? stallSnapshotCanvas.height
                 : isVideo ? videoEl.videoHeight : imgEl.naturalHeight;
               if (elemW && elemH) {
-                const scaleFactor = resolveMediaScaleFactor(conf, zoomPreview?.scaleTime ?? localTime);
-                // 位置の移動（パン）もズームと同じ時刻・同じ進み方で補間する
-                const userPosition = resolveMediaPosition(conf, zoomPreview?.scaleTime ?? localTime);
-                const userX = userPosition.x;
-                const userY = userPosition.y;
-                const rotationDeg = normalizeRotation(conf.rotation);
-
-                // 90/270 度回転では素材の縦横がキャンバス上で入れ替わるため、
-                // fit 計算には回転後の実効寸法を渡す（回転しても cover/contain が成立する）。
-                const fitDims = resolveRotatedFitDimensions(elemW, elemH, rotationDeg);
-
-                // 並べて比較では自分の領域（外接矩形）を枠として収め、領域外は描かない。
                 const compareRegion = splitCompareFrame?.regionById.get(id) ?? null;
-
-                // 縦固定(9:16)は cover、横固定(16:9)および素材に合わせる(auto)は contain。
-                const baseScale = resolveMediaBaseScale({
-                  canvasWidth: compareRegion ? compareRegion.fitRect.width : ctx.canvas.width,
-                  canvasHeight: compareRegion ? compareRegion.fitRect.height : ctx.canvas.height,
-                  elementWidth: fitDims.width,
-                  elementHeight: fitDims.height,
-                  mode: compareRegion && splitCompareFrame
-                    ? splitCompareFrame.fit
-                    : resolveMediaFitMode(useCanvasStore.getState().aspectRatio),
+                const alpha = resolveActiveMediaAlpha({
+                  conf,
+                  localTime,
+                  compareRegion,
+                  splitCompareFrame,
+                  overlapCrossInAlpha: id === activeId ? overlapCrossInAlpha : null,
                 });
-                const renderScale = baseScale * scaleFactor;
-                // 色合い（WebGL・個別＋全体重ね掛け）→ ぼかしの順。止めたコマの控え（stallSnapshot）は素の絵なので同じく色を掛ける
-                const mediaStoreForMainColor = useMediaStore.getState();
-                const mainGlobalColor = resolveEffectiveGlobalColorAdjust(
-                  mediaStoreForMainColor.bulkColorEnabled,
-                  mediaStoreForMainColor.bulkColorAdjust,
-                );
-                const rawDrawSource = prepareColorGradedSource(
-                  (stallSnapshotCanvas ?? element) as CanvasImageSource,
+                const drawnActive = drawMediaItemVisualToCanvas(ctx, {
+                  conf,
+                  source: (stallSnapshotCanvas ?? element) as CanvasImageSource,
+                  sourceWidth: elemW,
+                  sourceHeight: elemH,
                   elemW,
                   elemH,
-                  resolveMediaColorGrade(conf, mainGlobalColor),
-                );
-                const blurPixels = resolveMediaBlurPixels(
-                  conf.blur,
-                  ctx.canvas.width,
-                  ctx.canvas.height,
-                );
-                const drawSource = !isVideo && blurPixels > 0
-                  ? prepareUniformMediaBlurSource(
-                      rawDrawSource,
-                      elemW,
-                      elemH,
-                      blurPixels,
-                      renderScale,
-                    )
-                  : rawDrawSource;
-
-                ctx.save();
-                if (compareRegion) {
-                  clipToSplitCompareRegion(ctx, compareRegion);
-                }
-                ctx.filter = isVideo
-                  ? resolveMediaBlurFilter(conf.blur, ctx.canvas.width, ctx.canvas.height)
-                  : 'none';
-                if (compareRegion) {
-                  ctx.translate(
-                    compareRegion.fitRect.x + compareRegion.fitRect.width / 2 + userX,
-                    compareRegion.fitRect.y + compareRegion.fitRect.height / 2 + userY,
-                  );
-                } else {
-                  ctx.translate(ctx.canvas.width / 2 + userX, ctx.canvas.height / 2 + userY);
-                }
-                if (rotationDeg !== 0) {
-                  ctx.rotate((rotationDeg * Math.PI) / 180);
-                }
-                ctx.scale(renderScale, renderScale);
-
-                let alpha = 1.0;
-                if (compareRegion && splitCompareFrame) {
-                  // 並べて比較: 2 画面を 1 つの画面としてフェードする（peer・境界線と同じ係数）
-                  alpha = splitCompareFrame.fade.alpha;
-                } else {
-                  let fadeInDur = conf.fadeIn ? (conf.fadeInDuration || 1.0) : 0;
-                  let fadeOutDur = conf.fadeOut ? (conf.fadeOutDuration || 1.0) : 0;
-                  // フェード時間のクランプ（フェードイン + フェードアウト > クリップ長の場合に按分）。
-                  // export と同じロジックを使い、プレビューと書き出しでフェード挙動を一致させる。
-                  if (fadeInDur + fadeOutDur > conf.duration && conf.duration > 0) {
-                    const ratio = conf.duration / (fadeInDur + fadeOutDur);
-                    fadeInDur *= ratio;
-                    fadeOutDur *= ratio;
-                  }
-
-                  if (fadeInDur > 0 && localTime < fadeInDur) {
-                    alpha = localTime / fadeInDur;
-                  } else if (fadeOutDur > 0 && localTime > conf.duration - fadeOutDur) {
-                    const remaining = conf.duration - localTime;
-                    alpha = remaining / fadeOutDur;
-                  }
-                }
-
-                // ディゾルブ(重ねる): 前クリップの上へクロスフェードで重なる
-                if (id === activeId && overlapCrossInAlpha !== null) {
-                  alpha *= overlapCrossInAlpha;
-                }
-                ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-                try {
-                  ctx.drawImage(
-                    drawSource,
-                    -elemW / 2,
-                    -elemH / 2,
-                    elemW,
-                    elemH,
-                  );
+                  scaleTime: zoomPreview?.scaleTime ?? localTime,
+                  compareRegion,
+                  splitCompareFrame,
+                  alpha,
+                  isVideo,
+                });
+                if (drawnActive) {
                   didUpdateCanvas = true;
                   if (isVideo && id === activeId) {
                     if (!_isExporting) {
@@ -3744,23 +4504,19 @@ export function usePreviewEngine({
                       captureExportStallSnapshot(id, videoEl, ctx.canvas.width, ctx.canvas.height);
                     }
                   }
-                } finally {
-                  if (
-                    shouldPlayAndroidPreviewActiveVideoAfterDraw
-                    && isVideo
-                    && id === activeId
-                    && videoEl.paused
-                  ) {
-                    shouldPlayAndroidPreviewActiveVideoAfterDraw = false;
-                    requestVideoPlayWithRetry(videoEl, () =>
-                      isPlayingRef.current
-                      && !isSeekingRef.current
-                      && loopIdRef.current === currentLoopId,
-                    );
-                  }
-                  ctx.restore();
-                  ctx.filter = 'none';
-                  ctx.globalAlpha = 1.0;
+                }
+                if (
+                  shouldPlayAndroidPreviewActiveVideoAfterDraw
+                  && isVideo
+                  && id === activeId
+                  && videoEl.paused
+                ) {
+                  shouldPlayAndroidPreviewActiveVideoAfterDraw = false;
+                  requestVideoPlayWithRetry(videoEl, () =>
+                    isPlayingRef.current
+                    && !isSeekingRef.current
+                    && loopIdRef.current === currentLoopId,
+                  );
                 }
               }
             }
@@ -3987,6 +4743,20 @@ export function usePreviewEngine({
                 ) {
                   try { peerVideoEl.currentTime = peerTarget; } catch { /* ignore */ }
                 }
+              } else if (peerIsVideo && !isComparePeer && isActivePlaying && _isExporting && !isExportBoundaryStalled) {
+                // ディゾルブ中の前クリップ（peer）も、現在の active 側の壁時計 dilation と
+                // 60fps ペーシング倍率に合わせて再生速度を維持する（直前の catch-up 残留や
+                // 次クリップとの速度差によるズレを防ぐ）。
+                const peerSpeed = resolveItemPlaybackSpeedAtLocalTime(conf, overlapPeerLocalTime);
+                const activeItemForPeerSync = activeIndex >= 0 ? currentItems[activeIndex] : null;
+                const exportWallDivisor = resolveExportTimelineWallDivisorForItem(
+                  activeItemForPeerSync,
+                  localTime,
+                );
+                applyVideoElementCatchUpPlaybackRate(
+                  peerVideoEl,
+                  peerSpeed / (exportWallDivisor * exportPacingFactorRef.current),
+                );
               }
               if (peerIsVideo && !isActivePlaying && !comparePeerFinished) {
                 const peerTarget = resolveVideoSourceTime({ trimStart: conf.trimStart || 0, localTime: overlapPeerLocalTime, playbackSpeed: conf.playbackSpeed, speedRamp: resolveVideoSpeedRampForItem(conf) });
@@ -4016,82 +4786,26 @@ export function usePreviewEngine({
                   ? peerHoldSnapshot.height
                   : peerIsVideo ? peerVideoEl.videoHeight : peerImageEl.naturalHeight;
                 if (peerW && peerH) {
-                  const peerRotationDeg = normalizeRotation(conf.rotation);
-                  const peerFitDims = resolveRotatedFitDimensions(peerW, peerH, peerRotationDeg);
                   const peerRegion = splitCompareFrame?.regionById.get(id) ?? null;
-                  const peerBase = resolveMediaBaseScale({
-                    canvasWidth: peerRegion ? peerRegion.fitRect.width : ctx.canvas.width,
-                    canvasHeight: peerRegion ? peerRegion.fitRect.height : ctx.canvas.height,
-                    elementWidth: peerFitDims.width,
-                    elementHeight: peerFitDims.height,
-                    mode: peerRegion && splitCompareFrame
-                      ? splitCompareFrame.fit
-                      : resolveMediaFitMode(useCanvasStore.getState().aspectRatio),
-                  });
-                  const peerRenderScale = peerBase * resolveMediaScaleFactor(conf, overlapPeerLocalTime);
-                  const peerPosition = resolveMediaPosition(conf, overlapPeerLocalTime);
-                  const peerBlurPixels = resolveMediaBlurPixels(
-                    conf.blur,
-                    ctx.canvas.width,
-                    ctx.canvas.height,
-                  );
-                  // ディゾルブの前クリップ・2 画面表示の相手も、自分の色合い＋全体の色合いで描く
-                  const mediaStoreForPeerColor = useMediaStore.getState();
-                  const peerGlobalColor = resolveEffectiveGlobalColorAdjust(
-                    mediaStoreForPeerColor.bulkColorEnabled,
-                    mediaStoreForPeerColor.bulkColorAdjust,
-                  );
-                  const peerGradedSource = prepareColorGradedSource(
-                    (peerHoldSnapshot?.canvas ?? element) as CanvasImageSource,
-                    peerW,
-                    peerH,
-                    resolveMediaColorGrade(conf, peerGlobalColor),
-                  );
-                  const peerDrawSource = !peerIsVideo && peerBlurPixels > 0
-                    ? prepareUniformMediaBlurSource(
-                        peerGradedSource,
-                        peerW,
-                        peerH,
-                        peerBlurPixels,
-                        peerRenderScale,
-                      )
-                    : peerGradedSource;
-                  ctx.save();
-                  if (peerRegion) {
-                    clipToSplitCompareRegion(ctx, peerRegion);
-                  }
-                  ctx.filter = peerIsVideo
-                    ? resolveMediaBlurFilter(conf.blur, ctx.canvas.width, ctx.canvas.height)
-                    : 'none';
-                  if (peerRegion) {
-                    ctx.translate(
-                      peerRegion.fitRect.x + peerRegion.fitRect.width / 2 + peerPosition.x,
-                      peerRegion.fitRect.y + peerRegion.fitRect.height / 2 + peerPosition.y,
-                    );
-                  } else {
-                    ctx.translate(
-                      ctx.canvas.width / 2 + peerPosition.x,
-                      ctx.canvas.height / 2 + peerPosition.y,
-                    );
-                  }
-                  if (peerRotationDeg !== 0) {
-                    ctx.rotate((peerRotationDeg * Math.PI) / 180);
-                  }
-                  ctx.scale(peerRenderScale, peerRenderScale);
                   // ディゾルブの前クリップは不透明のまま下層へ。比較では active・境界線と同じ
                   // ペア共通のフェードを掛ける（短いほうが先に暗転したり、片側だけ残ったりしない）。
-                  ctx.globalAlpha = isComparePeer && splitCompareFrame
+                  const peerAlpha = isComparePeer && splitCompareFrame
                     ? splitCompareFrame.fade.alpha
                     : 1.0;
-                  try {
-                    ctx.drawImage(peerDrawSource, -peerW / 2, -peerH / 2, peerW, peerH);
+                  if (drawMediaItemVisualToCanvas(ctx, {
+                    conf,
+                    source: (peerHoldSnapshot?.canvas ?? element) as CanvasImageSource,
+                    sourceWidth: peerW,
+                    sourceHeight: peerH,
+                    elemW: peerW,
+                    elemH: peerH,
+                    scaleTime: overlapPeerLocalTime,
+                    compareRegion: peerRegion,
+                    splitCompareFrame,
+                    alpha: peerAlpha,
+                    isVideo: peerIsVideo,
+                  })) {
                     didUpdateCanvas = true;
-                  } catch {
-                    /* ignore */
-                  } finally {
-                    ctx.restore();
-                    ctx.filter = 'none';
-                    ctx.globalAlpha = 1.0;
                   }
                   if (isComparePeer && peerIsVideo && !peerHoldSnapshot) {
                     captureSplitComparePeerSnapshot(id, peerVideoEl, !isActivePlaying);
@@ -4230,337 +4944,23 @@ export function usePreviewEngine({
           }
         });
 
-        // 並べて比較の境界線（両方の映像の上・キャプションやトランジションより下）。
-        // 左右の映像と同じ共通フェードを掛け、暗転し切った画面に線だけが残らないようにする。
-        if (
-          splitCompareFrame
-          && drawSplitCompareDivider(ctx, splitCompareFrame.geometry, splitCompareFrame.fade.alpha)
-        ) {
-          didUpdateCanvas = true;
-        }
-
-        const previewCaptionIds = previewCaptionIdsRef?.current;
-        const holdOpenCaptionId = resolveStampHoldOpenCaptionId(
-          stampHoldOpenCaptionIdRef?.current,
-          previewCaptionIds,
-          _isExporting,
-        );
-        const currentCaptions = filterCaptionsForPreview(
-          captionsRef.current,
-          previewCaptionIds,
-          _isExporting,
-        );
-        const currentCaptionSettings = captionSettingsRef.current;
-        const exportFrameIndex = _isExporting ? Math.max(0, Math.floor(time * exportFpsRef.current + 1e-9)) : null;
-        const exportDurationAlignment = _isExporting
-          ? resolveExportDuration(totalDurationRef.current, exportFpsRef.current)
-          : null;
-        const exportFrameTiming = (_isExporting && exportDurationAlignment && exportFrameIndex !== null && exportFrameIndex < exportDurationAlignment.frameCount)
-          ? getExportFrameTiming(exportDurationAlignment, exportFpsRef.current, exportFrameIndex)
-          : null;
-        // === クリップ間トランジション描画（standard 限定機能） ===
-        // ディゾルブ: 前後クリップを d 秒重ね、そのぶん短縮された timelineRanges 上で描画する
-        // フェード(黒/白): 境界の前後 d/2 秒で色板をディップさせる
-        if (activeId) {
-          const transitionActiveIndex = currentItems.findIndex((item) => item.id === activeId);
-          const transitionActiveItem = transitionActiveIndex >= 0 ? currentItems[transitionActiveIndex] : null;
-          const transitionActiveRange = transitionActiveItem
-            ? timelineRanges.get(transitionActiveItem.id)
-            : undefined;
-          if (!zoomPreview && transitionActiveItem && transitionActiveRange) {
-            const drawTransitionColorOverlay = (color: string, alpha: number) => {
-              const clamped = Math.max(0, Math.min(1, alpha));
-              if (clamped <= 0) return;
-              ctx.save();
-              ctx.globalAlpha = clamped;
-              ctx.fillStyle = color;
-              ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-              ctx.restore();
-              ctx.globalAlpha = 1.0;
-              didUpdateCanvas = true;
-            };
-
-            // フェード(黒/白)のディップのみ（ディゾルブは overlap 方式で peer/active 描画に統合済み）
-            // 並べて比較のペアは 1 つの区間として扱う: 入りは head の前の境界、
-            // 出は partner の設定（ペアの長いほうの終わり）を使う。ペア内の境界にはフェードを掛けない。
-            const transitionComparePair = getSplitComparePairForIndex(
-              currentItems,
-              transitionActiveIndex,
-              splitCompareRoles,
-            );
-            let fadeOutgoingIndex = transitionActiveIndex;
-            let fadeOutgoingEnd = transitionActiveRange.end;
-            let fadeIncomingIndex = transitionActiveIndex;
-            let fadeIncomingStart = transitionActiveRange.start;
-            if (transitionComparePair) {
-              const headRange = timelineRanges.get(currentItems[transitionComparePair.headIndex].id);
-              const partnerRange = timelineRanges.get(currentItems[transitionComparePair.partnerIndex].id);
-              fadeOutgoingIndex = transitionComparePair.partnerIndex;
-              fadeOutgoingEnd = Math.max(headRange?.end ?? 0, partnerRange?.end ?? 0);
-              fadeIncomingIndex = transitionComparePair.headIndex;
-              fadeIncomingStart = headRange?.start ?? transitionActiveRange.start;
-            }
-            const outgoing = currentItems[fadeOutgoingIndex]?.transitionToNext;
-            if (outgoing && fadeOutgoingIndex < currentItems.length - 1) {
-              const overlay = getOutgoingTransitionOverlay(outgoing, fadeOutgoingEnd - time);
-              if (overlay) {
-                drawTransitionColorOverlay(overlay.color, overlay.alpha);
-              }
-            }
-
-            const transitionPrevItem = fadeIncomingIndex > 0
-              ? currentItems[fadeIncomingIndex - 1]
-              : null;
-            // 直前がペアの head（= この境界は比較）ならフェードは無い
-            const incoming = splitCompareRoles[fadeIncomingIndex] === 'partner'
-              ? null
-              : transitionPrevItem?.transitionToNext;
-            if (incoming) {
-              const overlayIn = getIncomingTransitionOverlay(incoming, time - fadeIncomingStart);
-              if (overlayIn) {
-                drawTransitionColorOverlay(overlayIn.color, overlayIn.alpha);
-              }
-            }
-          }
-        }
-
-        const activeWatermark = watermarkOverlayRef?.current ?? watermarkOverlay;
-
-        // === エンドロール描画 ===
-        // クリップ由来の合成を覆い隠す（背景を全面塗りするため、直前フレームが残らない）。
-        // キャプションはエンドロールの上へ重ねるので、スナップショットより前に描く。
-        // BGM 処理はこの後も従来どおり走る。
-        if (isEndrollFrame) {
-          const endrollLocalTime = Math.max(
-            0,
-            Math.min(endrollDurationSec, time - clipsDurationSec),
-          );
-          if (drawEndrollFrame(ctx, activeEndroll, endrollImageRef?.current, endrollLocalTime)) {
-            didUpdateCanvas = true;
-          }
-        }
-
-        // === キャプション・ロゴ抜きフレームのスナップショット ===
-        // キャプション設定のミニプレビューは「現在フレームへ設定中のキャプションを重ねて」
-        // 見た目を確かめる。ここでメインプレビューの canvas をそのまま転写元にすると
-        // **既に焼き込まれたキャプションの上へもう 1 枚描く**ことになり、文字が二重に見える
-        // （サイズ変更時に前のサイズが残る／削除したはずの文字が残る）。
-        // ロゴミニプレビューも同じスナップショットへロゴを重ねるため、ウォーターマークより前に控える。
-        if (!_isExporting && captionFreeSnapshotRef) {
-          captureCaptionFreeSnapshot(ctx, captionFreeSnapshotRef.current);
-        }
-
-        // 重ね順: 映像 → ウォーターマーク → キャプション。字幕がロゴに隠れないようにする。
-        // エンドロールは scope=full のときだけウォーターマークを載せる。
-        if (
-          shouldDrawWatermarkOnCompositeFrame(isEndrollFrame, activeWatermark?.scope)
-          && drawWatermarkOverlayFrame(
-            ctx,
-            activeWatermark,
-            watermarkImageRef?.current,
-            time,
-            { clipsDuration: clipsDurationSec },
-          )
-        ) {
-          didUpdateCanvas = true;
-        }
-
-        if (currentCaptionSettings.enabled && currentCaptions.length > 0) {
-          const glyphCache = captionGlyphCanvasCacheRef.current;
-          const activeCaptions = currentCaptions.filter(
-            (c) => isCaptionActiveForPreview(c, time, totalDurationRef.current, holdOpenCaptionId),
-          );
-          for (const activeCaption of activeCaptions) {
-            // 複数行テキストは時分割（文字数比で配分した 1 行）を順次表示する。
-            // 行間ギャップ（sequentialGapSec）中は何も描画しない
-            const displaySegment = resolveCaptionDisplaySegment(activeCaption, time);
-            if (!displaySegment) continue;
-            if (_isExporting && exportFrameTiming && time <= 3) {
-              logInfo('RENDER', '[DIAG-CAPTION-EXPORT-TIMING]', {
-                frameIndex: exportFrameIndex,
-                frameTimestampUs: exportFrameTiming.timestampUs,
-                exportFrameTimeSec: time,
-                captionId: activeCaption.id,
-                captionStart: activeCaption.startTime,
-                captionEnd: activeCaption.endTime,
-                isActive: isCaptionActiveAtTime(activeCaption, time, totalDurationRef.current),
-              });
-            }
-            // fontSize は 1080p export を基準にした絶対 px (medium = 7.41% of 短辺 1080)。
-            // 短辺基準で按分するため、横 16:9 / 縦 9:16 でも「フレーム短辺に対する文字の比率」が揃う (WYSIWYG)。
-            // 高さだけを基準にすると縦画面で文字が約 1.78 倍になり見づらくなる。
-            // プリセット + 一括カスタム値（fontSizeCustom）の解決は captionStyle.ts に集約。
-            const baseFontSize = resolveCaptionBaseFontSize(activeCaption, currentCaptionSettings);
-
-            // プレビューは 720p、エクスポートは 1080p で同じ canvas を使い回すため、
-            // 短辺 1080 を基準にスケールすると「プレビューで見たまま export される (WYSIWYG)」になる。
-            // 720p プレビュー時は fontSize/padding/stroke/blur を 0.667 倍に縮小する。
-            const captionScale = resolveCaptionLayoutScale(ctx.canvas.width, ctx.canvas.height);
-            const fontSize = Math.max(1, baseFontSize * captionScale);
-
-            const effectiveFontStyle = activeCaption.overrideFontStyle ?? currentCaptionSettings.fontStyle;
-            const fontFamily = resolveCaptionFontFamily(effectiveFontStyle);
-
-            // 位置はプリセット（上中下）+ 一括カスタム XY（positionCustom）を解決
-            const padding = 50 * captionScale;
-            const captionAnchor = resolveCaptionAnchor(activeCaption, currentCaptionSettings, {
-              canvasWidth: ctx.canvas.width,
-              canvasHeight: ctx.canvas.height,
-              fontSize,
-              padding,
-            });
-            const y = captionAnchor.y;
-
-            // フェード基準区間: 既定はカード全体（最初の行の頭・最後の行の尻）。
-            // 時分割 + sequentialFadeMode='line' のときは行区間ごとにフェードする
-            const useLineFadeBasis = displaySegment.isSequential
-              && activeCaption.sequentialFadeMode === 'line';
-            const fadeBasisStart = useLineFadeBasis ? displaySegment.startTime : activeCaption.startTime;
-            const fadeBasisEnd = useLineFadeBasis ? displaySegment.endTime : activeCaption.endTime;
-
-            const useFadeIn = activeCaption.overrideFadeIn !== undefined
-              ? activeCaption.overrideFadeIn === 'on'
-              : currentCaptionSettings.bulkFadeIn;
-            const storedFadeOut = activeCaption.overrideFadeOut !== undefined
-              ? activeCaption.overrideFadeOut === 'on'
-              : currentCaptionSettings.bulkFadeOut;
-            // 終了位置を決めている間は、元の終了フェードで文字を消さない
-            const useFadeOut = activeCaption.id === holdOpenCaptionId ? false : storedFadeOut;
-
-            const fadeInDur = activeCaption.overrideFadeIn === 'on' && activeCaption.overrideFadeInDuration !== undefined
-              ? activeCaption.overrideFadeInDuration
-              : (currentCaptionSettings.bulkFadeInDuration || 1.0);
-            const fadeOutDur = activeCaption.overrideFadeOut === 'on' && activeCaption.overrideFadeOutDuration !== undefined
-              ? activeCaption.overrideFadeOutDuration
-              : (currentCaptionSettings.bulkFadeOutDuration || 1.0);
-
-            const alpha = calculateCaptionFadeAlpha({
-              startTime: fadeBasisStart,
-              endTime: fadeBasisEnd,
-              timeSec: time,
-              useFadeIn,
-              useFadeOut,
-              fadeInDuration: fadeInDur,
-              fadeOutDuration: fadeOutDur,
-              timelineEndSec: totalDurationRef.current,
-            });
-            if (alpha <= 0) continue;
-
-            ctx.save();
-            ctx.font = `bold ${fontSize}px ${fontFamily}`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-
-            // 個別値が未設定の項目だけ一括設定へフォールバックする。
-            const glyphStyle = resolveCaptionGlyphStyle(activeCaption, currentCaptionSettings);
-            // strokeWidth / blur も fontSize と同じスケールで縮小し、プレビュー/export で太さの比率を保つ。
-            const scaledStrokeWidth = glyphStyle.strokeWidth * captionScale;
-            const blurStrength = glyphStyle.blur * captionScale;
-            // フェード時の輪郭残りを防ぐため、stroke+fill を 1 枚のオフスクリーン Canvas に
-            // 100% の不透明度で合成してから、メインキャンバスへ globalAlpha 付きで転写する。
-            const glyphCanvas = getOrCreateCaptionGlyphCanvas({
-              text: displaySegment.text,
-              font: `bold ${fontSize}px ${fontFamily}`,
-              fillColor: glyphStyle.fontColor,
-              strokeColor: glyphStyle.strokeColor,
-              strokeWidth: scaledStrokeWidth,
-            }, glyphCache);
-            const glyphW = glyphCanvas.width;
-            const glyphH = glyphCanvas.height;
-            const centerX = resolveCaptionGlyphCenterX(activeCaption, currentCaptionSettings, {
-              canvasWidth: ctx.canvas.width,
-              padding,
-              positionAnchorX: captionAnchor.x,
-              glyphWidth: glyphW,
-            });
-
-            // 背景帯は文字の下に敷く（個別 override > 一括設定。既定 OFF）
-            const backgroundStyle = resolveCaptionBackgroundStyle(
-              activeCaption,
-              currentCaptionSettings,
-            );
-            if (
-              drawCaptionBackgroundBand(ctx, {
-                centerX,
-                centerY: y,
-                glyphWidth: glyphW,
-                glyphHeight: glyphH,
-                fontSize,
-                fadeAlpha: alpha,
-                backgroundEnabled: backgroundStyle.backgroundEnabled,
-                backgroundColor: backgroundStyle.backgroundColor,
-                backgroundOpacity: backgroundStyle.backgroundOpacity,
-                backgroundRadius: backgroundStyle.backgroundRadius,
-                layoutScale: captionScale,
-              })
-            ) {
-              didUpdateCanvas = true;
-            }
-
-            const drawGlyphAt = (cx: number, cy: number, localAlpha: number) => {
-              const clamped = Math.max(0, Math.min(1, localAlpha));
-              if (clamped <= 0) return;
-              didUpdateCanvas = true;
-              ctx.globalAlpha = alpha * clamped;
-              ctx.drawImage(glyphCanvas, cx - glyphW / 2, cy - glyphH / 2);
-            };
-
-            if (shouldUseCaptionBlurFallback(previewPlatformPolicy, blurStrength)) {
-              const blurNorm = Math.min(1, blurStrength / 5);
-              const ringCount = Math.max(3, Math.round(blurStrength * 3.5));
-              const samplesPerRing = 18;
-              const maxRadius = Math.max(1.5, blurStrength * 2.6);
-              const totalSamples = ringCount * samplesPerRing;
-              const prevComposite = ctx.globalCompositeOperation;
-
-              ctx.globalCompositeOperation = 'lighter';
-
-              for (let ring = 1; ring <= ringCount; ring++) {
-                const radius = (ring / ringCount) * maxRadius;
-                const ringWeight = Math.max(0.3, 1 - ((ring - 1) / Math.max(1, ringCount - 1)) * 0.55);
-                const sampleAlpha = ((0.95 + blurNorm * 0.55) * ringWeight) / totalSamples;
-                for (let i = 0; i < samplesPerRing; i++) {
-                  const angle = (Math.PI * 2 * i) / samplesPerRing;
-                  const offsetX = Math.cos(angle) * radius;
-                  const offsetY = Math.sin(angle) * radius;
-                  drawGlyphAt(centerX + offsetX, y + offsetY, sampleAlpha);
-                }
-              }
-
-              ctx.globalCompositeOperation = prevComposite;
-
-              // 中央のクリスプなコア層。stroke と fill は glyphCanvas 内で既に合成済みのため、
-              // 単一のアルファ値で同期してフェードする (輪郭だけ残る現象を回避)。
-              const coreAlpha = Math.max(0.35, 0.9 - blurNorm * 0.45);
-              if (coreAlpha > 0.01) {
-                drawGlyphAt(centerX, y, coreAlpha);
-              }
-              ctx.restore();
-              continue;
-            }
-
-            ctx.filter = blurStrength > 0 ? `blur(${blurStrength}px)` : 'none';
-            drawGlyphAt(centerX, y, 1);
-            ctx.restore();
-          }
-        }
-
-        // === 動画タイトル描画（Issue #211・キャプションとは別管理） ===
-        // キャプションの後に描く。描画実装は utils/videoTitle.ts が単一ソースで、
-        // apple-safari エンジンからも同じ関数を呼ぶため preview と export が必ず一致する。
-        if (!isEndrollFrame && drawVideoTitleFrame(ctx, videoTitleRef.current, time, {
-          useBlurFallback: previewPlatformPolicy.needsCaptionBlurFallback,
-          glyphCanvasCache: captionGlyphCanvasCacheRef.current,
+        if (drawPostMediaOverlaysToCanvas(ctx, {
+          time,
+          activeId,
+          activeIndex,
+          localTime,
+          currentItems,
+          timelineRanges,
+          splitCompareRoles,
+          splitCompareFrame,
+          zoomPreview,
+          isEndrollFrame,
+          endrollDurationSec,
+          clipsDurationSec,
+          isExporting: _isExporting,
+          isRecomposite: false,
         })) {
           didUpdateCanvas = true;
-        }
-
-        // 倍速バッジは最前面（キャプションより上）
-        if (!isEndrollFrame) {
-          const badgeItem = activeIndex >= 0 ? currentItems[activeIndex] : null;
-          if (badgeItem?.type === 'video' && drawSpeedBadgeFrame(ctx, badgeItem, localTime)) {
-            didUpdateCanvas = true;
-          }
         }
 
         const ensurePreviewAudioGainNode = (trackId: string, element: HTMLAudioElement) => {
@@ -6112,12 +6512,21 @@ export function usePreviewEngine({
           : undefined;
       // 並べて比較で peer がまだ流れている間は、capture 判定に peer の提示も使う（13-285）
       let exportComparePeerVideoId: string | null = null;
-      // ディゾルブで前クリップと重なっている間（フレーム補間の対象外）
-      let exportDissolveOverlap = false;
+      // ディゾルブまたは 2 画面比較で現在重なって再生している peer 動画（ソース単位 60fps 補間対象）
+      let exportPeerVideoItem: MediaItem | null = null;
+      let exportPeerVideoElement: HTMLVideoElement | undefined;
+      let exportDissolvePeerVideoId: string | null = null;
       if (isExportMode) {
-        bindExportRvfc(activeExportVideoElement ?? null, activeExportVideoItem?.type === 'video'
+        // active ↔ peer が入れ替わる境界（ディゾルブ開始など）で rVFC の presentedFrames を途切れさせないため、
+        // 付け替え前に直前の ID と提示数を退避しておく。
+        const prevActiveRvfcId = exportRvfcStateRef.current.videoId;
+        const prevActiveRvfcPresented = exportRvfcStateRef.current.presentedFrames;
+        const prevPeerRvfcId = exportPeerRvfcStateRef.current.videoId;
+        const prevPeerRvfcPresented = exportPeerRvfcStateRef.current.presentedFrames;
+
+        const nextActiveVideoId = activeExportVideoItem?.type === 'video'
           ? activeExportVideoItem.id
-          : null);
+          : null;
         // ディゾルブの重なり窓では前クリップも描画に使うので、同じく提示を促す。
         // 並べて比較ではペアのもう一方（まだ再生中のとき）が対象。
         const exportComparePair = resolvedSegment && resolvedSegmentIndex >= 0
@@ -6141,17 +6550,31 @@ export function usePreviewEngine({
           && resolvedSegment !== null
           && (exportComparePair
             ? renderTimeSec - exportPeerRangeStart < Math.max(0, exportPeerItem.duration) - 0.001
-            : resolvedSegment.localTime < getTimelineOverlapToNext(mediaItemsRef.current, exportPeerIndex));
-        bindExportPeerRvfc(
-          isExportPeerOverlapping
-            ? (mediaElementsRef.current[exportPeerItem.id] as HTMLVideoElement | undefined) ?? null
-            : null,
-          isExportPeerOverlapping ? exportPeerItem.id : null,
+            : resolvedSegment.localTime < getTimelineOverlapToNext(mediaItemsRef.current, exportPeerIndex) - 0.001);
+        const nextPeerVideoId = isExportPeerOverlapping ? exportPeerItem.id : null;
+        const nextPeerVideoEl = isExportPeerOverlapping
+          ? (mediaElementsRef.current[exportPeerItem.id] as HTMLVideoElement | undefined) ?? null
+          : null;
+
+        bindExportRvfc(
+          activeExportVideoElement ?? null,
+          nextActiveVideoId,
+          nextActiveVideoId && prevPeerRvfcId === nextActiveVideoId ? prevPeerRvfcPresented : null,
         );
-        if (exportComparePair && isExportPeerOverlapping && exportPeerItem) {
-          exportComparePeerVideoId = exportPeerItem.id;
+        bindExportPeerRvfc(
+          nextPeerVideoEl,
+          nextPeerVideoId,
+          nextPeerVideoId && prevActiveRvfcId === nextPeerVideoId ? prevActiveRvfcPresented : null,
+        );
+        if (isExportPeerOverlapping && exportPeerItem) {
+          exportPeerVideoItem = exportPeerItem;
+          exportPeerVideoElement = nextPeerVideoEl ?? undefined;
+          if (exportComparePair) {
+            exportComparePeerVideoId = exportPeerItem.id;
+          } else {
+            exportDissolvePeerVideoId = exportPeerItem.id;
+          }
         }
-        exportDissolveOverlap = isExportPeerOverlapping && !exportComparePair;
       }
 
       // 描画時間を実測する（エクスポート時のみ。プレビューには影響させない）。
@@ -6438,12 +6861,15 @@ export function usePreviewEngine({
             )
           ),
         );
-        // peer の rVFC が登録済みで提示数が取れるときだけ peer も待つ（rVFC 非対応環境は従来どおり）
+        // peer の rVFC が登録済みで提示数が取れるときだけ peer も待つ（rVFC 非対応環境は従来どおり）。
+        // 2 画面比較に加え、「動画 → ディゾルブ → 画像」のように active が画像・peer が動画の区間も対象にする。
         const peerRvfcState = exportPeerRvfcStateRef.current;
-        const peerPresentedFrameId = exportComparePeerVideoId
-          && peerRvfcState.videoId === exportComparePeerVideoId
+        const capturePeerVideoId = exportComparePeerVideoId
+          ?? (activeExportVideoItem?.type !== 'video' ? exportDissolvePeerVideoId : null);
+        const peerPresentedFrameId = capturePeerVideoId
+          && peerRvfcState.videoId === capturePeerVideoId
           && peerRvfcState.handle !== null
-          ? peerRvfcState.frames
+          ? (peerRvfcState.presentedFrames ?? peerRvfcState.frames)
           : null;
         const lastCapturedPeer = exportLastCapturedPeerPresentedRef.current;
         const captureDecision = resolveExportCanvasCaptureDecision({
@@ -6455,7 +6881,7 @@ export function usePreviewEngine({
           presentedFrameId,
           lastCapturedPresentedFrameId: exportLastCapturedPresentedFrameIdRef.current,
           peerPresentedFrameId,
-          lastCapturedPeerPresentedFrameId: lastCapturedPeer && lastCapturedPeer.videoId === exportComparePeerVideoId
+          lastCapturedPeerPresentedFrameId: lastCapturedPeer && lastCapturedPeer.videoId === capturePeerVideoId
             ? lastCapturedPeer.frames
             : null,
         });
@@ -6467,36 +6893,93 @@ export function usePreviewEngine({
           if (canvas) {
             exportFrameSnapshotRingRef.current.store(exportFrameIndex, canvas);
           }
-          // 60fps のフレーム補間: 動画のコマが進まなかったコマは、次に進んだコマが来るまで公開を保留し、
-          // 前後の実コマから作った中間のコマへ差し替えてから公開する（補間しない・できないときは即公開）
+          // 60fps のフレーム補間: 動画クリップごとに素のフレーム（ズーム・フェード・ディゾルブ・字幕前）を
+          // 動き補償補間し、揃ったフレームを本来の 60fps 時刻で遅延再合成してスナップショットを差し替える。
           let publishThrough: number | null = exportFrameIndex;
           const interpolationSession = exportFrameInterpolationSessionRef.current;
           if (interpolationSession) {
-            const activeHasVideo = activeExportVideoItem?.type === 'video';
-            const activeAdvanced = presentedFrameId === null
-              || presentedFrameId !== exportLastCapturedPresentedFrameIdRef.current;
-            const peerAdvanced = exportComparePeerVideoId !== null && (
-              peerPresentedFrameId === null
-              || !lastCapturedPeer
-              || lastCapturedPeer.videoId !== exportComparePeerVideoId
-              || lastCapturedPeer.frames !== peerPresentedFrameId
-            );
-            // rVFC の提示数で「動画のコマが進んだか」を判定できるときだけ補間する（currentTime の代用値では判定できない）
-            const hasPresentedCount = rvfcState.videoId === activeExportVideoItem?.id
-              && rvfcState.presentedFrames !== null;
+            const loopEndrollDur = getEndrollDuration(endrollOverlayRef?.current);
+            const loopClipsDur = clipsDurationRef?.current ?? totalDurationRef.current;
+            const isExportEndrollFrame = loopEndrollDur > 0 && renderTimeSec >= loopClipsDur;
+            const tracks: ExportFrameInterpolationVideoTrackInput[] = [];
+            const nextKnownPresented = new Map<string, number>();
+
+            if (!isExportEndrollFrame) {
+              if (activeExportVideoItem?.type === 'video') {
+                const activePresentedCount = rvfcState.videoId === activeExportVideoItem.id
+                  ? rvfcState.presentedFrames
+                  : null;
+                const lastActiveKnown = exportLastCapturedVideoPresentedRef.current.get(activeExportVideoItem.id);
+                const activeAdvanced = activePresentedCount === null
+                  || lastActiveKnown === undefined
+                  || activePresentedCount !== lastActiveKnown;
+                const activeDrawable = !!activeExportVideoElement
+                  && activeExportVideoElement.readyState >= MIN_VIDEO_READY_STATE_FOR_CURRENT_FRAME
+                  && !activeExportVideoElement.seeking
+                  && activeExportVideoElement.videoWidth > 0
+                  && activeExportVideoElement.videoHeight > 0;
+                tracks.push({
+                  videoId: activeExportVideoItem.id,
+                  videoAdvanced: activeAdvanced,
+                  hasValidPresentation: activePresentedCount !== null && activeDrawable && !useFrameDrivenExportTime,
+                  allowPending: !videoNearEnd,
+                  source: activeDrawable ? activeExportVideoElement : null,
+                  sourceWidth: activeDrawable ? activeExportVideoElement.videoWidth : 0,
+                  sourceHeight: activeDrawable ? activeExportVideoElement.videoHeight : 0,
+                });
+                if (activePresentedCount !== null) {
+                  nextKnownPresented.set(activeExportVideoItem.id, activePresentedCount);
+                }
+              }
+
+              if (exportPeerVideoItem?.type === 'video' && exportPeerVideoItem.id !== activeExportVideoItem?.id) {
+                const peerPresentedCount = peerRvfcState.videoId === exportPeerVideoItem.id
+                  ? (peerRvfcState.presentedFrames ?? (peerRvfcState.frames > 0 ? peerRvfcState.frames : null))
+                  : null;
+                const lastPeerKnown = exportLastCapturedVideoPresentedRef.current.get(exportPeerVideoItem.id);
+                const peerAdvanced = peerPresentedCount === null
+                  || lastPeerKnown === undefined
+                  || peerPresentedCount !== lastPeerKnown;
+                const peerDrawable = !!exportPeerVideoElement
+                  && exportPeerVideoElement.readyState >= MIN_VIDEO_READY_STATE_FOR_CURRENT_FRAME
+                  && !exportPeerVideoElement.seeking
+                  && exportPeerVideoElement.videoWidth > 0
+                  && exportPeerVideoElement.videoHeight > 0;
+                const peerVideoTrimEnd = Number.isFinite(exportPeerVideoItem.trimEnd)
+                  ? exportPeerVideoItem.trimEnd
+                  : exportPeerVideoElement?.duration;
+                const peerNearEnd = Boolean(
+                  exportPeerVideoElement
+                  && (
+                    exportPeerVideoElement.ended
+                    || (
+                      Number.isFinite(peerVideoTrimEnd)
+                      && Number.isFinite(exportPeerVideoElement.currentTime)
+                      && exportPeerVideoElement.currentTime >= (peerVideoTrimEnd as number) - (1 / exportFpsRef.current + 0.005)
+                    )
+                  ),
+                );
+                tracks.push({
+                  videoId: exportPeerVideoItem.id,
+                  videoAdvanced: peerAdvanced,
+                  hasValidPresentation: peerPresentedCount !== null && peerDrawable && !useFrameDrivenExportTime,
+                  allowPending: !peerNearEnd,
+                  source: peerDrawable && exportPeerVideoElement ? exportPeerVideoElement : null,
+                  sourceWidth: peerDrawable && exportPeerVideoElement ? exportPeerVideoElement.videoWidth : 0,
+                  sourceHeight: peerDrawable && exportPeerVideoElement ? exportPeerVideoElement.videoHeight : 0,
+                });
+                if (peerPresentedCount !== null) {
+                  nextKnownPresented.set(exportPeerVideoItem.id, peerPresentedCount);
+                }
+              }
+            }
+
             publishThrough = interpolationSession.onCapture({
               frameIndex: exportFrameIndex,
-              videoAdvanced: !activeHasVideo || activeAdvanced || peerAdvanced,
-              eligible: activeHasVideo
-                && hasPresentedCount
-                && !videoNearEnd
-                && !exportDissolveOverlap
-                && !useFrameDrivenExportTime
-                && (exportComparePeerVideoId === null || peerPresentedFrameId !== null),
-              segmentKey: activeHasVideo && activeExportVideoItem
-                ? `${activeExportVideoItem.id}|${exportComparePeerVideoId ?? ''}`
-                : null,
+              renderTimeSec,
+              tracks,
             }, exportFrameSnapshotRingRef.current);
+            exportLastCapturedVideoPresentedRef.current = nextKnownPresented;
           }
           if (publishThrough !== null) {
             exportRenderedFrameIndexRef.current = publishThrough;
@@ -6504,8 +6987,8 @@ export function usePreviewEngine({
           exportRenderedFrameTrackerRef.current.note(exportFrameIndex);
           exportLastCapturedIndexRef.current = exportFrameIndex;
           exportLastCapturedPresentedFrameIdRef.current = presentedFrameId;
-          exportLastCapturedPeerPresentedRef.current = exportComparePeerVideoId && peerPresentedFrameId !== null
-            ? { videoId: exportComparePeerVideoId, frames: peerPresentedFrameId }
+          exportLastCapturedPeerPresentedRef.current = capturePeerVideoId && peerPresentedFrameId !== null
+            ? { videoId: capturePeerVideoId, frames: peerPresentedFrameId }
             : null;
         }
       }
@@ -7603,6 +8086,8 @@ export function usePreviewEngine({
                   fps: exportFpsRef.current,
                   mediaItems: mediaItemsRef.current,
                   totalDuration: totalDurationRef.current,
+                  compositeFrame: (targetCanvas, frameTimeSec, overrides) =>
+                    compositeExportFrameAtTimeRef.current(targetCanvas, frameTimeSec, overrides),
                 });
                 if (created.ok) {
                   exportFrameInterpolationSessionRef.current = created.session;

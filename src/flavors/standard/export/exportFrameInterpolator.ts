@@ -65,13 +65,16 @@ export interface FrameInterpolatorStats {
 }
 
 export interface FrameInterpolationInput {
-  /** 前の実コマの識別子（フレーム番号）。同じ識別子のコマは GPU 上の縮小画像を使い回す */
-  prevKey: number;
+  /** 前の実コマの識別子（フレーム番号や動画ID付きキー）。同じ識別子のコマは GPU 上の縮小画像を使い回す */
+  prevKey: number | string;
   prev: CanvasImageSource;
-  nextKey: number;
+  nextKey: number | string;
   next: CanvasImageSource;
-  /** 補間したいコマとして描画済みの実コマ（信頼度の低い画素の退避先） */
-  real: CanvasImageSource;
+  /**
+   * 補間したいコマとして描画済みの実コマ（信頼度の低い画素・ゲート発動時の退避先）。
+   * 素の動画フレームを補間するときは prev と同一（省略可）。prev と同一ならアップロードと輝度縮小を省く。
+   */
+  real?: CanvasImageSource;
   /** prev→next の間の位置（0 < phase < 1。0.5 が真ん中） */
   phase: number;
 }
@@ -122,6 +125,42 @@ export function resolveFrameInterpolationGridSize(width: number, height: number)
   return {
     w: Math.max(1, Math.ceil(width / FRAME_INTERPOLATION_CELL_SIZE)),
     h: Math.max(1, Math.ceil(height / FRAME_INTERPOLATION_CELL_SIZE)),
+  };
+}
+
+/**
+ * 素の動画フレームを補間するときの作業解像度を決める。
+ * - 元動画のアスペクト比をそのまま保つ（余白や縦横引き伸ばしを作らない）
+ * - 元動画より拡大せず、長辺は出力キャンバスの長辺以下、総画素数も出力キャンバス以下に抑える
+ *   （4K 素材や極端な大判素材でも GPU 負荷が出力解像度を超えないようにする）
+ * - 1/2 縮小での半画素ずれを防ぐため 2 の倍数（最小 16px）に丸める
+ */
+export function resolveSourceInterpolationSize(
+  sourceWidth: number,
+  sourceHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+): Size | null {
+  if (
+    !Number.isFinite(sourceWidth)
+    || !Number.isFinite(sourceHeight)
+    || !Number.isFinite(canvasWidth)
+    || !Number.isFinite(canvasHeight)
+    || sourceWidth < 16
+    || sourceHeight < 16
+    || canvasWidth < 16
+    || canvasHeight < 16
+  ) {
+    return null;
+  }
+  const maxLongSide = Math.max(canvasWidth, canvasHeight);
+  const longSideScale = maxLongSide / Math.max(sourceWidth, sourceHeight);
+  const pixelScale = Math.sqrt((canvasWidth * canvasHeight) / (sourceWidth * sourceHeight));
+  const scale = Math.min(1, longSideScale, pixelScale);
+  const roundEven = (v: number) => Math.max(16, Math.round(v / 2) * 2);
+  return {
+    w: roundEven(sourceWidth * scale),
+    h: roundEven(sourceHeight * scale),
   };
 }
 
@@ -659,6 +698,7 @@ uniform sampler2D uRc;
 uniform sampler2D uSel;
 uniform sampler2D uMask;
 uniform vec2 uFullSize;
+uniform float uCanvasHeight;
 uniform vec2 uL0Size;
 uniform vec2 uL0Scale;
 uniform float uAlpha;
@@ -712,8 +752,8 @@ vec3 predictSharp(vec2 pix, vec2 v, float mode) {
 }
 
 void main() {
-  // 既定のフレームバッファは下が y=0。画像の行（上が 0）へ直す
-  vec2 pix = vec2(gl_FragCoord.x, uFullSize.y - gl_FragCoord.y);
+  // 既定のフレームバッファは下が y=0。viewport の上端（uCanvasHeight）を基準に画像の行（上が 0）へ直す
+  vec2 pix = vec2(gl_FragCoord.x, uCanvasHeight - gl_FragCoord.y);
   ivec2 ip = ivec2(floor(pix));
   vec3 real = texelFetch(uRc, ip, 0).rgb;
   float meanConf = textureLod(uMask, vec2(0.5), uMaxLod).b;
@@ -804,9 +844,33 @@ interface RenderTarget {
 }
 
 interface FrameEntry {
-  key: number;
+  key: number | string | null;
   color: WebGLTexture;
   levels: RenderTarget[];
+  lastUsed: number;
+}
+
+interface SizePipeline {
+  size: Size;
+  levelSizes: Size[];
+  grid: Size;
+  maskLevels: number;
+  meanLevels: number;
+  riskLevels: number;
+  frameEntries: FrameEntry[];
+  realColor: WebGLTexture;
+  realLuma: RenderTarget;
+  fieldTop: RenderTarget;
+  fieldCoarse: RenderTarget;
+  fieldMid: RenderTarget;
+  fieldFine: RenderTarget;
+  fieldSmooth: RenderTarget;
+  selection: RenderTarget;
+  selectionFiltered: RenderTarget;
+  mask: RenderTarget;
+  riskTarget: RenderTarget;
+  textures: WebGLTexture[];
+  framebuffers: WebGLFramebuffer[];
   lastUsed: number;
 }
 
@@ -816,6 +880,10 @@ interface PendingRead {
   queuedAtMs: number;
 }
 
+/** ディゾルブ・2 画面表示で 2 本の動画の P/N を同時にキャッシュできる枠数 */
+const FRAME_CACHE_SLOTS = 4;
+/** 異解像度の動画がディゾルブする場面で FBO 再確保を避ける最大パイプライン保持数 */
+const MAX_SIZE_PIPELINES = 2;
 const MAX_PENDING_READS = 8;
 const GPU_LATENCY_WINDOW = 20;
 /** 動きの大きさへの罰則（誤差 / 出力画素）。平坦な所でゼロ寄りにする */
@@ -950,20 +1018,33 @@ export function createExportFrameInterpolator(
     buildPass('mask', FS_MASK, ['uSel', 'uSelRaw', 'uR0', 'uP0', 'uL0Size']);
     buildPass('risk', FS_RISK, ['uField', 'uGridSize', 'uRiskLow', 'uRiskHigh']);
     buildPass('stats', FS_STATS, ['uMask', 'uMaxLod', 'uRisk', 'uRiskMaxLod']);
-    buildPass('compose', FS_COMPOSE, ['uPc', 'uNc', 'uRc', 'uSel', 'uMask', 'uFullSize', 'uL0Size', 'uL0Scale', 'uAlpha', 'uMaxLod', 'uFrameGate', 'uField', 'uGridSize', 'uCell', 'uRisk', 'uRiskMaxLod', 'uRiskGate']);
+    buildPass('compose', FS_COMPOSE, ['uPc', 'uNc', 'uRc', 'uSel', 'uMask', 'uFullSize', 'uCanvasHeight', 'uL0Size', 'uL0Scale', 'uAlpha', 'uMaxLod', 'uFrameGate', 'uField', 'uGridSize', 'uCell', 'uRisk', 'uRiskMaxLod', 'uRiskGate']);
   } catch (error) {
     releaseAll();
     return { ok: false, reason: 'shader-failed', detail: error instanceof Error ? error.message.slice(0, 300) : String(error) };
   }
 
-  const levelSizes = resolveFrameInterpolationLevelSizes(W, H);
-  const grid = resolveFrameInterpolationGridSize(W, H);
-  const fullSize: Size = { w: W, h: H };
+  const mipLevelsOf = (size: Size) => Math.floor(Math.log2(Math.max(size.w, size.h))) + 1;
+  const pipelines: SizePipeline[] = [];
+  let pipelineCounter = 0;
 
-  const createTexture = (size: Size, internalFormat: number, filter: number, levels = 1): WebGLTexture => {
+  const destroyPipeline = (pipeline: SizePipeline) => {
+    for (const t of pipeline.textures) g.deleteTexture(t);
+    for (const f of pipeline.framebuffers) g.deleteFramebuffer(f);
+    pipeline.textures.length = 0;
+    pipeline.framebuffers.length = 0;
+  };
+
+  const createTextureIn = (
+    bucket: WebGLTexture[],
+    size: Size,
+    internalFormat: number,
+    filter: number,
+    levels = 1,
+  ): WebGLTexture => {
     const texture = g.createTexture();
     if (!texture) throw new Error('createTexture failed');
-    createdTextures.push(texture);
+    bucket.push(texture);
     g.bindTexture(g.TEXTURE_2D, texture);
     g.texStorage2D(g.TEXTURE_2D, levels, internalFormat, size.w, size.h);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, levels > 1 ? g.LINEAR_MIPMAP_LINEAR : filter);
@@ -973,11 +1054,18 @@ export function createExportFrameInterpolator(
     return texture;
   };
 
-  const createTarget = (size: Size, internalFormat: number, filter: number, levels = 1): RenderTarget => {
-    const texture = createTexture(size, internalFormat, filter, levels);
+  const createTargetIn = (
+    texBucket: WebGLTexture[],
+    fbBucket: WebGLFramebuffer[],
+    size: Size,
+    internalFormat: number,
+    filter: number,
+    levels = 1,
+  ): RenderTarget => {
+    const texture = createTextureIn(texBucket, size, internalFormat, filter, levels);
     const framebuffer = g.createFramebuffer();
     if (!framebuffer) throw new Error('createFramebuffer failed');
-    createdFramebuffers.push(framebuffer);
+    fbBucket.push(framebuffer);
     g.bindFramebuffer(g.FRAMEBUFFER, framebuffer);
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, texture, 0);
     const status = g.checkFramebufferStatus(g.FRAMEBUFFER);
@@ -988,47 +1076,95 @@ export function createExportFrameInterpolator(
     return { texture, framebuffer, size };
   };
 
-  const mipLevelsOf = (size: Size) => Math.floor(Math.log2(Math.max(size.w, size.h))) + 1;
-  const maskLevels = mipLevelsOf(levelSizes[0]);
-  // 1/16 段はミップマップを持たせ、最上段（1x1）を平均輝度として使う（明るさの補正）
-  const meanLevels = mipLevelsOf(levelSizes[3]);
-  const riskLevels = mipLevelsOf(grid);
-  let frameEntries: FrameEntry[] = [];
-  let realColor: WebGLTexture;
-  let realLuma: RenderTarget;
-  let fieldTop: RenderTarget;
-  let fieldCoarse: RenderTarget;
-  let fieldMid: RenderTarget;
-  let fieldFine: RenderTarget;
-  let fieldSmooth: RenderTarget;
-  let selection: RenderTarget;
-  let selectionFiltered: RenderTarget;
-  let mask: RenderTarget;
+  const createPipeline = (size: Size): SizePipeline => {
+    const pTex: WebGLTexture[] = [];
+    const pFb: WebGLFramebuffer[] = [];
+    try {
+      const levelSizes = resolveFrameInterpolationLevelSizes(size.w, size.h);
+      const grid = resolveFrameInterpolationGridSize(size.w, size.h);
+      const maskLevels = mipLevelsOf(levelSizes[0]);
+      // 1/16 段はミップマップを持たせ、最上段（1x1）を平均輝度として使う（明るさの補正）
+      const meanLevels = mipLevelsOf(levelSizes[3]);
+      const riskLevels = mipLevelsOf(grid);
+      const createEntry = (): FrameEntry => ({
+        key: null,
+        color: createTextureIn(pTex, size, g.RGBA8, g.LINEAR),
+        levels: levelSizes.map((lvlSize, index) => createTargetIn(pTex, pFb, lvlSize, g.R8, g.LINEAR, index === 3 ? meanLevels : 1)),
+        lastUsed: 0,
+      });
+      const frameEntries = Array.from({ length: FRAME_CACHE_SLOTS }, () => createEntry());
+      // 1/2 輝度を前後コマと同じ 2x2 平均で作るため LINEAR（出力では texelFetch で読む）
+      const realColor = createTextureIn(pTex, size, g.RGBA8, g.LINEAR);
+      const realLuma = createTargetIn(pTex, pFb, levelSizes[0], g.R8, g.NEAREST);
+      const fieldTop = createTargetIn(pTex, pFb, grid, g.RGBA16F, g.NEAREST);
+      const fieldCoarse = createTargetIn(pTex, pFb, grid, g.RGBA16F, g.NEAREST);
+      const fieldMid = createTargetIn(pTex, pFb, grid, g.RGBA16F, g.NEAREST);
+      const fieldFine = createTargetIn(pTex, pFb, grid, g.RGBA16F, g.NEAREST);
+      // 出力の土台の絵でブロック間を連続的に補間して読むため LINEAR（推定では texelFetch で読む）
+      const fieldSmooth = createTargetIn(pTex, pFb, grid, g.RGBA16F, g.LINEAR);
+      const selection = createTargetIn(pTex, pFb, levelSizes[0], g.RGBA16F, g.NEAREST);
+      const selectionFiltered = createTargetIn(pTex, pFb, levelSizes[0], g.RGBA16F, g.NEAREST);
+      const mask = createTargetIn(pTex, pFb, levelSizes[0], g.RGBA8, g.LINEAR, maskLevels);
+      const riskTarget = createTargetIn(pTex, pFb, grid, g.RGBA8, g.LINEAR, riskLevels);
+      pipelineCounter += 1;
+      return {
+        size: { w: size.w, h: size.h },
+        levelSizes,
+        grid,
+        maskLevels,
+        meanLevels,
+        riskLevels,
+        frameEntries,
+        realColor,
+        realLuma,
+        fieldTop,
+        fieldCoarse,
+        fieldMid,
+        fieldFine,
+        fieldSmooth,
+        selection,
+        selectionFiltered,
+        mask,
+        riskTarget,
+        textures: pTex,
+        framebuffers: pFb,
+        lastUsed: pipelineCounter,
+      };
+    } catch (error) {
+      for (const t of pTex) g.deleteTexture(t);
+      for (const f of pFb) g.deleteFramebuffer(f);
+      throw error;
+    }
+  };
+
+  const acquirePipeline = (w: number, h: number): SizePipeline => {
+    pipelineCounter += 1;
+    const existing = pipelines.find((p) => p.size.w === w && p.size.h === h);
+    if (existing) {
+      existing.lastUsed = pipelineCounter;
+      return existing;
+    }
+    while (pipelines.length >= MAX_SIZE_PIPELINES) {
+      let oldestIndex = 0;
+      for (let i = 1; i < pipelines.length; i++) {
+        if (pipelines[i].lastUsed < pipelines[oldestIndex].lastUsed) oldestIndex = i;
+      }
+      const [removed] = pipelines.splice(oldestIndex, 1);
+      destroyPipeline(removed);
+    }
+    const created = createPipeline({ w, h });
+    pipelines.push(created);
+    return created;
+  };
+
   let statsTarget: RenderTarget;
-  let riskTarget: RenderTarget;
+  let initialPipeline: SizePipeline;
   try {
-    const createEntry = (): FrameEntry => ({
-      key: Number.NaN,
-      color: createTexture(fullSize, g.RGBA8, g.LINEAR),
-      levels: levelSizes.map((size, index) => createTarget(size, g.R8, g.LINEAR, index === 3 ? meanLevels : 1)),
-      lastUsed: 0,
-    });
-    frameEntries = [createEntry(), createEntry()];
-    // 1/2 輝度を前後コマと同じ 2x2 平均で作るため LINEAR（出力では texelFetch で読む）
-    realColor = createTexture(fullSize, g.RGBA8, g.LINEAR);
-    realLuma = createTarget(levelSizes[0], g.R8, g.NEAREST);
-    fieldTop = createTarget(grid, g.RGBA16F, g.NEAREST);
-    fieldCoarse = createTarget(grid, g.RGBA16F, g.NEAREST);
-    fieldMid = createTarget(grid, g.RGBA16F, g.NEAREST);
-    fieldFine = createTarget(grid, g.RGBA16F, g.NEAREST);
-    // 出力の土台の絵でブロック間を連続的に補間して読むため LINEAR（推定では texelFetch で読む）
-    fieldSmooth = createTarget(grid, g.RGBA16F, g.LINEAR);
-    selection = createTarget(levelSizes[0], g.RGBA16F, g.NEAREST);
-    selectionFiltered = createTarget(levelSizes[0], g.RGBA16F, g.NEAREST);
-    mask = createTarget(levelSizes[0], g.RGBA8, g.LINEAR, maskLevels);
-    statsTarget = createTarget({ w: 1, h: 1 }, g.RGBA8, g.NEAREST);
-    riskTarget = createTarget(grid, g.RGBA8, g.LINEAR, riskLevels);
+    statsTarget = createTargetIn(createdTextures, createdFramebuffers, { w: 1, h: 1 }, g.RGBA8, g.NEAREST);
+    initialPipeline = acquirePipeline(W, H);
   } catch (error) {
+    for (const p of pipelines) destroyPipeline(p);
+    pipelines.length = 0;
     releaseAll();
     return {
       ok: false,
@@ -1071,10 +1207,16 @@ export function createExportFrameInterpolator(
     const location = pass.uniforms.get(name);
     if (location) g.uniform1i(location, unit);
   };
-  const draw = (_pass: Pass, target: RenderTarget | null) => {
+  const draw = (_pass: Pass, target: RenderTarget | null, outSize?: Size) => {
     g.bindFramebuffer(g.FRAMEBUFFER, target ? target.framebuffer : null);
-    if (target) g.viewport(0, 0, target.size.w, target.size.h);
-    else g.viewport(0, 0, W, H);
+    if (target) {
+      g.viewport(0, 0, target.size.w, target.size.h);
+    } else {
+      const vw = outSize?.w ?? W;
+      const vh = outSize?.h ?? H;
+      // デフォルトフレームバッファが有効サイズより大きい場合は上端に揃えて描き、2D 側の左上 (0,0,vw,vh) と一致させる
+      g.viewport(0, Math.max(0, canvas.height - vh), vw, vh);
+    }
     g.bindVertexArray(vao);
     g.drawArrays(g.TRIANGLES, 0, 3);
   };
@@ -1084,10 +1226,11 @@ export function createExportFrameInterpolator(
     return pass;
   };
 
-  const buildPyramid = (entry: FrameEntry) => {
+  const buildPyramid = (pipeline: SizePipeline, entry: FrameEntry) => {
+    const { w: pw, h: ph } = pipeline.size;
     let pass = use('lumaFromColor');
     bindSampler(pass, 'uSrc', 0, entry.color);
-    setUniform(pass, 'uSrcSize', [W, H]);
+    setUniform(pass, 'uSrcSize', [pw, ph]);
     setUniform(pass, 'uDstSize', [entry.levels[0].size.w, entry.levels[0].size.h]);
     draw(pass, entry.levels[0]);
     pass = use('downsample');
@@ -1103,24 +1246,30 @@ export function createExportFrameInterpolator(
     g.generateMipmap(g.TEXTURE_2D);
   };
 
-  const acquireFrame = (key: number, source: CanvasImageSource, keep: FrameEntry | null): FrameEntry => {
+  const acquireFrame = (
+    pipeline: SizePipeline,
+    key: number | string,
+    source: CanvasImageSource,
+    keep: FrameEntry | null,
+  ): FrameEntry => {
     useCounter += 1;
-    const cached = frameEntries.find((entry) => entry.key === key);
+    const cached = pipeline.frameEntries.find((entry) => entry.key === key);
     if (cached) {
       cached.lastUsed = useCounter;
       return cached;
     }
-    const candidates = frameEntries.filter((entry) => entry !== keep);
+    const candidates = pipeline.frameEntries.filter((entry) => entry !== keep);
     const victim = candidates.reduce((a, b) => (a.lastUsed <= b.lastUsed ? a : b));
     g.bindTexture(g.TEXTURE_2D, victim.color);
     g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, source as TexImageSource);
     victim.key = key;
     victim.lastUsed = useCounter;
-    buildPyramid(victim);
+    buildPyramid(pipeline, victim);
     return victim;
   };
 
   const runMotionSearch = (
+    pipeline: SizePipeline,
     name: string,
     p: FrameEntry,
     n: FrameEntry,
@@ -1131,17 +1280,18 @@ export function createExportFrameInterpolator(
     mu: number,
   ) => {
     const pass = use(name);
-    const size = levelSizes[level];
+    const { w: pw, h: ph } = pipeline.size;
+    const size = pipeline.levelSizes[level];
     bindSampler(pass, 'uP', 0, p.levels[level].texture);
     bindSampler(pass, 'uN', 1, n.levels[level].texture);
-    bindSampler(pass, 'uPred', 2, (pred ?? fieldCoarse).texture);
+    bindSampler(pass, 'uPred', 2, (pred ?? pipeline.fieldCoarse).texture);
     bindSampler(pass, 'uPMean', 3, p.levels[3].texture);
     bindSampler(pass, 'uNMean', 4, n.levels[3].texture);
-    setUniform(pass, 'uMeanLod', meanLevels - 1);
+    setUniform(pass, 'uMeanLod', pipeline.meanLevels - 1);
     setUniform(pass, 'uLevelSize', [size.w, size.h]);
-    setUniform(pass, 'uLevelScale', [size.w / W, size.h / H]);
-    setUniform(pass, 'uFullSize', [W, H]);
-    setUniform(pass, 'uGridSize', [grid.w, grid.h]);
+    setUniform(pass, 'uLevelScale', [size.w / pw, size.h / ph]);
+    setUniform(pass, 'uFullSize', [pw, ph]);
+    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
     setUniform(pass, 'uCell', FRAME_INTERPOLATION_CELL_SIZE);
     setUniform(pass, 'uLambda', lambda);
     setUniform(pass, 'uMu', mu);
@@ -1197,92 +1347,107 @@ export function createExportFrameInterpolator(
   };
 
   // 補間の GPU パス一式（P / N の縮小ピラミッドと実コマのアップロードが済んだ後に呼ぶ）
-  const renderPasses = (p: FrameEntry, n: FrameEntry, phase: number, collectStats: boolean) => {
-    let pass = use('lumaFromColor');
-    bindSampler(pass, 'uSrc', 0, realColor);
-    setUniform(pass, 'uSrcSize', [W, H]);
-    setUniform(pass, 'uDstSize', [levelSizes[0].w, levelSizes[0].h]);
-    draw(pass, realLuma);
+  const renderPasses = (
+    pipeline: SizePipeline,
+    p: FrameEntry,
+    n: FrameEntry,
+    phase: number,
+    usePrevAsReal: boolean,
+    collectStats: boolean,
+  ) => {
+    const { w: pw, h: ph } = pipeline.size;
+    const l0Size = pipeline.levelSizes[0];
+    let pass: Pass;
+    const realColorTex = usePrevAsReal ? p.color : pipeline.realColor;
+    const realLumaTex = usePrevAsReal ? p.levels[0].texture : pipeline.realLuma.texture;
+    if (!usePrevAsReal) {
+      pass = use('lumaFromColor');
+      bindSampler(pass, 'uSrc', 0, pipeline.realColor);
+      setUniform(pass, 'uSrcSize', [pw, ph]);
+      setUniform(pass, 'uDstSize', [l0Size.w, l0Size.h]);
+      draw(pass, pipeline.realLuma);
+    }
 
     // 動きの推定（粗→細）
-    runMotionSearch('meTop', p, n, 4, null, fieldTop, MOTION_LAMBDA_TOP, 0);
-    runMotionSearch('meCoarse', p, n, 3, fieldTop, fieldCoarse, MOTION_LAMBDA, MOTION_PREDICTION_MU);
-    runMotionSearch('meMid', p, n, 2, fieldCoarse, fieldMid, MOTION_LAMBDA, MOTION_PREDICTION_MU);
-    runMotionSearch('meFine', p, n, 1, fieldMid, fieldFine, MOTION_LAMBDA, MOTION_PREDICTION_MU);
+    runMotionSearch(pipeline, 'meTop', p, n, 4, null, pipeline.fieldTop, MOTION_LAMBDA_TOP, 0);
+    runMotionSearch(pipeline, 'meCoarse', p, n, 3, pipeline.fieldTop, pipeline.fieldCoarse, MOTION_LAMBDA, MOTION_PREDICTION_MU);
+    runMotionSearch(pipeline, 'meMid', p, n, 2, pipeline.fieldCoarse, pipeline.fieldMid, MOTION_LAMBDA, MOTION_PREDICTION_MU);
+    runMotionSearch(pipeline, 'meFine', p, n, 1, pipeline.fieldMid, pipeline.fieldFine, MOTION_LAMBDA, MOTION_PREDICTION_MU);
 
     pass = use('median');
-    bindSampler(pass, 'uField', 0, fieldFine.texture);
-    setUniform(pass, 'uGridSize', [grid.w, grid.h]);
-    draw(pass, fieldSmooth);
+    bindSampler(pass, 'uField', 0, pipeline.fieldFine.texture);
+    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
+    draw(pass, pipeline.fieldSmooth);
 
     pass = use('select');
     bindSampler(pass, 'uP0', 0, p.levels[0].texture);
     bindSampler(pass, 'uN0', 1, n.levels[0].texture);
-    bindSampler(pass, 'uField', 2, fieldSmooth.texture);
+    bindSampler(pass, 'uField', 2, pipeline.fieldSmooth.texture);
     bindSampler(pass, 'uPMean', 3, p.levels[3].texture);
     bindSampler(pass, 'uNMean', 4, n.levels[3].texture);
-    setUniform(pass, 'uMeanLod', meanLevels - 1);
+    setUniform(pass, 'uMeanLod', pipeline.meanLevels - 1);
     setUniform(pass, 'uT1', FRAME_INTERPOLATION_ERROR_TRUSTED);
     setUniform(pass, 'uT2', FRAME_INTERPOLATION_ERROR_REJECTED);
-    setUniform(pass, 'uL0Size', [levelSizes[0].w, levelSizes[0].h]);
-    setUniform(pass, 'uL0Scale', [levelSizes[0].w / W, levelSizes[0].h / H]);
-    setUniform(pass, 'uFullSize', [W, H]);
-    setUniform(pass, 'uGridSize', [grid.w, grid.h]);
+    setUniform(pass, 'uL0Size', [l0Size.w, l0Size.h]);
+    setUniform(pass, 'uL0Scale', [l0Size.w / pw, l0Size.h / ph]);
+    setUniform(pass, 'uFullSize', [pw, ph]);
+    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
     setUniform(pass, 'uCell', FRAME_INTERPOLATION_CELL_SIZE);
     setUniform(pass, 'uAlpha', phase);
-    draw(pass, selection);
+    draw(pass, pipeline.selection);
 
     pass = use('selectFilter');
-    bindSampler(pass, 'uSel', 0, selection.texture);
-    setUniform(pass, 'uL0Size', [levelSizes[0].w, levelSizes[0].h]);
-    draw(pass, selectionFiltered);
+    bindSampler(pass, 'uSel', 0, pipeline.selection.texture);
+    setUniform(pass, 'uL0Size', [l0Size.w, l0Size.h]);
+    draw(pass, pipeline.selectionFiltered);
 
     pass = use('mask');
-    bindSampler(pass, 'uSel', 0, selectionFiltered.texture);
-    bindSampler(pass, 'uSelRaw', 3, selection.texture);
-    bindSampler(pass, 'uR0', 1, realLuma.texture);
+    bindSampler(pass, 'uSel', 0, pipeline.selectionFiltered.texture);
+    bindSampler(pass, 'uSelRaw', 3, pipeline.selection.texture);
+    bindSampler(pass, 'uR0', 1, realLumaTex);
     bindSampler(pass, 'uP0', 2, p.levels[0].texture);
-    setUniform(pass, 'uL0Size', [levelSizes[0].w, levelSizes[0].h]);
-    draw(pass, mask);
-    g.bindTexture(g.TEXTURE_2D, mask.texture);
+    setUniform(pass, 'uL0Size', [l0Size.w, l0Size.h]);
+    draw(pass, pipeline.mask);
+    g.bindTexture(g.TEXTURE_2D, pipeline.mask.texture);
     g.generateMipmap(g.TEXTURE_2D);
 
     pass = use('risk');
-    bindSampler(pass, 'uField', 0, fieldSmooth.texture);
-    setUniform(pass, 'uGridSize', [grid.w, grid.h]);
+    bindSampler(pass, 'uField', 0, pipeline.fieldSmooth.texture);
+    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
     setUniform(pass, 'uRiskLow', FRAME_INTERPOLATION_RISK_MOTION_LOW);
     setUniform(pass, 'uRiskHigh', FRAME_INTERPOLATION_RISK_MOTION_HIGH);
-    draw(pass, riskTarget);
-    g.bindTexture(g.TEXTURE_2D, riskTarget.texture);
+    draw(pass, pipeline.riskTarget);
+    g.bindTexture(g.TEXTURE_2D, pipeline.riskTarget.texture);
     g.generateMipmap(g.TEXTURE_2D);
 
     pass = use('stats');
-    bindSampler(pass, 'uMask', 0, mask.texture);
-    setUniform(pass, 'uMaxLod', maskLevels - 1);
-    bindSampler(pass, 'uRisk', 1, riskTarget.texture);
-    setUniform(pass, 'uRiskMaxLod', riskLevels - 1);
+    bindSampler(pass, 'uMask', 0, pipeline.mask.texture);
+    setUniform(pass, 'uMaxLod', pipeline.maskLevels - 1);
+    bindSampler(pass, 'uRisk', 1, pipeline.riskTarget.texture);
+    setUniform(pass, 'uRiskMaxLod', pipeline.riskLevels - 1);
     draw(pass, statsTarget);
     if (collectStats) queueStatsRead();
 
     pass = use('compose');
     bindSampler(pass, 'uPc', 0, p.color);
     bindSampler(pass, 'uNc', 1, n.color);
-    bindSampler(pass, 'uRc', 2, realColor);
-    bindSampler(pass, 'uSel', 3, selectionFiltered.texture);
-    bindSampler(pass, 'uMask', 4, mask.texture);
-    bindSampler(pass, 'uField', 5, fieldSmooth.texture);
-    setUniform(pass, 'uGridSize', [grid.w, grid.h]);
+    bindSampler(pass, 'uRc', 2, realColorTex);
+    bindSampler(pass, 'uSel', 3, pipeline.selectionFiltered.texture);
+    bindSampler(pass, 'uMask', 4, pipeline.mask.texture);
+    bindSampler(pass, 'uField', 5, pipeline.fieldSmooth.texture);
+    setUniform(pass, 'uGridSize', [pipeline.grid.w, pipeline.grid.h]);
     setUniform(pass, 'uCell', FRAME_INTERPOLATION_CELL_SIZE);
-    bindSampler(pass, 'uRisk', 6, riskTarget.texture);
-    setUniform(pass, 'uRiskMaxLod', riskLevels - 1);
+    bindSampler(pass, 'uRisk', 6, pipeline.riskTarget.texture);
+    setUniform(pass, 'uRiskMaxLod', pipeline.riskLevels - 1);
     setUniform(pass, 'uRiskGate', FRAME_INTERPOLATION_RISK_GATE);
-    setUniform(pass, 'uFullSize', [W, H]);
-    setUniform(pass, 'uL0Size', [levelSizes[0].w, levelSizes[0].h]);
-    setUniform(pass, 'uL0Scale', [levelSizes[0].w / W, levelSizes[0].h / H]);
+    setUniform(pass, 'uFullSize', [pw, ph]);
+    setUniform(pass, 'uCanvasHeight', canvas.height);
+    setUniform(pass, 'uL0Size', [l0Size.w, l0Size.h]);
+    setUniform(pass, 'uL0Scale', [l0Size.w / pw, l0Size.h / ph]);
     setUniform(pass, 'uAlpha', phase);
-    setUniform(pass, 'uMaxLod', maskLevels - 1);
+    setUniform(pass, 'uMaxLod', pipeline.maskLevels - 1);
     setUniform(pass, 'uFrameGate', FRAME_INTERPOLATION_FRAME_GATE);
-    draw(pass, null);
+    draw(pass, null, pipeline.size);
   };
 
   const interpolator: ExportFrameInterpolator = {
@@ -1294,17 +1459,40 @@ export function createExportFrameInterpolator(
         return null;
       }
       const phase = Number.isFinite(input.phase) ? Math.min(0.95, Math.max(0.05, input.phase)) : 0.5;
-      for (const source of [input.prev, input.next, input.real]) {
-        const size = sourceSize(source);
-        if (!size || size.w !== W || size.h !== H) return null;
+      const realSource = input.real ?? input.prev;
+      const prevSize = sourceSize(input.prev);
+      const nextSize = sourceSize(input.next);
+      const realSize = sourceSize(realSource);
+      if (
+        !prevSize
+        || !nextSize
+        || !realSize
+        || prevSize.w < 16
+        || prevSize.h < 16
+        || prevSize.w !== nextSize.w
+        || prevSize.h !== nextSize.h
+        || prevSize.w !== realSize.w
+        || prevSize.h !== realSize.h
+      ) {
+        return null;
       }
       try {
         pollReads();
-        const p = acquireFrame(input.prevKey, input.prev, null);
-        const n = acquireFrame(input.nextKey, input.next, p);
-        g.bindTexture(g.TEXTURE_2D, realColor);
-        g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, input.real as TexImageSource);
-        renderPasses(p, n, phase, true);
+        const pipeline = acquirePipeline(prevSize.w, prevSize.h);
+        // 異解像度ディゾルブで毎フレーム WebGL2 バックバッファを再確保しないよう、拡大のみ行う
+        // （有効な補間結果は常に左上 (0, 0, prevSize.w, prevSize.h) へ描かれる）
+        const nextCanvasW = Math.max(canvas.width, pipeline.size.w);
+        const nextCanvasH = Math.max(canvas.height, pipeline.size.h);
+        if (canvas.width !== nextCanvasW) canvas.width = nextCanvasW;
+        if (canvas.height !== nextCanvasH) canvas.height = nextCanvasH;
+        const p = acquireFrame(pipeline, input.prevKey, input.prev, null);
+        const n = acquireFrame(pipeline, input.nextKey, input.next, p);
+        const usePrevAsReal = realSource === input.prev;
+        if (!usePrevAsReal) {
+          g.bindTexture(g.TEXTURE_2D, pipeline.realColor);
+          g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, realSource as TexImageSource);
+        }
+        renderPasses(pipeline, p, n, phase, usePrevAsReal, true);
         g.flush();
         processedFrames += 1;
         return canvas;
@@ -1347,8 +1535,12 @@ export function createExportFrameInterpolator(
         for (const read of pendingReads) g.deleteSync(read.sync);
         pendingReads.length = 0;
         if (vao) g.deleteVertexArray(vao);
+        for (const pipeline of pipelines) destroyPipeline(pipeline);
+        pipelines.length = 0;
         releaseAll();
         g.getExtension('WEBGL_lose_context')?.loseContext();
+      } else {
+        pipelines.length = 0;
       }
       canvas.width = 0;
       canvas.height = 0;
@@ -1358,9 +1550,9 @@ export function createExportFrameInterpolator(
   // シェーダーの初回コンパイル・リンク（Windows の ANGLE では 1 本数十 ms かかることがある）を、
   // 書き出しの計時が始まる前にここで済ませる。初回の補間で GPU が止まり、描画ループが詰まるのを防ぐ
   try {
-    buildPyramid(frameEntries[0]);
-    buildPyramid(frameEntries[1]);
-    renderPasses(frameEntries[0], frameEntries[1], 0.5, false);
+    buildPyramid(initialPipeline, initialPipeline.frameEntries[0]);
+    buildPyramid(initialPipeline, initialPipeline.frameEntries[1]);
+    renderPasses(initialPipeline, initialPipeline.frameEntries[0], initialPipeline.frameEntries[1], 0.5, false, false);
     const pixel = new Uint8Array(4);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, pixel);
