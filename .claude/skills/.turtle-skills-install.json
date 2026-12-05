@@ -1,9 +1,12 @@
 {
   "library": "C:\\git_home\\turtle-skills-neo",
-  "updatedAt": "2026-11-26T00:25:37.871Z",
+  "updatedAt": "2026-12-05T15:46:03.647Z",
   "skills": {
     "app-add-help": {
       "hash": "202f780e5308b92cc5f279ad1bb082fcf8a913e74d5b0709fcf394db69037919"
+    },
+    "app-add-license": {
+      "hash": "408b32075248f121f83b1e51e4154d5b5c899fffc3c762e4672238d622f26a13"
     },
     "elite-ux-architect": {
       "hash": "80b300004a86276ce510f8f0247309a22227258e98a9f2a1be21ff9251418f64"
@@ -19,6 +22,9 @@
     },
     "skills-sync-guard": {
       "hash": "e9c723668c3787bb6a1151846651edc1982a42b9a94657c2a7e2a45cd55490f9"
+    },
+    "turtle-video-platform-targeting": {
+      "hash": "d8ac7e392014fd46708025b827b9856c5c7ca58325dbf5cc7e6232dddd78136e"
     }
   }
 }
