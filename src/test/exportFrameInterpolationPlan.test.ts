@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   createExportInterpolationScheduler,
+  createExportMultiTrackInterpolationScheduler,
   EXPORT_INTERPOLATION_GUARD_MIN_SAMPLES,
   EXPORT_INTERPOLATION_MAX_AVG_CPU_MS,
   EXPORT_INTERPOLATION_MAX_AVG_GPU_LATENCY_MS,
   EXPORT_INTERPOLATION_MAX_RUN,
   EXPORT_INTERPOLATION_SNAPSHOT_RING_SIZE,
+  EXPORT_INTERPOLATION_SOURCE_RING_SIZE,
   isExportFrameInRanges,
   resolveExportInterpolationGuard,
   type ExportInterpolationCapture,
+  type ExportInterpolationTrackCapture,
 } from '../flavors/standard/export/exportFrameInterpolationPlan';
 
 const capture = (
@@ -178,5 +181,177 @@ describe('resolveExportInterpolationGuard', () => {
       gpuLatencySamples: enough,
       averageGpuLatencyMs: 20,
     })).toBeNull();
+  });
+});
+
+const track = (
+  videoId: string,
+  videoAdvanced: boolean,
+  overrides: Partial<ExportInterpolationTrackCapture> = {},
+): ExportInterpolationTrackCapture => ({
+  videoId,
+  videoAdvanced,
+  storedSourceFrame: videoAdvanced,
+  allowPending: true,
+  canResolvePending: true,
+  ...overrides,
+});
+
+describe('createExportMultiTrackInterpolationScheduler', () => {
+  it('ディゾルブ中に 2 本の 30fps 動画が交互にコマを進める場合も、それぞれ独立に補間して途切れず公開する', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+
+    // f=9: 通常区間（動画 A のみ）
+    expect(scheduler.onCapture({ frameIndex: 9, tracks: [track('A', true)] })).toEqual({
+      publishThrough: 9,
+      readyToRecomposite: [],
+    });
+
+    // f=10: ディゾルブ開始（A 止まり・B 初登場で進む）→ A 待ちなので公開保留
+    expect(scheduler.onCapture({
+      frameIndex: 10,
+      tracks: [track('A', false), track('B', true)],
+    })).toEqual({
+      publishThrough: null,
+      readyToRecomposite: [],
+    });
+
+    // f=11: A が進み（f=10 の A が確定！）・B は止まる（f=11 は B 待ちで保留）
+    const step11 = scheduler.onCapture({
+      frameIndex: 11,
+      tracks: [track('A', true), track('B', false)],
+    });
+    expect(step11.publishThrough).toBe(10);
+    expect(step11.readyToRecomposite).toEqual([
+      {
+        frameIndex: 10,
+        needsInterpolation: true,
+        tracks: [
+          { kind: 'interpolate', videoId: 'A', prevFrameIndex: 9, nextFrameIndex: 11, phase: 0.5 },
+          { kind: 'real', videoId: 'B', sourceFrameIndex: 10 },
+        ],
+      },
+    ]);
+
+    // f=12: A は止まり・B が進む（f=11 の B が確定！ f=11 が公開される）
+    const step12 = scheduler.onCapture({
+      frameIndex: 12,
+      tracks: [track('A', false), track('B', true)],
+    });
+    expect(step12.publishThrough).toBe(11);
+    expect(step12.readyToRecomposite).toEqual([
+      {
+        frameIndex: 11,
+        needsInterpolation: true,
+        tracks: [
+          { kind: 'real', videoId: 'A', sourceFrameIndex: 11 },
+          { kind: 'interpolate', videoId: 'B', prevFrameIndex: 10, nextFrameIndex: 12, phase: 0.5 },
+        ],
+      },
+    ]);
+
+    // f=13: ディゾルブ終了（A が画面から消え、B のみ通常区間へ継続）
+    // f=12 で保留していた A は解放され、B はそのまま補間継続する
+    const step13 = scheduler.onCapture({
+      frameIndex: 13,
+      tracks: [track('B', false)],
+    });
+    expect(step13.publishThrough).toBe(12);
+    expect(step13.readyToRecomposite).toEqual([]);
+    expect(scheduler.getStats().releasedWithoutInterpolation).toBe(1);
+
+    // f=14: B が進む → ディゾルブ終了後も B は途切れず補間される
+    const step14 = scheduler.onCapture({
+      frameIndex: 14,
+      tracks: [track('B', true)],
+    });
+    expect(step14.publishThrough).toBe(14);
+    expect(step14.readyToRecomposite).toEqual([
+      {
+        frameIndex: 13,
+        needsInterpolation: true,
+        tracks: [{ kind: 'interpolate', videoId: 'B', prevFrameIndex: 12, nextFrameIndex: 14, phase: 0.5 }],
+      },
+    ]);
+  });
+
+  it('2 本の動画が同じフレームで同時に止まっても、両方揃った時点で 2 本とも補間対象として解決する', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+    scheduler.onCapture({ frameIndex: 0, tracks: [track('A', true), track('B', true)] });
+    expect(scheduler.onCapture({
+      frameIndex: 1,
+      tracks: [track('A', false), track('B', false)],
+    }).publishThrough).toBeNull();
+    // f=2 で A だけ進んでも B 待ちのため f=1 はまだ保留
+    expect(scheduler.onCapture({
+      frameIndex: 2,
+      tracks: [track('A', true), track('B', false)],
+    }).publishThrough).toBeNull();
+    // f=3 で B が進むと f=1（A:0.5, B:1/3）と f=2（A:real(2), B:2/3）が一気に解決される
+    const step3 = scheduler.onCapture({
+      frameIndex: 3,
+      tracks: [track('A', true), track('B', true)],
+    });
+    expect(step3.publishThrough).toBe(3);
+    expect(step3.readyToRecomposite).toHaveLength(2);
+    expect(step3.readyToRecomposite[0]).toMatchObject({
+      frameIndex: 1,
+      tracks: [
+        { kind: 'interpolate', videoId: 'A', prevFrameIndex: 0, nextFrameIndex: 2, phase: 0.5 },
+        { kind: 'interpolate', videoId: 'B', prevFrameIndex: 0, nextFrameIndex: 3 },
+      ],
+    });
+    const b1 = step3.readyToRecomposite[0].tracks[1];
+    expect(b1.kind === 'interpolate' && b1.phase).toBeCloseTo(1 / 3, 9);
+    const b2 = step3.readyToRecomposite[1].tracks[1];
+    expect(step3.readyToRecomposite[1].tracks[0]).toEqual({ kind: 'real', videoId: 'A', sourceFrameIndex: 2 });
+    expect(b2.kind === 'interpolate' && b2.phase).toBeCloseTo(2 / 3, 9);
+  });
+
+  it('片方のトラックが 4 連続静止（MAX_RUN 超過）しても、もう片方のトラックの補間は継続する', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+    scheduler.onCapture({ frameIndex: 0, tracks: [track('A', true), track('B', true)] });
+    // A はずっと静止、B は 30fps（偶数で進む）
+    scheduler.onCapture({ frameIndex: 1, tracks: [track('A', false), track('B', false)] });
+    scheduler.onCapture({ frameIndex: 2, tracks: [track('A', false), track('B', true)] });
+    scheduler.onCapture({ frameIndex: 3, tracks: [track('A', false), track('B', false)] });
+    // f=4 で A が MAX_RUN 超過 → A の保留分が解放され、B の補間済みフレームが公開される
+    const step4 = scheduler.onCapture({ frameIndex: 4, tracks: [track('A', false), track('B', true)] });
+    expect(step4.publishThrough).toBe(4);
+    expect(step4.readyToRecomposite.map((r) => r.frameIndex)).toEqual([1, 3]);
+    expect(step4.readyToRecomposite[0].tracks).toEqual([
+      { kind: 'real', videoId: 'A', sourceFrameIndex: 0 },
+      { kind: 'interpolate', videoId: 'B', prevFrameIndex: 0, nextFrameIndex: 2, phase: 0.5 },
+    ]);
+    expect(scheduler.getStats().runOverflowCount).toBe(1);
+    // 以後も A は静止のまま B は 1 コマ遅れで補間し続ける
+    expect(scheduler.onCapture({ frameIndex: 5, tracks: [track('A', false), track('B', false)] }).publishThrough).toBeNull();
+    const step6 = scheduler.onCapture({ frameIndex: 6, tracks: [track('A', false), track('B', true)] });
+    expect(step6.publishThrough).toBe(6);
+    expect(step6.readyToRecomposite[0].tracks).toEqual([
+      { kind: 'real', videoId: 'A', sourceFrameIndex: 0 },
+      { kind: 'interpolate', videoId: 'B', prevFrameIndex: 4, nextFrameIndex: 6, phase: 0.5 },
+    ]);
+  });
+
+  it('終端付近（allowPending=false）でも動画が進めば直前の保留分を補間完了し、次の待ちは始めない', () => {
+    const scheduler = createExportMultiTrackInterpolationScheduler();
+    scheduler.onCapture({ frameIndex: 10, tracks: [track('A', true)] });
+    expect(scheduler.onCapture({ frameIndex: 11, tracks: [track('A', false)] }).publishThrough).toBeNull();
+    const step12 = scheduler.onCapture({
+      frameIndex: 12,
+      tracks: [track('A', true, { allowPending: false })],
+    });
+    expect(step12.publishThrough).toBe(12);
+    expect(step12.readyToRecomposite).toHaveLength(1);
+    // f=13 は直前が allowPending=false でアンカー無しなので即公開
+    expect(scheduler.onCapture({
+      frameIndex: 13,
+      tracks: [track('A', false, { allowPending: false })],
+    }).publishThrough).toBe(13);
+  });
+
+  it('ソースリングは最悪位相差でも上書きされない十分な枚数を持つ', () => {
+    expect(EXPORT_INTERPOLATION_SOURCE_RING_SIZE).toBeGreaterThanOrEqual(EXPORT_INTERPOLATION_MAX_RUN * 2 + 2);
   });
 });

@@ -2754,15 +2754,39 @@ describe('standard preview engine', () => {
       expect(completeWebCodecsExport).toHaveBeenCalledTimes(1);
     });
 
-    it('60fps のフレーム補間: 動画が進まなかったコマは公開を保留し、次に進んだコマで前後から補間してから公開する', async () => {
+    it('60fps のフレーム補間: 動画が進まなかったコマは公開を保留し、次に進んだコマで素の動画フレームを補間・再合成してから公開する', async () => {
       vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
       useCanvasStore.getState().setExportFrameRate(60);
-      const snapshotDrawImage = vi.fn();
+      const drawRecords: Array<{
+        source: unknown;
+        scaleX: number | null;
+        alpha: number;
+      }> = [];
+      const ctxMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
       const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-        (() => ({ drawImage: snapshotDrawImage })) as unknown as typeof HTMLCanvasElement.prototype.getContext,
+        function (this: HTMLCanvasElement) {
+          let ctx = ctxMap.get(this);
+          if (!ctx) {
+            let lastScaleX: number | null = null;
+            const mockCtx = createMockCanvasContext({ width: this.width || 1280, height: this.height || 720 });
+            Object.defineProperty(mockCtx, 'canvas', { get: () => this });
+            (mockCtx.scale as ReturnType<typeof vi.fn>).mockImplementation((sx: number) => {
+              lastScaleX = sx;
+            });
+            (mockCtx.restore as ReturnType<typeof vi.fn>).mockImplementation(() => {
+              lastScaleX = null;
+            });
+            (mockCtx.drawImage as ReturnType<typeof vi.fn>).mockImplementation((source: unknown) => {
+              drawRecords.push({ source, scaleX: lastScaleX, alpha: mockCtx.globalAlpha });
+            });
+            ctx = mockCtx;
+            ctxMap.set(this, ctx);
+          }
+          return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext,
       );
       const interpolateCalls: FrameInterpolationInput[] = [];
-      const interpolatedOutput = { width: 1280, height: 720 };
+      const interpolatedOutput = { width: 1280, height: 720, tag: 'interp-v1' };
       const dispose = vi.fn();
       interpolatorMock.create = () => ({
         ok: true,
@@ -2857,13 +2881,13 @@ describe('standard preview engine', () => {
         expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
         expect(interpolateCalls).toHaveLength(0);
 
-        // コマ 3: 動画が進んだ → コマ 1 と 3 の真ん中でコマ 2 を作り直し、3 まで公開する
+        // コマ 3: 動画が進んだ → コマ 1 と 3 の真ん中でコマ 2 を素フレーム補間→再合成し、3 まで公開する
         present(2, 2 / 60);
         clock.nowMs = 101;
         hook.result.current.loop(true, loopIdRef.current);
         expect(interpolateCalls).toHaveLength(1);
-        expect(interpolateCalls[0]).toMatchObject({ prevKey: 1, nextKey: 3, phase: 0.5 });
-        expect(snapshotDrawImage).toHaveBeenCalledWith(interpolatedOutput, 0, 0);
+        expect(interpolateCalls[0]).toMatchObject({ prevKey: 'video-1:1', nextKey: 'video-1:3', phase: 0.5 });
+        expect(drawRecords.some((r) => r.source === interpolatedOutput)).toBe(true);
         expect(audioSources.getRenderedVideoFrameIndex()).toBe(3);
         expect(audioSources.getRenderedExportFrameSource(2)).not.toBeNull();
 
@@ -2878,6 +2902,461 @@ describe('standard preview engine', () => {
           disabledReason: null,
         }));
         expect(dispose).toHaveBeenCalledTimes(1);
+      } finally {
+        interpolatorMock.create = null;
+        getContextSpy.mockRestore();
+      }
+    });
+
+    it('60fps のフレーム補間: ズームインとフェードイン中でも素の動画フレームを補間し、本来の 60fps 時刻のズーム倍率と透明度で再合成する', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const drawRecords: Array<{ source: unknown; scaleX: number | null; alpha: number }> = [];
+      const ctxMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        function (this: HTMLCanvasElement) {
+          let ctx = ctxMap.get(this);
+          if (!ctx) {
+            let lastScaleX: number | null = null;
+            const mockCtx = createMockCanvasContext({ width: this.width || 1280, height: this.height || 720 });
+            Object.defineProperty(mockCtx, 'canvas', { get: () => this });
+            (mockCtx.scale as ReturnType<typeof vi.fn>).mockImplementation((sx: number) => {
+              lastScaleX = sx;
+            });
+            (mockCtx.restore as ReturnType<typeof vi.fn>).mockImplementation(() => {
+              lastScaleX = null;
+            });
+            (mockCtx.drawImage as ReturnType<typeof vi.fn>).mockImplementation((source: unknown) => {
+              drawRecords.push({ source, scaleX: lastScaleX, alpha: mockCtx.globalAlpha });
+            });
+            ctx = mockCtx;
+            ctxMap.set(this, ctx);
+          }
+          return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext,
+      );
+      const interpolateCalls: FrameInterpolationInput[] = [];
+      const interpolatedOutput = { width: 1280, height: 720, tag: 'interp-zoom-fade' };
+      interpolatorMock.create = () => ({
+        ok: true,
+        interpolator: {
+          width: 1280,
+          height: 720,
+          interpolate: (input) => {
+            interpolateCalls.push(input);
+            return interpolatedOutput as unknown as HTMLCanvasElement;
+          },
+          poll: vi.fn(),
+          getStats: () => ({
+            processedFrames: interpolateCalls.length,
+            confidenceSamples: 0,
+            gatedFrames: 0,
+            averageConfidence: null,
+            minConfidence: null,
+            riskGatedFrames: 0,
+            lastConfidence: null,
+            lastRisk: null,
+            gpuLatencySamples: 0,
+            averageGpuLatencyMs: null,
+            contextLost: false,
+          }),
+          dispose: vi.fn(),
+        },
+      });
+      try {
+        // 先頭 1 秒フェードイン＋2 秒で 100%→140% のズームイン
+        const mediaItem = createVideoItem({
+          id: 'video-zf',
+          duration: 2,
+          trimStart: 0,
+          trimEnd: 2,
+          fadeIn: true,
+          fadeInDuration: 1,
+          zoomDirection: 'in',
+          zoomAmount: 1.4,
+        });
+        const videoElement = createMockVideoElement() as ReturnType<typeof createMockVideoElement> & {
+          requestVideoFrameCallback: ReturnType<typeof vi.fn>;
+          cancelVideoFrameCallback: ReturnType<typeof vi.fn>;
+          playbackRate: number;
+        };
+        videoElement.readyState = 3;
+        videoElement.seeking = false;
+        videoElement.paused = false;
+        videoElement.playbackRate = 1;
+        let frameCallback: ((now: number, meta: { presentedFrames?: number; mediaTime?: number }) => void) | null = null;
+        videoElement.requestVideoFrameCallback = vi.fn((callback) => {
+          frameCallback = callback;
+          return 1;
+        });
+        videoElement.cancelVideoFrameCallback = vi.fn();
+        const present = (presentedFrames: number, mediaTime: number) => {
+          videoElement.currentTime = mediaTime;
+          const callback = frameCallback;
+          frameCallback = null;
+          callback?.(0, { presentedFrames, mediaTime });
+        };
+        const canvas = {
+          width: 1280,
+          height: 720,
+          getContext: vi.fn(() => createMockCanvasContext({ width: 1280, height: 720 })),
+        } as unknown as HTMLCanvasElement;
+        const clock = { nowMs: 0 };
+        vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+        const { hook, loopIdRef, startWebCodecsExport } = setupPreviewEngineHarness({
+          mediaItems: [mediaItem],
+          mediaElements: { [mediaItem.id]: videoElement as unknown as HTMLVideoElement },
+          totalDuration: 2,
+          canvas,
+          enableWebCodecsExport: true,
+        });
+
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+
+        // コマ 1（t ≈ 1/60s、フェードイン＋ズームイン真っ只中）
+        present(1, 1 / 60);
+        clock.nowMs = 34;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
+
+        // コマ 2（t ≈ 2/60s、動画が進まない → フェードイン中でも保留される）
+        clock.nowMs = 67;
+        hook.result.current.loop(true, loopIdRef.current);
+        clock.nowMs = 75;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(1);
+
+        // コマ 3（t ≈ 3/60s、動画が進んだ → コマ 2 を補間＋正確な t=2/60s のズーム倍率とフェード透明度で再合成）
+        present(2, 2 / 60);
+        clock.nowMs = 101;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(interpolateCalls).toHaveLength(1);
+        expect(interpolateCalls[0]).toMatchObject({ prevKey: 'video-zf:1', nextKey: 'video-zf:3', phase: 0.5 });
+        const recompositeDraw = drawRecords.find((r) => r.source === interpolatedOutput);
+        expect(recompositeDraw).toBeDefined();
+        // 時刻 t = 2/60s: ズーム倍率は 1 + 0.4 * ((2/60) / 2) ≈ 1.00667、フェード alpha は (2/60) / 1 ≈ 0.03333
+        expect(recompositeDraw!.scaleX).toBeCloseTo(1 + 0.4 * ((2 / 60) / 2), 3);
+        expect(recompositeDraw!.alpha).toBeCloseTo(2 / 60, 3);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(3);
+      } finally {
+        interpolatorMock.create = null;
+        getContextSpy.mockRestore();
+      }
+    });
+
+    it('60fps のフレーム補間: ディゾルブ中も前後 2 本の動画を独立して補間し、本来のディゾルブ透明度で重ねて再合成する', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const drawRecords: Array<{ source: unknown; alpha: number }> = [];
+      const ctxMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        function (this: HTMLCanvasElement) {
+          let ctx = ctxMap.get(this);
+          if (!ctx) {
+            const mockCtx = createMockCanvasContext({ width: this.width || 1280, height: this.height || 720 });
+            Object.defineProperty(mockCtx, 'canvas', { get: () => this });
+            (mockCtx.drawImage as ReturnType<typeof vi.fn>).mockImplementation((source: unknown) => {
+              drawRecords.push({ source, alpha: mockCtx.globalAlpha });
+            });
+            ctx = mockCtx;
+            ctxMap.set(this, ctx);
+          }
+          return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext,
+      );
+      const interpolateCalls: FrameInterpolationInput[] = [];
+      const interpOutputs = new Map<string, { width: number; height: number; tag: string }>();
+      interpolatorMock.create = () => ({
+        ok: true,
+        interpolator: {
+          width: 1280,
+          height: 720,
+          interpolate: (input) => {
+            interpolateCalls.push(input);
+            const tag = `interp:${input.prevKey}->${input.nextKey}`;
+            const out = { width: 1280, height: 720, tag };
+            interpOutputs.set(tag, out);
+            return out as unknown as HTMLCanvasElement;
+          },
+          poll: vi.fn(),
+          getStats: () => ({
+            processedFrames: interpolateCalls.length,
+            confidenceSamples: 0,
+            gatedFrames: 0,
+            averageConfidence: null,
+            minConfidence: null,
+            riskGatedFrames: 0,
+            lastConfidence: null,
+            lastRisk: null,
+            gpuLatencySamples: 0,
+            averageGpuLatencyMs: null,
+            contextLost: false,
+          }),
+          dispose: vi.fn(),
+        },
+      });
+      try {
+        // video-a (2秒・ディゾルブ1秒) → video-b (2秒) => 総尺 3 秒。ディゾルブ窓は t = 1.0〜2.0s（フレーム 60〜119）
+        const itemA = createVideoItem({
+          id: 'video-a',
+          duration: 2,
+          trimStart: 0,
+          trimEnd: 2,
+          transitionToNext: { type: 'dissolve', duration: 1 },
+        });
+        const itemB = createVideoItem({
+          id: 'video-b',
+          duration: 2,
+          trimStart: 0,
+          trimEnd: 2,
+        });
+        const makeVideo = () => {
+          const el = createMockVideoElement() as ReturnType<typeof createMockVideoElement> & {
+            requestVideoFrameCallback: ReturnType<typeof vi.fn>;
+            cancelVideoFrameCallback: ReturnType<typeof vi.fn>;
+            playbackRate: number;
+          };
+          el.readyState = 3;
+          el.seeking = false;
+          el.paused = false;
+          el.playbackRate = 1;
+          let cb: ((now: number, meta: { presentedFrames?: number; mediaTime?: number }) => void) | null = null;
+          el.requestVideoFrameCallback = vi.fn((callback) => {
+            cb = callback;
+            return 1;
+          });
+          el.cancelVideoFrameCallback = vi.fn();
+          const present = (presentedFrames: number, mediaTime: number) => {
+            el.currentTime = mediaTime;
+            const callback = cb;
+            cb = null;
+            callback?.(0, { presentedFrames, mediaTime });
+          };
+          return { el, present };
+        };
+        const vidA = makeVideo();
+        const vidB = makeVideo();
+        const canvas = {
+          width: 1280,
+          height: 720,
+          getContext: vi.fn(() => createMockCanvasContext({ width: 1280, height: 720 })),
+        } as unknown as HTMLCanvasElement;
+        const clock = { nowMs: 0 };
+        vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+        const { hook, loopIdRef, startWebCodecsExport } = setupPreviewEngineHarness({
+          mediaItems: [itemA, itemB],
+          mediaElements: {
+            'video-a': vidA.el as unknown as HTMLVideoElement,
+            'video-b': vidB.el as unknown as HTMLVideoElement,
+          },
+          totalDuration: 3,
+          canvas,
+          enableWebCodecsExport: true,
+        });
+
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+
+        // ディゾルブ突入直前 t = 59/60s (wall ≈ 1967ms)
+        clock.nowMs = 1967;
+        vidA.present(30, 59 / 60);
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(59);
+
+        // ディゾルブ開始フレーム 60 (t = 1.000s, wall = 2001ms):
+        // video-a は peer へ移る（rVFC presentedFrames=30 を引き継ぎ・まだ進まない）、video-b は初登場
+        vidB.el.currentTime = 0;
+        clock.nowMs = 2001;
+        hook.result.current.loop(true, loopIdRef.current);
+        // ディゾルブ中の前クリップ（peer）も 60fps 半速（0.5）で速度同期されている
+        expect(vidA.el.playbackRate).toBeCloseTo(0.5, 4);
+        // video-b の初回 rVFC が到着（フレーム 61 からアンカーとして追跡開始）
+        vidB.present(1, 1 / 60);
+
+        // フレーム 61 (t = 61/60s, wall = 2034ms): video-a が進み（31）、video-b は初回提示（1）
+        vidA.present(31, 61 / 60);
+        clock.nowMs = 2034;
+        hook.result.current.loop(true, loopIdRef.current);
+        // video-a が進んだことでフレーム 60 の video-a が補間・再合成され、フレーム 61 まで公開される！
+        expect(interpolateCalls.some((c) => c.prevKey === 'video-a:59' && c.nextKey === 'video-a:61')).toBe(true);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(61);
+
+        // フレーム 62 (t = 62/60s, wall = 2067ms): video-a も video-b も進まず保留（1 rAF 見送り後に確定）
+        clock.nowMs = 2067;
+        hook.result.current.loop(true, loopIdRef.current);
+        clock.nowMs = 2075;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(61);
+
+        // フレーム 63 (t = 63/60s, wall = 2101ms): video-a（32）と video-b（2）が進む
+        // → フレーム 62 で前後 2 本の動画が両方補間され、本来のディゾルブ透明度（2/60）で重ねて再合成される！
+        vidA.present(32, 63 / 60);
+        vidB.present(2, 3 / 60);
+        clock.nowMs = 2101;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(interpolateCalls.some((c) => c.prevKey === 'video-a:61' && c.nextKey === 'video-a:63')).toBe(true);
+        expect(interpolateCalls.some((c) => c.prevKey === 'video-b:61' && c.nextKey === 'video-b:63')).toBe(true);
+        const interpA = interpOutputs.get('interp:video-a:61->video-a:63');
+        const interpB = interpOutputs.get('interp:video-b:61->video-b:63');
+        expect(interpA).toBeDefined();
+        expect(interpB).toBeDefined();
+        // 2 本同時補間なので 1 本目（video-b）は退避キャンバスへコピーされ、
+        // 再合成では下層に video-a（alpha=1）、上層に video-b（ディゾルブ透明度 ≈ 2/60）が重ねられる
+        expect(drawRecords.some((r) => r.source === interpA && Math.abs(r.alpha - 1) < 1e-6)).toBe(true);
+        expect(drawRecords.some((r) => r.source === interpB)).toBe(true);
+        expect(drawRecords.some((r) => Math.abs(r.alpha - 2 / 60) < 1e-3)).toBe(true);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(63);
+      } finally {
+        interpolatorMock.create = null;
+        getContextSpy.mockRestore();
+      }
+    });
+
+    it('60fps のフレーム補間: 動画 → ディゾルブ → 静止画の区間でも前クリップの動画が補間・再合成される', async () => {
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: vi.fn().mockResolvedValue({ supported: true }) });
+      useCanvasStore.getState().setExportFrameRate(60);
+      const ctxMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        function (this: HTMLCanvasElement) {
+          let ctx = ctxMap.get(this);
+          if (!ctx) {
+            const mockCtx = createMockCanvasContext({ width: this.width || 1280, height: this.height || 720 });
+            Object.defineProperty(mockCtx, 'canvas', { get: () => this });
+            ctx = mockCtx;
+            ctxMap.set(this, ctx);
+          }
+          return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext,
+      );
+      const interpolateCalls: FrameInterpolationInput[] = [];
+      interpolatorMock.create = () => ({
+        ok: true,
+        interpolator: {
+          width: 1280,
+          height: 720,
+          interpolate: (input) => {
+            interpolateCalls.push(input);
+            return { width: 1280, height: 720 } as unknown as HTMLCanvasElement;
+          },
+          poll: vi.fn(),
+          getStats: () => ({
+            processedFrames: interpolateCalls.length,
+            confidenceSamples: 0,
+            gatedFrames: 0,
+            averageConfidence: null,
+            minConfidence: null,
+            riskGatedFrames: 0,
+            lastConfidence: null,
+            lastRisk: null,
+            gpuLatencySamples: 0,
+            averageGpuLatencyMs: null,
+            contextLost: false,
+          }),
+          dispose: vi.fn(),
+        },
+      });
+      try {
+        const itemA = createVideoItem({
+          id: 'video-a',
+          duration: 2,
+          trimStart: 0,
+          trimEnd: 2,
+          transitionToNext: { type: 'dissolve', duration: 1 },
+        });
+        const itemImg = {
+          id: 'img-b',
+          type: 'image',
+          duration: 2,
+          scale: 1,
+          positionX: 0,
+          positionY: 0,
+          rotation: 0,
+          zoomDirection: 'in',
+          zoomAmount: 1.2,
+          fadeIn: false,
+          fadeOut: false,
+          fadeInDuration: 1,
+          fadeOutDuration: 1,
+          volume: 1,
+          isMuted: false,
+          trimStart: 0,
+          trimEnd: 2,
+          originalDuration: 2,
+          transitionToNext: null,
+        } as unknown as MediaItem;
+        const vidA = createMockVideoElement() as ReturnType<typeof createMockVideoElement> & {
+          requestVideoFrameCallback: ReturnType<typeof vi.fn>;
+          cancelVideoFrameCallback: ReturnType<typeof vi.fn>;
+          playbackRate: number;
+        };
+        vidA.readyState = 3;
+        vidA.seeking = false;
+        vidA.paused = false;
+        vidA.playbackRate = 1;
+        let cb: ((now: number, meta: { presentedFrames?: number; mediaTime?: number }) => void) | null = null;
+        vidA.requestVideoFrameCallback = vi.fn((callback) => {
+          cb = callback;
+          return 1;
+        });
+        vidA.cancelVideoFrameCallback = vi.fn();
+        const presentA = (presentedFrames: number, mediaTime: number) => {
+          vidA.currentTime = mediaTime;
+          const callback = cb;
+          cb = null;
+          callback?.(0, { presentedFrames, mediaTime });
+        };
+        const imgEl = { complete: true, naturalWidth: 1280, naturalHeight: 720 } as unknown as HTMLImageElement;
+        const canvas = {
+          width: 1280,
+          height: 720,
+          getContext: vi.fn(() => createMockCanvasContext({ width: 1280, height: 720 })),
+        } as unknown as HTMLCanvasElement;
+        const clock = { nowMs: 0 };
+        vi.spyOn(playbackClock, 'getStandardPreviewNow').mockImplementation(() => clock.nowMs);
+        const { hook, loopIdRef, startWebCodecsExport } = setupPreviewEngineHarness({
+          mediaItems: [itemA, itemImg],
+          mediaElements: {
+            'video-a': vidA as unknown as HTMLVideoElement,
+            'img-b': imgEl,
+          },
+          totalDuration: 3,
+          canvas,
+          enableWebCodecsExport: true,
+        });
+
+        const startPromise = hook.result.current.startEngine(0, true);
+        await vi.advanceTimersByTimeAsync(350);
+        await startPromise;
+        const audioSources = startWebCodecsExport.mock.calls[0]?.[4];
+        audioSources.onAudioPreRenderComplete?.();
+
+        // ディゾルブ突入直前フレーム 59
+        clock.nowMs = 1967;
+        presentA(30, 59 / 60);
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(59);
+
+        // ディゾルブ開始フレーム 60（active は静止画 img-b、peer は video-a が進まず保留）
+        clock.nowMs = 2001;
+        hook.result.current.loop(true, loopIdRef.current);
+        clock.nowMs = 2010;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(59);
+
+        // フレーム 61 で video-a（peer）が進む → フレーム 60 が補間・再合成されて 61 まで公開される！
+        presentA(31, 61 / 60);
+        clock.nowMs = 2034;
+        hook.result.current.loop(true, loopIdRef.current);
+        expect(interpolateCalls).toHaveLength(1);
+        expect(interpolateCalls[0]).toMatchObject({ prevKey: 'video-a:59', nextKey: 'video-a:61', phase: 0.5 });
+        expect(audioSources.getRenderedVideoFrameIndex()).toBe(61);
       } finally {
         interpolatorMock.create = null;
         getContextSpy.mockRestore();
