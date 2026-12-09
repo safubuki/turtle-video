@@ -16,6 +16,8 @@ import type {
   AudioTrack,
   NarrationClip,
   NarrationScriptLength,
+  AiNarrationTakeCandidate,
+  AiNarrationTakeCount,
   WatermarkOverlay,
   EndrollOverlay,
   ExportOutputOptions,
@@ -53,7 +55,18 @@ import {
   waitForVideoFrameAtTime,
 } from '../utils/canvas';
 import { resolveCaptureFrameTarget } from '../utils/previewCaptureFrame';
-import { preserveOriginalFileName, resolveAiNarrationFileName } from '../utils/fileNames';
+import {
+  buildAiNarrationTakeFileName,
+  preserveOriginalFileName,
+  resolveAiNarrationFileName,
+} from '../utils/fileNames';
+import { ensureWavTrailingSilence } from '../utils/audio';
+import {
+  AI_NARRATION_TAKE_INTERVAL_MS,
+  AI_NARRATION_TAKE_RETRY_COOLDOWN_MS,
+  runSequentialNarrationTakes,
+  type AiNarrationTakeProgress,
+} from '../utils/aiNarrationTakes';
 import { fetchGeminiWithRetry } from '../utils/geminiRetry';
 import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
@@ -468,6 +481,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [showProjectManager, setShowProjectManager] = useState(false);
   const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
   const [aiScriptLength, setAiScriptLength] = useState<NarrationScriptLength>('medium');
+  const [aiTakeCount, setAiTakeCount] = useState<AiNarrationTakeCount>(1);
+  const [aiNarrationTakes, setAiNarrationTakes] = useState<AiNarrationTakeCandidate[]>([]);
+  const [aiTakeGenerationProgress, setAiTakeGenerationProgress] = useState<AiNarrationTakeProgress | null>(null);
+  const [aiTakePartialFailureNotice, setAiTakePartialFailureNotice] = useState('');
   const [activeHelpSection, setActiveHelpSection] = useState<SectionHelpKey | null>(null);
   const [activeHelpInitialCategory, setActiveHelpInitialCategory] = useState<string | undefined>(undefined);
   const [exportPreparationStep, setExportPreparationStep] = useState<ExportPreparationStep | null>(null);
@@ -482,6 +499,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const bgmRef = useRef<AudioTrack | null>(null);
   const narrationsRef = useRef<NarrationClip[]>([]);
   const aiSpeechRequestInFlightRef = useRef(false);
+  const aiSpeechSessionIdRef = useRef(0);
+  const aiNarrationTakesRef = useRef<AiNarrationTakeCandidate[]>([]);
   const totalDurationRef = useRef(0);
   /** クリップだけの尺（エンドロールを含まない）。クリップ配置・active 判定に使う */
   const clipsDurationRef = useRef(0);
@@ -935,11 +954,39 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     }
   }, [exportRuntime, refreshSaveHealth, saveRuntime]);
 
+  const discardAiNarrationTakes = useCallback((keepTakeId?: string) => {
+    const current = aiNarrationTakesRef.current;
+    for (const take of current) {
+      if (keepTakeId && take.id === keepTakeId) continue;
+      if (take.blobUrl) {
+        URL.revokeObjectURL(take.blobUrl);
+      }
+    }
+    aiNarrationTakesRef.current = [];
+    setAiNarrationTakes([]);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      aiSpeechSessionIdRef.current += 1;
+      for (const take of aiNarrationTakesRef.current) {
+        if (take.blobUrl) {
+          URL.revokeObjectURL(take.blobUrl);
+        }
+      }
+      aiNarrationTakesRef.current = [];
+    };
+  }, []);
+
   useEffect(() => {
     if (!offlineMode || !showAiModal) return;
+    aiSpeechSessionIdRef.current += 1;
+    discardAiNarrationTakes();
+    setAiTakeGenerationProgress(null);
+    setAiTakePartialFailureNotice('');
     setEditingNarrationId(null);
     closeAiModal();
-  }, [offlineMode, showAiModal, closeAiModal]);
+  }, [offlineMode, showAiModal, closeAiModal, discardAiNarrationTakes]);
 
   // --- 動的キャンバスサイズ: 出力モード（横 / 縦 / 素材に合わせる）と素材寸法に応じて
   // プレビュー・エクスポート用キャンバスサイズを更新する。
@@ -2237,7 +2284,59 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     }
   }, [aiPrompt, aiScriptLength, offlineMode, setAiLoading, setAiScript, setError, showToast]);
 
-  const generateSpeech = useCallback(async () => {
+  const commitAiNarrationTake = useCallback((take: AiNarrationTakeCandidate) => {
+    const narrationFile = new File([take.blob], take.baseFileName, { type: 'audio/wav' });
+    if (editingNarrationId) {
+      replaceNarrationAudio(editingNarrationId, {
+        file: narrationFile,
+        url: take.blobUrl,
+        blobUrl: take.blobUrl,
+        duration: take.duration,
+        sourceType: 'ai',
+        isAiEditable: true,
+        aiScript: take.script,
+        aiVoice: take.voice,
+        aiVoiceStyle: take.voiceStyle,
+        aiNarrationScene: take.narrationScene,
+        aiTtsEngine: take.ttsEngine,
+        aiTtsTone: take.ttsTone,
+        aiTtsPace: take.ttsPace,
+        aiTtsStyleDetail: take.ttsStyleDetail,
+      });
+      updateNarrationMeta(editingNarrationId, {
+        aiScript: take.script,
+        aiVoice: take.voice,
+        aiVoiceStyle: take.voiceStyle,
+        aiNarrationScene: take.narrationScene,
+        aiTtsEngine: take.ttsEngine,
+        aiTtsTone: take.ttsTone,
+        aiTtsPace: take.ttsPace,
+        aiTtsStyleDetail: take.ttsStyleDetail,
+      });
+      setEditingNarrationId(null);
+    } else {
+      addNarration(
+        createNarrationClip({
+          file: narrationFile,
+          url: take.blobUrl,
+          blobUrl: take.blobUrl,
+          duration: take.duration,
+          startTime: currentTimeRef.current,
+          sourceType: 'ai',
+          aiScript: take.script,
+          aiVoice: take.voice,
+          aiVoiceStyle: take.voiceStyle,
+          aiNarrationScene: take.narrationScene,
+          aiTtsEngine: take.ttsEngine,
+          aiTtsTone: take.ttsTone,
+          aiTtsPace: take.ttsPace,
+          aiTtsStyleDetail: take.ttsStyleDetail,
+        })
+      );
+    }
+  }, [editingNarrationId, replaceNarrationAudio, updateNarrationMeta, addNarration]);
+
+  const generateSpeech = useCallback(async (requestedTakeCount?: AiNarrationTakeCount) => {
     if (!aiScript) return;
     if (offlineMode) return;
     if (aiSpeechRequestInFlightRef.current) return;
@@ -2246,9 +2345,23 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       setError('APIキーが設定されていません。右上の歯車アイコンから設定してください。');
       return;
     }
+
+    const effectiveTakeCount: AiNarrationTakeCount = requestedTakeCount ?? aiTakeCount;
+    const sessionId = ++aiSpeechSessionIdRef.current;
+    discardAiNarrationTakes();
+    setAiTakePartialFailureNotice('');
     aiSpeechRequestInFlightRef.current = true;
     setAiLoading(true);
-    let pendingGeneratedUrl: string | null = null;
+    setAiTakeGenerationProgress(
+      effectiveTakeCount > 1
+        ? { completed: 0, total: effectiveTakeCount, currentTake: 1, phase: 'generating' }
+        : null
+    );
+
+    const createdUrls: string[] = [];
+    const retriedTakeNumbers = new Set<number>();
+    let retryToastShown = false;
+
     try {
       const { stripDeliveryMarkers } = await import('../utils/narrationDelivery');
       const plainText = stripDeliveryMarkers(aiScript).trim();
@@ -2271,134 +2384,180 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         pace: aiTtsPace,
         styleDetail: aiTtsStyleDetail,
       });
-      const response = await fetchGeminiWithRetry(
-        () => fetch(GEMINI_38_INTERACTIONS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          referrerPolicy: 'no-referrer',
-          body: JSON.stringify(request),
-        }),
-        {
-          onRetry: ({ retryNumber, delayMs, status, error }) => {
-            if (retryNumber === 1) showToast('音声生成APIが混雑しているため再試行しています。', 5000);
-            logWarn('AUDIO', 'AI音声合成を自動再試行', {
-              retryNumber,
-              delayMs,
-              status,
-              error: error instanceof Error ? error.message : undefined,
-              editingNarration: Boolean(editingNarrationId),
-            });
-          },
-        },
-      );
-      if (!response.ok) throw new Error(await readTtsErrorMessage(response));
-      const encodedAudio = readGemini38OutputAudio(await response.json());
-
-      const binaryString = window.atob(encodedAudio);
-      const len = binaryString.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-
-      if (
-        bytes.length < 12 || String.fromCharCode(...bytes.slice(0, 4)) !== 'RIFF' ||
-        String.fromCharCode(...bytes.slice(8, 12)) !== 'WAVE'
-      ) {
-        throw new Error('Gemini 3.8 から有効な WAV 音声を取得できませんでした。');
-      }
-      const wavBlob = new Blob([bytes.buffer], { type: 'audio/wav' });
-      const blobUrl = URL.createObjectURL(wavBlob);
-      pendingGeneratedUrl = blobUrl;
-
-      const audio = new Audio(blobUrl);
-      audio.preload = 'metadata';
-      const duration = await new Promise<number>((resolve, reject) => {
-        const timeoutId = window.setTimeout(() => {
-          audio.onloadedmetadata = null;
-          audio.onerror = null;
-          reject(new Error('生成された音声のメタデータ読み込みがタイムアウトしました'));
-        }, 15000);
-
-        audio.onloadedmetadata = () => {
-          window.clearTimeout(timeoutId);
-          audio.onerror = null;
-          resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
-        };
-        audio.onerror = () => {
-          window.clearTimeout(timeoutId);
-          audio.onloadedmetadata = null;
-          reject(new Error('生成された音声の読み込みに失敗しました'));
-        };
-      });
 
       const voiceLabel = VOICE_OPTIONS.find((v) => v.id === aiVoice)?.label || aiVoice;
       const currentNarrationName = editingNarrationId
         ? narrations.find((item) => item.id === editingNarrationId)?.file.name
         : null;
-      const narrationFile = new File(
-        [wavBlob],
-        resolveAiNarrationFileName({
-          currentName: currentNarrationName,
-          voiceLabel,
-        }),
-        { type: 'audio/wav' },
-      );
+      const baseFileName = resolveAiNarrationFileName({
+        currentName: currentNarrationName,
+        voiceLabel,
+      });
       const sceneForSave = useUIStore.getState().aiNarrationScene || '';
-      if (editingNarrationId) {
-        replaceNarrationAudio(editingNarrationId, {
-          file: narrationFile,
-          url: blobUrl,
+
+      const synthesizeSingleTake = async (takeNumber: number): Promise<AiNarrationTakeCandidate> => {
+        const response = await fetchGeminiWithRetry(
+          () => fetch(GEMINI_38_INTERACTIONS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            referrerPolicy: 'no-referrer',
+            body: JSON.stringify(request),
+          }),
+          {
+            ...(effectiveTakeCount > 1
+              ? { maxRetries: 4, initialDelayMs: 2000, maxDelayMs: 15000 }
+              : {}),
+            onRetry: ({ retryNumber, delayMs, status, error }) => {
+              retriedTakeNumbers.add(takeNumber);
+              if (effectiveTakeCount > 1) {
+                if (aiSpeechSessionIdRef.current === sessionId) {
+                  setAiTakeGenerationProgress((prev) => ({
+                    completed: prev?.completed ?? Math.max(0, takeNumber - 1),
+                    total: effectiveTakeCount,
+                    currentTake: takeNumber,
+                    phase: 'retrying',
+                    retryStatus: status,
+                    retryNumber,
+                  }));
+                }
+              } else if (retryNumber === 1 && !retryToastShown) {
+                retryToastShown = true;
+                showToast('音声生成APIが混雑しているため再試行しています。', 5000);
+              }
+              logWarn('AUDIO', 'AI音声合成を自動再試行', {
+                retryNumber,
+                delayMs,
+                status,
+                takeNumber,
+                totalTakes: effectiveTakeCount,
+                error: error instanceof Error ? error.message : undefined,
+                editingNarration: Boolean(editingNarrationId),
+              });
+            },
+          },
+        );
+        if (!response.ok) throw new Error(await readTtsErrorMessage(response));
+        const encodedAudio = readGemini38OutputAudio(await response.json());
+
+        const binaryString = window.atob(encodedAudio);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+
+        if (
+          bytes.length < 12 || String.fromCharCode(...bytes.slice(0, 4)) !== 'RIFF' ||
+          String.fromCharCode(...bytes.slice(8, 12)) !== 'WAVE'
+        ) {
+          throw new Error('Gemini 3.8 から有効な WAV 音声を取得できませんでした。');
+        }
+        const wavBlob = new Blob([bytes.buffer], { type: 'audio/wav' });
+        const blobUrl = URL.createObjectURL(wavBlob);
+        createdUrls.push(blobUrl);
+
+        const audio = new Audio(blobUrl);
+        audio.preload = 'metadata';
+        const duration = await new Promise<number>((resolve, reject) => {
+          const timeoutId = window.setTimeout(() => {
+            audio.onloadedmetadata = null;
+            audio.onerror = null;
+            reject(new Error('生成された音声のメタデータ読み込みがタイムアウトしました'));
+          }, 15000);
+
+          audio.onloadedmetadata = () => {
+            window.clearTimeout(timeoutId);
+            audio.onerror = null;
+            resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
+          };
+          audio.onerror = () => {
+            window.clearTimeout(timeoutId);
+            audio.onloadedmetadata = null;
+            reject(new Error('生成された音声の読み込みに失敗しました'));
+          };
+        });
+
+        return {
+          id: `ai-take-${Date.now()}-${takeNumber}-${Math.random().toString(36).slice(2, 7)}`,
+          takeNumber,
+          blob: wavBlob,
           blobUrl,
           duration,
-          sourceType: 'ai',
-          isAiEditable: true,
-          aiScript,
-          aiVoice,
-          aiVoiceStyle,
-          aiNarrationScene: sceneForSave,
-          aiTtsEngine,
-          aiTtsTone,
-          aiTtsPace,
-          aiTtsStyleDetail,
-        });
-        updateNarrationMeta(editingNarrationId, {
-          aiScript,
-          aiVoice,
-          aiVoiceStyle,
-          aiNarrationScene: sceneForSave,
-          aiTtsEngine,
-          aiTtsTone,
-          aiTtsPace,
-          aiTtsStyleDetail,
-        });
-        setEditingNarrationId(null);
-      } else {
-        addNarration(
-          createNarrationClip({
-            file: narrationFile,
-            url: blobUrl,
-            blobUrl,
-            duration,
-            startTime: currentTimeRef.current,
-            sourceType: 'ai',
-            aiScript,
-            aiVoice,
-            aiVoiceStyle,
-            aiNarrationScene: sceneForSave,
-            aiTtsEngine,
-            aiTtsTone,
-            aiTtsPace,
-            aiTtsStyleDetail,
-          })
-        );
+          baseFileName,
+          downloadFileName: buildAiNarrationTakeFileName(baseFileName, takeNumber),
+          voice: aiVoice,
+          voiceLabel,
+          script: aiScript,
+          voiceStyle: aiVoiceStyle,
+          narrationScene: sceneForSave,
+          ttsEngine: aiTtsEngine,
+          ttsTone: aiTtsTone,
+          ttsPace: aiTtsPace,
+          ttsStyleDetail: aiTtsStyleDetail,
+        };
+      };
+
+      if (effectiveTakeCount === 1) {
+        const singleTake = await synthesizeSingleTake(1);
+        if (aiSpeechSessionIdRef.current !== sessionId) {
+          URL.revokeObjectURL(singleTake.blobUrl);
+          return;
+        }
+        createdUrls.length = 0;
+        commitAiNarrationTake(singleTake);
+        closeAiModal();
+        clearError();
+        return;
       }
-      pendingGeneratedUrl = null;
-      closeAiModal();
+
+      const sequentialResult = await runSequentialNarrationTakes({
+        total: effectiveTakeCount,
+        intervalMs: AI_NARRATION_TAKE_INTERVAL_MS,
+        retryCooldownMs: AI_NARRATION_TAKE_RETRY_COOLDOWN_MS,
+        isCancelled: () => aiSpeechSessionIdRef.current !== sessionId,
+        synthesizeTake: synthesizeSingleTake,
+        didTakeRetry: (takeNumber) => retriedTakeNumbers.has(takeNumber),
+        onProgress: (progress) => {
+          if (aiSpeechSessionIdRef.current === sessionId) {
+            setAiTakeGenerationProgress(progress);
+          }
+        },
+      });
+
+      if (sequentialResult.cancelled || aiSpeechSessionIdRef.current !== sessionId) {
+        for (const url of createdUrls) {
+          URL.revokeObjectURL(url);
+        }
+        return;
+      }
+
+      const succeededTakes = sequentialResult.succeeded;
+      if (succeededTakes.length === 0) {
+        throw sequentialResult.firstError ?? new Error('音声生成に失敗しました');
+      }
+
+      succeededTakes.sort((a, b) => a.takeNumber - b.takeNumber);
+      const retainedUrls = new Set(succeededTakes.map((take) => take.blobUrl));
+      for (const url of createdUrls) {
+        if (!retainedUrls.has(url)) {
+          URL.revokeObjectURL(url);
+        }
+      }
+      createdUrls.length = 0;
+
+      aiNarrationTakesRef.current = succeededTakes;
+      setAiNarrationTakes(succeededTakes);
+      if (sequentialResult.failedCount > 0) {
+        setAiTakePartialFailureNotice(
+          `${effectiveTakeCount}パターン中 ${succeededTakes.length}パターンの生成に成功しました（${sequentialResult.failedCount}パターンは取得できませんでした）。`
+        );
+      } else {
+        setAiTakePartialFailureNotice('');
+      }
       clearError();
     } catch (e) {
-      if (pendingGeneratedUrl) {
-        URL.revokeObjectURL(pendingGeneratedUrl);
+      for (const url of createdUrls) {
+        URL.revokeObjectURL(url);
       }
       console.error('Speech generation error:', e);
       if (e instanceof TypeError && e.message.includes('fetch')) {
@@ -2417,6 +2576,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     } finally {
       aiSpeechRequestInFlightRef.current = false;
       setAiLoading(false);
+      setAiTakeGenerationProgress(null);
     }
   }, [
     aiScript,
@@ -2426,10 +2586,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     aiTtsTone,
     aiTtsPace,
     aiTtsStyleDetail,
+    aiTakeCount,
     editingNarrationId,
-    replaceNarrationAudio,
-    updateNarrationMeta,
-    addNarration,
+    commitAiNarrationTake,
+    discardAiNarrationTakes,
     closeAiModal,
     clearError,
     showToast,
@@ -2439,6 +2599,28 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     narrations,
     offlineMode,
   ]);
+
+  const handleAdoptAiTake = useCallback((takeId: string) => {
+    const currentTakes = aiNarrationTakesRef.current;
+    const target = currentTakes.find((item) => item.id === takeId);
+    if (!target) return;
+    const discardedCount = Math.max(0, currentTakes.length - 1);
+    commitAiNarrationTake(target);
+    discardAiNarrationTakes(target.id);
+    setAiTakePartialFailureNotice('');
+    closeAiModal();
+    clearError();
+    if (discardedCount > 0) {
+      showToast(`案${target.takeNumber}を採用しました（他の候補${discardedCount}件は破棄しました）`);
+    } else {
+      showToast(`案${target.takeNumber}を採用しました`);
+    }
+  }, [commitAiNarrationTake, discardAiNarrationTakes, closeAiModal, clearError, showToast]);
+
+  const handleDiscardAiTakes = useCallback(() => {
+    discardAiNarrationTakes();
+    setAiTakePartialFailureNotice('');
+  }, [discardAiNarrationTakes]);
 
   // --- アップロード処理 ---
   const processUploadedMediaFiles = useCallback(async (files: File[]) => {
@@ -3394,12 +3576,47 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     updateNarrationTrim(id, 'end', numVal);
   }, [clearGeneratedExport, updateNarrationTrim]);
 
+  const saveNarrationAudioBlob = useCallback(async (params: {
+    blob: Blob;
+    filename: string;
+    mimeType: string;
+    suppressAlert?: boolean;
+  }) => {
+    const preparedBlob = await ensureWavTrailingSilence(params.blob, {
+      filename: params.filename,
+      mimeType: params.mimeType,
+    });
+    const effectiveMimeType = preparedBlob.type || params.mimeType || 'audio/wav';
+    const result = await saveBlobWithClientFileStrategy({
+      blob: preparedBlob,
+      descriptor: {
+        filename: params.filename,
+        mimeType: effectiveMimeType,
+        description: '音声ファイル',
+      },
+      supportsShowSaveFilePicker,
+    });
+
+    if (result.strategy === 'file-picker') {
+      if (!params.suppressAlert) {
+        window.alert('音声の保存が完了しました。');
+      }
+      showToast('音声の保存が完了しました');
+      return;
+    }
+
+    if (!params.suppressAlert) {
+      window.alert('音声の保存を開始しました。完了はブラウザの通知をご確認ください。');
+    }
+    showToast('音声の保存を開始しました。完了はブラウザの通知をご確認ください。', 5000);
+  }, [showToast, supportsShowSaveFilePicker]);
+
   const handleSaveNarration = useCallback(async (id: string) => {
     const clip = narrations.find((item) => item.id === id);
     if (!clip) return;
 
     const sourceUrl = clip.blobUrl || clip.url;
-    if (!sourceUrl) {
+    if (!(clip.file instanceof File) && !sourceUrl) {
       showToast('保存できる音声が見つかりませんでした');
       return;
     }
@@ -3411,24 +3628,21 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       ? clip.file.type
       : 'audio/wav';
     try {
-      const result = await saveObjectUrlWithClientFileStrategy({
-        sourceUrl,
-        descriptor: {
-          filename,
-          mimeType: inferredMimeType,
-          description: '音声ファイル',
-        },
-        supportsShowSaveFilePicker,
-      });
-
-      if (result.strategy === 'file-picker') {
-        window.alert('音声の保存が完了しました。');
-        showToast('音声の保存が完了しました');
-        return;
+      let sourceBlob: Blob;
+      if (clip.file instanceof File) {
+        sourceBlob = clip.file;
+      } else {
+        const response = await fetch(sourceUrl);
+        if (!response.ok) {
+          throw new Error(`download source unavailable: ${response.status}`);
+        }
+        sourceBlob = await response.blob();
       }
-
-      window.alert('音声の保存を開始しました。完了はブラウザの通知をご確認ください。');
-      showToast('音声の保存を開始しました。完了はブラウザの通知をご確認ください。', 5000);
+      await saveNarrationAudioBlob({
+        blob: sourceBlob,
+        filename,
+        mimeType: inferredMimeType,
+      });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         showToast('音声の保存をキャンセルしました');
@@ -3436,12 +3650,35 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       }
       setError('音声の保存に失敗しました');
     }
-  }, [narrations, setError, showToast, supportsShowSaveFilePicker]);
+  }, [narrations, saveNarrationAudioBlob, setError, showToast]);
+
+  const handleSaveAiTake = useCallback(async (takeId: string) => {
+    const target = aiNarrationTakesRef.current.find((item) => item.id === takeId);
+    if (!target) return;
+    try {
+      await saveNarrationAudioBlob({
+        blob: target.blob,
+        filename: target.downloadFileName,
+        mimeType: 'audio/wav',
+        suppressAlert: true,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        showToast('音声の保存をキャンセルしました');
+        return;
+      }
+      setError('音声の保存に失敗しました');
+    }
+  }, [saveNarrationAudioBlob, setError, showToast]);
 
   const handleCloseAiModal = useCallback(() => {
+    aiSpeechSessionIdRef.current += 1;
+    discardAiNarrationTakes();
+    setAiTakeGenerationProgress(null);
+    setAiTakePartialFailureNotice('');
     setEditingNarrationId(null);
     closeAiModal();
-  }, [closeAiModal]);
+  }, [closeAiModal, discardAiNarrationTakes]);
 
   const pausePreviewBeforeHeaderModal = useCallback(() => {
     pausePreviewBeforeEdit('open-header-modal');
@@ -3450,6 +3687,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const handleAddAiNarration = useCallback(() => {
     if (offlineMode) return;
     pausePreviewBeforeEdit('add-ai-narration');
+    discardAiNarrationTakes();
+    setAiTakePartialFailureNotice('');
     setEditingNarrationId(null);
     setAiScript('');
     setAiPrompt('');
@@ -3458,7 +3697,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiNarrationScene('');
     setAiTtsEngine(DEFAULT_NARRATION_TTS_ENGINE);
     openAiModal();
-  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, setAiNarrationScene, setAiPrompt, setAiScript, setAiTtsEngine, setAiVoiceStyle]);
+  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiScript, setAiTtsEngine, setAiVoiceStyle]);
 
   const handleEditAiNarration = useCallback((id: string) => {
     if (offlineMode) return;
@@ -3468,6 +3707,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     const inferredLength: NarrationScriptLength =
       currentScript.length <= 70 ? 'short' : currentScript.length <= 120 ? 'medium' : 'long';
     pausePreviewBeforeEdit('edit-ai-narration');
+    discardAiNarrationTakes();
+    setAiTakePartialFailureNotice('');
     setEditingNarrationId(id);
     setAiPrompt('');
     setAiScript(currentScript);
@@ -3480,7 +3721,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiTtsPace(target.aiTtsPace ?? 'normal');
     setAiTtsStyleDetail(target.aiTtsStyleDetail ?? '');
     openAiModal();
-  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, setAiNarrationScene, setAiPrompt, setAiScript, setAiVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
+  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiScript, setAiVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
 
   const handleOpenSettingsModal = useCallback(() => {
     pausePreviewBeforeHeaderModal();
@@ -4697,6 +4938,11 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiTtsTone={aiTtsTone}
         aiTtsPace={aiTtsPace}
         aiTtsStyleDetail={aiTtsStyleDetail}
+        aiTakeCount={aiTakeCount}
+        isEditingNarration={editingNarrationId !== null}
+        aiNarrationTakes={aiNarrationTakes}
+        aiTakeGenerationProgress={aiTakeGenerationProgress}
+        aiTakePartialFailureNotice={aiTakePartialFailureNotice}
         isAiLoading={isAiLoading}
         voiceOptions={VOICE_OPTIONS}
         onPromptChange={setAiPrompt}
@@ -4709,8 +4955,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         onTtsToneChange={setAiTtsTone}
         onTtsPaceChange={setAiTtsPace}
         onTtsStyleDetailChange={setAiTtsStyleDetail}
+        onTakeCountChange={setAiTakeCount}
         onGenerateScript={generateScript}
         onGenerateSpeech={generateSpeech}
+        onAdoptTake={handleAdoptAiTake}
+        onSaveTake={handleSaveAiTake}
+        onDiscardTakes={handleDiscardAiTakes}
         onOpenHelp={() => openSectionHelp('narration', 'AIナレーションスタジオ（AI原稿・声・話し方）')}
       />
 

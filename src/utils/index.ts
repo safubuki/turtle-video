@@ -26,6 +26,9 @@ export {
 // オーディオ関連
 export {
   pcmToWav,
+  DEFAULT_WAV_TRAILING_SILENCE_SEC,
+  padPcmWavTrailingSilence,
+  ensureWavTrailingSilence,
   base64ToArrayBuffer,
   getOrCreateAudioContext,
   calculateTrackTime,

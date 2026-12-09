@@ -5676,3 +5676,17 @@ export 終了（成功/失敗/中断）
   - `quantizer` 非採用時・`configure()` フォールバック時は必ず `adaptiveQuantizer = null` とし、`encode()` へ `avc.quantizer` を渡さない。
   - 固定 QP のままにすると 1080p の高周波ノイズ映像で 100 Mbps 超へファイルサイズが暴走するため、必ず適応 QP の上限ガードを維持する。
   - `latencyMode: 'quality'` は引き続き禁止（13-169 / 13-191）。
+
+### 13-336. ナレーション WAV 保存時の末尾切れ対策（0.5 秒の無音補完＋標準 WAV 整形）
+
+- **ファイル**: `src/utils/audio.ts`（`padPcmWavTrailingSilence` / `ensureWavTrailingSilence`）, `src/components/TurtleVideo.tsx`（`saveNarrationAudioBlob` / `handleSaveNarration`）, `src/test/wavTrailingSilence.test.ts`
+- **問題**: Gemini 3.8 TTS が返す WAV は末尾の無音余白が 0.01 秒未満かつ `data` 直後に `C2PA` チャンクが付いているため、Windows 標準のメディアプレーヤー等で保存ファイルを再生すると語尾が途切れて聞こえた。
+- **対策**: 保存時にリニア PCM WAV（8/16/24/32-bit）の末尾無音フレーム数を計測し、0.5 秒（`DEFAULT_WAV_TRAILING_SILENCE_SEC`）に満たない不足分だけ無音サンプル（末尾非無音時は最大 1ms の極短テーパー付き）を補完し、標準的な `RIFF`/`fmt `/`data` 構成へ整えて出力する。WAV 以外（MP3 等）や圧縮 WAV はそのまま保存し、既に 0.5 秒以上の無音があるクリーンな WAV は二重補完しない。
+- **注意**: タイムライン上のクリップ尺やキャプション自動分割（無音解析）に影響させないため、生成直後のクリップ音源ではなくファイル保存時のみ適用する。`Blob.prototype.arrayBuffer` が無い環境向けに `FileReader` フォールバックを維持すること。
+
+### 13-337. AI ナレーションスタジオの複数パターン作成・聞き比べ・採用・個別保存
+
+- **ファイル**: `src/types/index.ts`（`AiNarrationTakeCount` / `AiNarrationTakeCandidate`）, `src/utils/aiNarrationTakes.ts`（`runSequentialNarrationTakes` / `AI_NARRATION_TAKE_INTERVAL_MS`）, `src/utils/fileNames.ts`（`buildAiNarrationTakeFileName`）, `src/components/TurtleVideo.tsx`, `src/components/modals/AiModal.tsx`, `src/constants/sectionHelp.ts`, `src/test/aiNarrationTakes.test.ts`, `src/test/aiModalMultiTake.test.tsx`
+- **問題**: 同一条件でも AI 音声の声質・話し方にばらつきがあり、1 回ごとにタイムラインへ追加して作り直す手間が大きかった。また、2〜3 件を `Promise.allSettled` で同時にバースト送信すると Gemini TTS API の混雑・レート制限（429/503）で再試行が発生しやすかった。
+- **対策**: スタジオに作成パターン数（`1つ` / `2つ` / `3つ`、既定 `1つ`）の選択を追加。`1つ` は従来どおり即タイムラインへ追加し、`2つ` / `3つ` は `runSequentialNarrationTakes` で **1 件ずつ応答を確実に受け取り、次の案まで 2.5 秒（直前の案で 429/503 再試行が発生した場合は 5 秒の適応クールダウン）の間隔を置いて完全に直列で作成**し、すべてを受け取り終えてから聞き比べ画面へ表示する（再試行時はモーダル内の進捗表示に HTTP ステータス付きで案内し、部分失敗時は成功分を表示）。各案は排他試聴・シーク・念のための個別 WAV 保存（`_案N.wav`、末尾無音補完付き）ができ、1 つを採用すると残りの未採用候補の `ObjectURL` を即座に `revokeObjectURL` で破棄する。
+- **注意**: 複数テイク生成を `Promise.all` / `Promise.allSettled` の同時送信へ戻さないこと（API のバースト制限を誘発する）。モーダル閉じ・オフライン切替・再生成・unmount・生成中キャンセル（`aiSpeechSessionIdRef` 世代不一致）の全経路で待機中断と未採用テイクの `ObjectURL` 解放・試聴中 `Audio` 停止を確実に行うこと。

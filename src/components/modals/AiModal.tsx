@@ -26,6 +26,10 @@ import {
   ChevronRight,
   ArrowLeft,
   Star,
+  Play,
+  Square,
+  Download,
+  Trash2,
 } from 'lucide-react';
 import type {
   VoiceOption,
@@ -34,6 +38,8 @@ import type {
   NarrationTtsEngine,
   NarrationTtsTone,
   NarrationTtsPace,
+  AiNarrationTakeCount,
+  AiNarrationTakeCandidate,
 } from '../../types';
 import {
   formatVoiceOptionLabel,
@@ -90,6 +96,7 @@ import {
   type AiVoiceUsageEntry,
 } from '../../utils/aiVoiceRecents';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
+import type { AiNarrationTakeProgress } from '../../utils/aiNarrationTakes';
 
 interface AiModalProps {
   isOpen: boolean;
@@ -105,6 +112,11 @@ interface AiModalProps {
   aiTtsTone: NarrationTtsTone;
   aiTtsPace: NarrationTtsPace;
   aiTtsStyleDetail: string;
+  aiTakeCount?: AiNarrationTakeCount;
+  isEditingNarration?: boolean;
+  aiNarrationTakes?: AiNarrationTakeCandidate[];
+  aiTakeGenerationProgress?: AiNarrationTakeProgress | null;
+  aiTakePartialFailureNotice?: string;
   isAiLoading: boolean;
   voiceOptions: VoiceOption[];
   onPromptChange: (value: string) => void;
@@ -117,8 +129,12 @@ interface AiModalProps {
   onTtsToneChange: (tone: NarrationTtsTone) => void;
   onTtsPaceChange: (pace: NarrationTtsPace) => void;
   onTtsStyleDetailChange: (style: string) => void;
+  onTakeCountChange?: (count: AiNarrationTakeCount) => void;
   onGenerateScript: () => void;
-  onGenerateSpeech: () => void;
+  onGenerateSpeech: (takeCount?: AiNarrationTakeCount) => void;
+  onAdoptTake?: (takeId: string) => void;
+  onSaveTake?: (takeId: string) => void | Promise<void>;
+  onDiscardTakes?: () => void;
   onOpenHelp?: () => void;
 }
 
@@ -132,6 +148,40 @@ const ENGINE_OPTIONS: ReadonlyArray<{ value: NarrationTtsEngine; label: string }
   { value: 'gemini-3.8-flash-tts', label: '高音質 Flash' },
   { value: 'gemini-3.8-flash-lite-tts', label: '高速 Flash-Lite' },
 ];
+
+const TAKE_COUNT_OPTIONS: ReadonlyArray<{
+  value: AiNarrationTakeCount;
+  label: string;
+  hint: string;
+}> = [
+  { value: 1, label: '1つ', hint: '1パターン作成してそのまま追加' },
+  { value: 2, label: '2つ', hint: '2パターン作成して聞き比べ' },
+  { value: 3, label: '3つ', hint: '3パターン作成して聞き比べ' },
+];
+
+function formatTakeSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0.0秒';
+  return `${seconds.toFixed(1)}秒`;
+}
+
+function formatTakeGenerationProgress(
+  progress: AiNarrationTakeProgress,
+  isRetry: boolean,
+): string {
+  const action = isRetry ? '再生成中' : '順番に生成中';
+  if (progress.phase === 'retrying') {
+    const reason = progress.retryStatus === 429
+      ? '利用制限(429)のため待機して再試行中'
+      : progress.retryStatus
+        ? `混雑(${progress.retryStatus})のため再試行中`
+        : '一時エラーのため再試行中';
+    return `案${progress.currentTake}/${progress.total}: ${reason}…`;
+  }
+  if (progress.phase === 'waiting') {
+    return `${progress.completed}/${progress.total} 完了 · 案${progress.currentTake}を準備中…`;
+  }
+  return `案${progress.currentTake}/${progress.total}を${action}…`;
+}
 
 const SCRIPT_LENGTH_OPTIONS: ReadonlyArray<{ value: NarrationScriptLength; label: string }> = [
   { value: 'short', label: '短め' },
@@ -182,6 +232,11 @@ const AiModal: React.FC<AiModalProps> = ({
   aiTtsTone,
   aiTtsPace,
   aiTtsStyleDetail,
+  aiTakeCount,
+  isEditingNarration = false,
+  aiNarrationTakes = [],
+  aiTakeGenerationProgress = null,
+  aiTakePartialFailureNotice = '',
   isAiLoading,
   voiceOptions,
   onPromptChange,
@@ -194,8 +249,12 @@ const AiModal: React.FC<AiModalProps> = ({
   onTtsToneChange,
   onTtsPaceChange,
   onTtsStyleDetailChange,
+  onTakeCountChange,
   onGenerateScript,
   onGenerateSpeech,
+  onAdoptTake,
+  onSaveTake,
+  onDiscardTakes,
 }) => {
   useDisableBodyScroll(isOpen);
 
@@ -203,7 +262,21 @@ const AiModal: React.FC<AiModalProps> = ({
   const [activeMobileTab, setActiveMobileTab] = useState<'script' | 'voice'>('script');
   const [isPromptPanelOpen, setIsPromptPanelOpen] = useState(true);
   const [isVoiceExplorerOpen, setIsVoiceExplorerOpen] = useState(false);
+  const [isTakeCompareOpen, setIsTakeCompareOpen] = useState(false);
+  const [localTakeCount, setLocalTakeCount] = useState<AiNarrationTakeCount>(1);
+  const [playingTakeId, setPlayingTakeId] = useState<string | null>(null);
+  const [takePlayheadSec, setTakePlayheadSec] = useState<Record<string, number>>({});
+  const [savingTakeId, setSavingTakeId] = useState<string | null>(null);
+  const [savedTakeIds, setSavedTakeIds] = useState<Record<string, boolean>>({});
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const prevTakeIdsKeyRef = useRef('');
   const [frequentVoices, setFrequentVoices] = useState<AiVoiceUsageEntry[]>(() => getFrequentAiVoices(4));
+
+  const effectiveTakeCount: AiNarrationTakeCount = aiTakeCount ?? localTakeCount;
+  const handleSelectTakeCount = (count: AiNarrationTakeCount) => {
+    setLocalTakeCount(count);
+    onTakeCountChange?.(count);
+  };
 
   /** 声探しサブビューの状態 */
   const [voiceGenderFilter, setVoiceGenderFilter] = useState<VoiceGenderFilter>('all');
@@ -239,20 +312,62 @@ const AiModal: React.FC<AiModalProps> = ({
 
   const hasApiKey = Boolean(apiKey.trim());
 
+  const stopPreviewPlayback = (resetPlayhead = false) => {
+    const audio = previewAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.onended = null;
+      audio.ontimeupdate = null;
+      audio.onerror = null;
+      previewAudioRef.current = null;
+    }
+    setPlayingTakeId(null);
+    if (resetPlayhead) {
+      setTakePlayheadSec({});
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       setApiKey(getStoredApiKey() || import.meta.env.VITE_GEMINI_API_KEY || '');
       setFrequentVoices(getFrequentAiVoices(4));
       setIsVoiceExplorerOpen(false);
+      setIsTakeCompareOpen(aiNarrationTakes.length > 0);
       setActiveMobileTab('script');
       setShowDetailedExtraFilters(false);
       setIsExtraInlineEventsOpen(false);
       // 既存原稿の再編集（テーマ空・原稿あり）は原稿欄を広く見せるため初期折りたたみ
       setIsPromptPanelOpen(!aiScript.trim() || Boolean(aiPrompt.trim()));
       setVoiceSource(!isVoiceId(aiVoice) ? 'library' : 'basic');
+    } else {
+      stopPreviewPlayback(true);
+      setIsTakeCompareOpen(false);
+      setSavedTakeIds({});
+      setSavingTakeId(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  const takeIdsKey = aiNarrationTakes.map((take) => take.id).join('|');
+  useEffect(() => {
+    if (takeIdsKey === prevTakeIdsKeyRef.current) return;
+    prevTakeIdsKeyRef.current = takeIdsKey;
+    stopPreviewPlayback(true);
+    setSavedTakeIds({});
+    setSavingTakeId(null);
+    if (aiNarrationTakes.length > 0) {
+      setIsVoiceExplorerOpen(false);
+      setIsTakeCompareOpen(true);
+    } else {
+      setIsTakeCompareOpen(false);
+    }
+  }, [takeIdsKey, aiNarrationTakes.length]);
+
+  useEffect(() => {
+    return () => {
+      stopPreviewPlayback(false);
+    };
+  }, []);
 
   useEffect(() => {
     setLibraryLoading(false);
@@ -582,7 +697,8 @@ const AiModal: React.FC<AiModalProps> = ({
     onTtsStyleDetailChange(composeAtmosphereStyleDetail(parsedAtmosphereStyle.stylePresetIds, value));
   };
 
-  const handleGenerateSpeechClick = () => {
+  const handleGenerateSpeechClick = (overrideTakeCount?: AiNarrationTakeCount) => {
+    stopPreviewPlayback(false);
     const updated = recordAiVoiceUsage({
       id: aiVoice,
       label: selectedExtraVoice?.label || selectedVoice?.label || selectedFrequentEntry?.label || aiVoice,
@@ -594,8 +710,86 @@ const AiModal: React.FC<AiModalProps> = ({
           : selectedFrequentEntry?.shortLabel,
     });
     setFrequentVoices(updated);
-    onGenerateSpeech();
+    const countToUse = overrideTakeCount ?? effectiveTakeCount;
+    if (countToUse > 1) {
+      onGenerateSpeech(countToUse);
+    } else {
+      onGenerateSpeech();
+    }
   };
+
+  const handleTogglePlayTake = (take: AiNarrationTakeCandidate) => {
+    if (playingTakeId === take.id) {
+      stopPreviewPlayback(false);
+      setTakePlayheadSec((prev) => ({ ...prev, [take.id]: 0 }));
+      return;
+    }
+
+    stopPreviewPlayback(false);
+    const audio = new Audio(take.blobUrl);
+    const startSec = takePlayheadSec[take.id] ?? 0;
+    if (startSec > 0 && Number.isFinite(take.duration) && startSec < Math.max(0, take.duration - 0.05)) {
+      try {
+        audio.currentTime = startSec;
+      } catch {
+        // メタデータ未読込で設定不可な場合は先頭から再生
+      }
+    }
+    audio.ontimeupdate = () => {
+      setTakePlayheadSec((prev) => ({ ...prev, [take.id]: audio.currentTime }));
+    };
+    audio.onended = () => {
+      if (previewAudioRef.current === audio) {
+        previewAudioRef.current = null;
+      }
+      setPlayingTakeId(null);
+      setTakePlayheadSec((prev) => ({ ...prev, [take.id]: 0 }));
+    };
+    audio.onerror = () => {
+      if (previewAudioRef.current === audio) {
+        previewAudioRef.current = null;
+      }
+      setPlayingTakeId(null);
+    };
+    previewAudioRef.current = audio;
+    setPlayingTakeId(take.id);
+    audio.play().catch(() => {
+      if (previewAudioRef.current === audio) {
+        previewAudioRef.current = null;
+      }
+      setPlayingTakeId(null);
+    });
+  };
+
+  const handleSeekTake = (take: AiNarrationTakeCandidate, nextTime: number) => {
+    const clamped = Math.max(0, Math.min(take.duration || 0, nextTime));
+    setTakePlayheadSec((prev) => ({ ...prev, [take.id]: clamped }));
+    if (playingTakeId === take.id && previewAudioRef.current) {
+      try {
+        previewAudioRef.current.currentTime = clamped;
+      } catch {
+        // ignore seek errors before metadata is loaded
+      }
+    }
+  };
+
+  const handleSaveTakeClick = async (take: AiNarrationTakeCandidate) => {
+    if (!onSaveTake || savingTakeId) return;
+    setSavingTakeId(take.id);
+    try {
+      await onSaveTake(take.id);
+      setSavedTakeIds((prev) => ({ ...prev, [take.id]: true }));
+    } finally {
+      setSavingTakeId((current) => (current === take.id ? null : current));
+    }
+  };
+
+  const handleAdoptTakeClick = (takeId: string) => {
+    stopPreviewPlayback(true);
+    onAdoptTake?.(takeId);
+  };
+
+  const isTakeCompareVisible = isTakeCompareOpen && aiNarrationTakes.length > 0 && !isVoiceExplorerOpen;
 
   const applyTextareaRestore = (ta: HTMLTextAreaElement, caret: number, scrollTop: number) => {
     const safeCaret = Math.max(0, Math.min(caret, ta.value.length));
@@ -808,6 +1002,26 @@ const AiModal: React.FC<AiModalProps> = ({
                 もっと別の声を探す
               </h3>
             </div>
+          ) : isTakeCompareVisible ? (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  stopPreviewPlayback(false);
+                  setIsTakeCompareOpen(false);
+                }}
+                className="min-h-9 px-3 rounded-lg border border-indigo-400/45 bg-indigo-950/60 text-indigo-200 hover:bg-indigo-900/60 text-xs md:text-sm font-bold flex items-center gap-1.5 transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>設定に戻る</span>
+              </button>
+              <h3 className="font-bold text-sm md:text-lg text-white truncate flex items-center gap-2">
+                <span>聞き比べて採用する</span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/50 text-indigo-100 shrink-0">
+                  {aiNarrationTakes.length}パターン
+                </span>
+              </h3>
+            </div>
           ) : (
             <h3 className="font-bold flex items-center gap-2 text-white text-sm md:text-lg">
               <Sparkles className="w-5 h-5 text-yellow-400 shrink-0" />
@@ -827,7 +1041,10 @@ const AiModal: React.FC<AiModalProps> = ({
           )}
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              stopPreviewPlayback(true);
+              onClose();
+            }}
             aria-label="AIナレーションスタジオを閉じる"
             className="p-1.5 text-gray-300 hover:text-white rounded-lg hover:bg-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400"
           >
@@ -836,7 +1053,7 @@ const AiModal: React.FC<AiModalProps> = ({
         </div>
 
         {/* モバイル専用 2 タブ切替バー（PCでは番号付き2枠で左右表示） */}
-        {!isVoiceExplorerOpen && (
+        {!isVoiceExplorerOpen && !isTakeCompareVisible && (
           <div className="md:hidden px-3.5 pt-2.5 pb-1.5 shrink-0 bg-gray-800/95 border-b border-gray-700/70">
             <div
               role="tablist"
@@ -915,7 +1132,182 @@ const AiModal: React.FC<AiModalProps> = ({
             </div>
           )}
 
-          {!isVoiceExplorerOpen ? (
+          {!isVoiceExplorerOpen && !isTakeCompareVisible && aiNarrationTakes.length > 0 && (
+            <div className="rounded-xl border border-indigo-500/45 bg-indigo-950/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs md:text-sm text-indigo-100 font-medium">
+                生成済みの聞き比べ候補が {aiNarrationTakes.length} パターンあります。
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsTakeCompareOpen(true)}
+                  className="min-h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+                >
+                  聞き比べ画面へ戻る
+                </button>
+                {onDiscardTakes && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopPreviewPlayback(true);
+                      onDiscardTakes();
+                    }}
+                    className="min-h-8 px-2.5 rounded-lg border border-gray-600 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold transition"
+                  >
+                    破棄
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {isTakeCompareVisible ? (
+            /* ===== 複数テイク聞き比べ・採用・個別保存サブビュー ===== */
+            <div className="space-y-3" data-testid="ai-take-compare-view">
+              <div className="rounded-xl border border-indigo-500/35 bg-linear-to-r from-indigo-950/40 via-purple-950/30 to-gray-900/70 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs md:text-sm font-bold text-indigo-100">
+                    再生して聞き比べ、気に入った 1 つを採用してください
+                  </p>
+                  <span className="text-xs text-blue-200 font-semibold">
+                    {selectedVoiceDisplayName} · {activeAtmosphereLabel} · 速さ:{activePaceLabel}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-300 leading-relaxed">
+                  1 つを採用すると残りの候補は自動で破棄されます。念のため手元に残したい音声は、各カードの「保存」から個別にダウンロードできます。
+                </p>
+                {aiNarrationTakes[0]?.script && (
+                  <p className="text-xs text-gray-400 bg-gray-950/55 border border-gray-700/70 rounded-lg px-2.5 py-1.5 line-clamp-2">
+                    原稿: {stripDeliveryMarkers(aiNarrationTakes[0].script)}
+                  </p>
+                )}
+              </div>
+
+              {aiTakePartialFailureNotice && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-xs md:text-sm text-amber-200 flex items-center gap-2"
+                >
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>{aiTakePartialFailureNotice}</span>
+                </div>
+              )}
+
+              <div className="space-y-2.5" role="list" aria-label="生成されたナレーション候補一覧">
+                {aiNarrationTakes.map((take) => {
+                  const isPlaying = playingTakeId === take.id;
+                  const currentSec = takePlayheadSec[take.id] ?? 0;
+                  const safeDuration = Number.isFinite(take.duration) && take.duration > 0 ? take.duration : 0;
+                  const isSaving = savingTakeId === take.id;
+                  const isSaved = Boolean(savedTakeIds[take.id]);
+
+                  return (
+                    <div
+                      key={take.id}
+                      role="listitem"
+                      data-testid={`ai-take-card-${take.takeNumber}`}
+                      className={`rounded-xl border-2 p-3 space-y-2.5 transition ${
+                        isPlaying
+                          ? 'border-indigo-400 bg-indigo-950/35 shadow-lg shadow-indigo-950/40'
+                          : 'border-gray-700 bg-gray-900/75 hover:border-gray-600'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs md:text-sm font-bold bg-indigo-500/25 border border-indigo-400/50 text-indigo-100 shrink-0">
+                            案 {take.takeNumber}
+                          </span>
+                          <span className="text-xs md:text-sm text-gray-300 font-mono">
+                            長さ {formatTakeSeconds(safeDuration)}
+                          </span>
+                          {isPlaying && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-semibold">
+                              再生中
+                            </span>
+                          )}
+                          {isSaved && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/45 text-blue-200 font-semibold">
+                              保存済み
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {onSaveTake && (
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveTakeClick(take)}
+                              disabled={Boolean(savingTakeId) || isAiLoading}
+                              aria-label={`案${take.takeNumber}を保存`}
+                              title={`${take.downloadFileName} として手元に保存`}
+                              className="min-h-9 px-3 rounded-lg border border-gray-600 bg-gray-800 hover:bg-gray-700 hover:border-blue-400/70 text-gray-100 text-xs md:text-sm font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-40"
+                            >
+                              {isSaving ? (
+                                <Loader className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Download className="w-3.5 h-3.5 text-blue-300" />
+                              )}
+                              <span>保存</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleAdoptTakeClick(take.id)}
+                            disabled={isAiLoading}
+                            aria-label={`案${take.takeNumber}を採用`}
+                            className="min-h-9 px-3.5 rounded-lg bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-xs md:text-sm font-bold inline-flex items-center gap-1.5 shadow-md transition disabled:opacity-40"
+                          >
+                            <Check className="w-4 h-4" />
+                            <span>{isEditingNarration ? 'これに差し替え' : 'これを採用'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePlayTake(take)}
+                          aria-label={isPlaying ? `案${take.takeNumber}を停止` : `案${take.takeNumber}を再生`}
+                          className={`min-h-10 min-w-22 px-3 rounded-lg border text-xs md:text-sm font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition ${
+                            isPlaying
+                              ? 'bg-emerald-600 border-emerald-400 text-white hover:bg-emerald-500'
+                              : 'bg-gray-800 border-gray-600 text-gray-100 hover:border-indigo-400 hover:bg-indigo-950/50'
+                          }`}
+                        >
+                          {isPlaying ? (
+                            <>
+                              <Square className="w-3.5 h-3.5 fill-current" />
+                              <span>停止</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                              <span>試聴</span>
+                            </>
+                          )}
+                        </button>
+
+                        <input
+                          type="range"
+                          aria-label={`案${take.takeNumber}の再生位置`}
+                          min={0}
+                          max={Math.max(0.1, safeDuration)}
+                          step={0.05}
+                          value={Math.min(currentSec, Math.max(0.1, safeDuration))}
+                          onChange={(e) => handleSeekTake(take, parseFloat(e.target.value))}
+                          className="flex-1 min-w-0 accent-indigo-400 h-1.5 bg-gray-700 rounded cursor-pointer"
+                        />
+
+                        <span className="text-xs font-mono text-gray-300 shrink-0 w-24 text-right">
+                          {formatTakeSeconds(currentSec)} / {formatTakeSeconds(safeDuration)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : !isVoiceExplorerOpen ? (
             /* ===== 通常ビュー（PC: 番号付き左右2枠 / スマホ: 2タブ切替） ===== */
             <div className="grid grid-cols-1 md:grid-cols-12 md:gap-3.5 items-stretch">
               {/* ===== 左枠: Step 1 原稿・部分演出 ===== */}
@@ -1440,6 +1832,45 @@ const AiModal: React.FC<AiModalProps> = ({
                       );
                     })}
                   </div>
+                </div>
+
+                {/* 生成するパターン数（聞き比べオプション: 1〜3つ） */}
+                <div className="rounded-xl border border-gray-700/80 bg-gray-900/70 px-3 py-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs md:text-sm font-semibold text-gray-200">
+                      作成パターン数（聞き比べ）
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="生成するパターン数"
+                      className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-gray-950/80 border border-gray-700"
+                    >
+                      {TAKE_COUNT_OPTIONS.map((opt) => {
+                        const active = effectiveTakeCount === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={active}
+                            title={opt.hint}
+                            onClick={() => handleSelectTakeCount(opt.value)}
+                            className={`min-h-8 px-3 rounded-md text-xs md:text-sm font-semibold transition whitespace-nowrap ${
+                              active
+                                ? 'bg-indigo-600 text-white shadow-xs'
+                                : 'text-gray-300 hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <p className="text-[11px] md:text-xs text-gray-400 leading-relaxed">
+                    {effectiveTakeCount === 1
+                      ? '1パターンを作成してそのままタイムラインに追加します。'
+                      : `同じ条件で${effectiveTakeCount}パターンを時間差で順番に作成し、すべて揃ってから聞き比べて1つを採用できます（不採用分は自動破棄・個別保存も可）。`}
+                  </p>
                 </div>
               </div>
             </div>
@@ -2019,15 +2450,56 @@ const AiModal: React.FC<AiModalProps> = ({
                 この声で戻る
               </button>
             </div>
+          ) : isTakeCompareVisible ? (
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  stopPreviewPlayback(true);
+                  onDiscardTakes?.();
+                  setIsTakeCompareOpen(false);
+                }}
+                disabled={isAiLoading}
+                className="min-h-9 px-3.5 rounded-lg border border-gray-600 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs md:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                <span>候補を破棄して設定へ戻る</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const retryCount: AiNarrationTakeCount = effectiveTakeCount > 1
+                    ? effectiveTakeCount
+                    : (aiNarrationTakes.length >= 3 ? 3 : 2);
+                  handleGenerateSpeechClick(retryCount);
+                }}
+                disabled={!hasApiKey || isAiLoading || !aiScript.trim()}
+                className="min-h-9 px-4 rounded-lg border border-indigo-400/50 bg-indigo-600 hover:bg-indigo-500 text-white text-xs md:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40"
+              >
+                {isAiLoading ? (
+                  <Loader className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isAiLoading && aiTakeGenerationProgress
+                    ? formatTakeGenerationProgress(aiTakeGenerationProgress, true)
+                    : `同じ条件でもう一度作る（${effectiveTakeCount > 1 ? effectiveTakeCount : (aiNarrationTakes.length >= 3 ? 3 : 2)}パターン）`}
+                </span>
+              </button>
+            </div>
           ) : (
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
               <p className="text-xs md:text-sm text-gray-300 truncate">
                 <span className="text-blue-300 font-bold">{selectedVoiceDisplayName}</span>
-                <span> · {activeAtmosphereLabel} · 速さ:{activePaceLabel} · {activeEngineLabel}</span>
+                <span>
+                  {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel} · {activeEngineLabel}
+                  {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
+                </span>
               </p>
               <button
                 type="button"
-                onClick={handleGenerateSpeechClick}
+                onClick={() => handleGenerateSpeechClick()}
                 disabled={!hasApiKey || isAiLoading || !aiScript.trim()}
                 className="w-full md:w-auto md:min-w-[270px] bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white py-2 px-5 rounded-xl font-bold text-sm md:text-base flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                 title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
@@ -2037,7 +2509,13 @@ const AiModal: React.FC<AiModalProps> = ({
                 ) : (
                   <Mic className="w-4 h-4" />
                 )}
-                <span>AIナレーションを作成して追加</span>
+                <span>
+                  {isAiLoading && aiTakeGenerationProgress
+                    ? formatTakeGenerationProgress(aiTakeGenerationProgress, false)
+                    : effectiveTakeCount === 1
+                      ? 'AIナレーションを作成して追加'
+                      : `${effectiveTakeCount}パターンを作成して聞き比べる`}
+                </span>
               </button>
             </div>
           )}

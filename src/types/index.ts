@@ -47,6 +47,31 @@ export type NarrationScriptLength = 'short' | 'medium' | 'long';
 export type NarrationTtsEngine = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
 export type NarrationTtsTone = 'natural' | 'warm' | 'calm' | 'energetic' | 'clear';
 export type NarrationTtsPace = 'normal' | 'slow' | 'fast';
+/** AI ナレーションスタジオで 1 回に同時生成するパターン数 */
+export type AiNarrationTakeCount = 1 | 2 | 3;
+
+/** 複数パターン同時生成時にモーダル内で聞き比べ・個別保存・採用する候補テイク */
+export interface AiNarrationTakeCandidate {
+  id: string;
+  /** 1 始まりの候補番号（案1 / 案2 / 案3） */
+  takeNumber: number;
+  blob: Blob;
+  blobUrl: string;
+  duration: number;
+  /** 採用時にタイムラインのクリップ名として使うファイル名 */
+  baseFileName: string;
+  /** 聞き比べ中に念のため個別保存するときのファイル名（案番号付き） */
+  downloadFileName: string;
+  voice: string;
+  voiceLabel: string;
+  script: string;
+  voiceStyle: string;
+  narrationScene: string;
+  ttsEngine: NarrationTtsEngine;
+  ttsTone: NarrationTtsTone;
+  ttsPace: NarrationTtsPace;
+  ttsStyleDetail: string;
+}
 
 /**
  * 声の性別ラベル。
