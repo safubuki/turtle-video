@@ -582,6 +582,14 @@ export function shouldHoldVideoFrameAtClipEnd(
   // ただし video -> video 境界だけは、切替瞬間の単発黒フレームを避けるため
   // 1 フレーム近傍の最小 hold を許可する。
   if (options.isExporting && !options.isIosSafari && !options.isLastTimelineItem) {
+    // ended 済みの video は次の絵を出せない。ここで false を返すと再生ループが play() /
+    // 同期シークを掛け、ブラウザが position 0 へ巻き戻す。クリップ終端の 1〜2 コマに
+    // 巻き戻り中の黒か素材の先頭フレームが焼き込まれる（動画 -> 画像の境界で再発、13-66）。
+    // 次が何であっても最終フレームを保持する。export 時刻は壁時計で進むため止まらない。
+    // 1 フレーム窓より手前で ended になる場合（素材尺 > タイムライン位置）もここで拾う。
+    if (options.videoEnded) {
+      return true;
+    }
     if (options.nextItemType !== 'video') {
       return false;
     }

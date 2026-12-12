@@ -1923,6 +1923,43 @@ describe('standard preview engine', () => {
     expect(didUpdateCanvas).toBe(true);
   });
 
+  it('PC export の動画 -> 画像境界で ended の動画を play() / 同期シークで先頭へ巻き戻さない', () => {
+    // 実機ログ（2026-12-12）: 素材尺 15.0417s の動画がタイムライン 15.000s で ended になり、
+    // 再生ループの play() で position 0 へ巻き戻って、クリップ最後の 1 コマに
+    // 黒（巻き戻りシーク中）か素材の先頭フレームが書き出されていた。
+    const videoItem = createVideoItem({
+      id: 'video-then-image',
+      duration: 2.041667,
+      originalDuration: 2.041667,
+      trimStart: 0,
+      trimEnd: 2.041667,
+    });
+    const imageItem = createImageItem({ id: 'image-after-video', duration: 1 });
+    const videoElement = createMockVideoElement();
+    videoElement.readyState = 4;
+    videoElement.seeking = false;
+    videoElement.paused = true;
+    videoElement.ended = true;
+    videoElement.currentTime = 2.041667;
+    videoElement.duration = 2.041667;
+
+    const { canvasContext, hook } = setupRenderFrameHarness({
+      mediaItems: [videoItem, imageItem],
+      mediaElements: {
+        [videoItem.id]: videoElement as unknown as HTMLVideoElement,
+      } as MediaElementsRef,
+      platformCapabilities: { isAndroid: false },
+    });
+
+    // 残り 0.0417s（30fps の 1 フレーム窓より手前）で ended 済み
+    hook.result.current.renderFrame(2.0, true, true);
+
+    expect(videoElement.play).not.toHaveBeenCalled();
+    expect(videoElement.currentTime).toBeCloseTo(2.041667);
+    // 前フレーム（最後のコマ）を保持し、黒で塗りつぶさない
+    expect(canvasContext.fillRect).not.toHaveBeenCalled();
+  });
+
   it('Android preview は drawable な paused 境界 active video で黒フラッシュせず draw 後に play を要求する', () => {
     const leadVideo = createVideoItem({
       id: 'video-1',

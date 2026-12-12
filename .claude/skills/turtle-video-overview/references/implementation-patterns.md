@@ -1506,6 +1506,7 @@
 - **注意**:
   - 終端ガードを「タイムライン全体の最後」だけに限定すると、途中クリップの切り替わりで同種の黒フレームが再発する
   - クリップ終端ガードは動画の自然終了そのものを止めるのではなく、終端直前の再始動だけを抑止する
+  - **再発（2026-12-12）**: 2026-03-27 の「PC/Android export は途中クリップ終端で hold しない」例外で、書き出し時の動画 -> 画像境界だけこのガードが外れていた。黒または素材の先頭フレームが 1 コマ混入した。→ 13-345
 
 ### 13-67. `OfflineAudioContext` の事前音声プリレンダリングは iOS Safari 専用に閉じる
 
@@ -5764,6 +5765,15 @@ export 終了（成功/失敗/中断）
 - **問題**: 実写 24fps 素材の 60fps 書き出しで 26.9 秒以降（通常速度区間）から `DUP→JUMP→DUP` や最大 4 連続静止（瞬間 15fps 相当）が多発した。WebGL2 信頼度/リスクゲートは未発動（信頼度 0.996〜1.0・危険度 0）であり、真因は 4 点：(1) 60fps 半速ペーシング（1 スロット＝壁時計 33.33ms＝60Hz で rAF ちょうど 2 回）に対し、13-204 の `defer`（1 rAF 見送り）がスロット残り時間を見ずに発動するため、59.94Hz の位相ドリフトや 2 VSync 落ちでスロット後半に入った瞬間に `defer` すると次 rAF が次スロットへ抜けて現在スロットが永久欠落する。(2) たった 1 スロット欠落するとマルチトラックスケジューラが `contiguous=false` で前後の保留補間を全キャンセルし、`exportEngine` が欠落スロットへ次フレームの live canvas を複製するため 3〜4 コマ連続のガタつきへ増幅された。(3) 24fps の 3 コマ周期（`phase=1/3, 2/3`）やスロー再生で同一 `(prevKey, nextKey)` ペアに対し重い動き推定・危険度 6 パスを毎回再実行していた。(4) 60fps 書き出しはオフライン音声必須なのに `processAudioTrack` / `processNarrationClip` がライブ `<audio>`（長尺 BGM 等）を等倍再生し続け、半速タイムラインとのズレが 0.5 秒を超えるたびに `pause→seek→play` を連打していた。
 - **対策**: (1) `canDeferExportCanvasCaptureSlot` を追加し、直近 4 rAF の最大間隔と `slotProgress` から次 rAF がスロット 85% を超える見込みなら `defer` を拒否して即確定する（`resolveExportCanvasCaptureDecision` の任意引数 `canDeferSafely`）。(2) `createExportMultiTrackInterpolationScheduler` に小ギャップ耐性（`1 <= gap <= maxPendingRun`）を追加し、継続中トラックかつスパン上限内なら欠落スロットを仮想 `waiting` エントリ（`isGapFill: true`）として補間対象に含め、`exportFrameInterpolationSession` が本来の 60fps 時刻（`resolveFrameRenderTimeSec`）で遅延再合成してスナップショットリングへ補完する（大ギャップやカット跨ぎは従来どおり解放）。(3) `SizePipeline` に `lastMotionPairKey` を持たせ、`acquireFrame` の新規アップロード時のみ無効化することで、同一ペアの中間フレームでは phase 非依存の動き推定・危険度 6 パスを再利用（Chrome WebGL2 実測で `maxDiff=0` 完全ビット一致、CPU 発行時間 1/5）。(4) `isExporting && exportPacingFactor > 1` では `processAudioTrack` / `processNarrationClip` のライブ `<audio>` を無音・一時停止に固定し、等倍再生とシーク連打を抑止（30fps・通常プレビューは不変更）。
 - **注意**: `estimatedRafIntervalMs` は平均値ではなく直近 4 rAF の最大値を使うこと（平均だと 60Hz→30Hz 急落直後や 16.7ms/33.3ms 交互落ちで defer 欠落が残る）。既存テストの初回 34ms 刻みと整合するため 3 サンプル以上溜まってから適用し、境界待機・backpressure 復帰時は履歴をリセットする。`acquireFrame` でテクスチャを上書きしたときは必ず `lastMotionPairKey = null` に戻すこと。
+
+### 13-345. 書き出しの「動画 -> 画像」切り替え直前に黒、または素材の先頭フレームが 1 コマ混入する（ended 済み動画の play() 巻き戻り）【standard 限定】
+
+- **ファイル**: `src/flavors/standard/preview/previewPlatform.ts`（`shouldHoldVideoFrameAtClipEnd`）、`src/test/standardExportClipEndRewindGuard.test.ts`、`src/test/standardPreviewEngine.test.tsx`
+- **問題**: 動画（素材の長さ 15.0417 秒）→ 画像（フェードアウトあり）を書き出すと、切り替え直前のフレーム #451（15.033 秒）が真っ黒、または鶴亀の絵（素材の 1 コマ目、自動ポスターと同じ絵）になった。プレビューでは起きない。stsz を見ると、このフレームだけ 240KB の P フレームになっている。
+- **原因（詳細ログで確定）**: タイムライン 15.000 秒で `<video>` が `ended`（paused）になる。13-66 のガードは 2026-03-27 の「PC/Android export は途中クリップ終端で hold しない（次が video のときだけ 1 フレーム窓）」例外で外れていた。そのため `canRequestPlay` が `play()` を呼び、ブラウザが position 0 へ巻き戻した（`seeking@15000 currentTime:0`）。続く同期シーク（drift 15 秒）の間に、黒（シーク中）または 0 秒の絵が書き出しスロットに焼き込まれた。
+- **対策**: export 分岐の冒頭（0.2 秒の終端ガード窓内）で `videoEnded` なら、次のクリップの種類によらず `true`（最終フレーム保持）にする。ended でない near-end 判定は従来どおりで、動画 -> 画像では保持せず、動画 -> 動画では半フレーム幅にとどめる（重複コマは増やさない）。export 時刻は壁時計で進むため、この保持で時刻は止まらない。
+- **検証**: ヘッドレスでは再現しない。ウィンドウ表示あり＋BGM ありで、修正前は 1/1 再現（#451=250KB・素材の先頭の絵）。修正後は 3/3 で、#451 が 114〜145B（最後のコマの複製）になり、`ended` 後の seeking/play が 0 件。
+- **注意**: ended 済みの動画へ `play()` や `currentTime` 代入をすると、0 秒へ巻き戻る（peer 側は 13-281 で `!ended` ガード済み）。書き出しのクリップ終端の hold を外す変更をするときは、「ended なら保持」を残すこと。`src/utils/previewPlatform.ts`（凍結レガシー）と、そのテスト「PC/Android export の途中クリップ終端ではフレーム保持を抑止する」は旧挙動のままで、ランタイムは参照しない。
 
 
 
