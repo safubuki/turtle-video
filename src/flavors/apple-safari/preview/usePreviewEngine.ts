@@ -17,6 +17,7 @@ import { captureCaptionFreeSnapshot, createCaptionGlyphCanvas, type CaptionFreeS
 import { resolveMediaBaseScale } from '../../../stores/canvasStore';
 import { resolveMediaScaleFactor, resolveMediaZoomEndpointPreview, type MediaZoomEndpointPreview } from '../../../utils/mediaZoom';
 import { resolveMediaPosition } from '../../../utils/mediaPan';
+import { resolveMediaStretchFactor } from '../../../utils/mediaStretch';
 import {
   normalizeRotation,
   prepareUniformMediaBlurSource,
@@ -1054,6 +1055,8 @@ export function usePreviewEngine({
                 const userPosition = resolveMediaPosition(conf, zoomPreview?.scaleTime ?? localTime);
                 const userX = userPosition.x;
                 const userY = userPosition.y;
+                // 縦横個別のサイズ（画面の横・縦に掛ける。縦横比そのままなら 1・1）
+                const stretch = resolveMediaStretchFactor(conf, zoomPreview?.scaleTime ?? localTime);
                 const rotationDeg = normalizeRotation(conf.rotation);
 
                 // 90/270 度回転では素材の縦横が入れ替わるため fit 計算には回転後寸法を使う。
@@ -1086,6 +1089,10 @@ export function usePreviewEngine({
                 ctx.save();
                 ctx.filter = 'none';
                 ctx.translate(ctx.canvas.width / 2 + userX, ctx.canvas.height / 2 + userY);
+                // 縦横比の変更は回転より前（画面の横・縦）に掛ける。1・1 なら従来の描画と同じ
+                if (stretch.x !== 1 || stretch.y !== 1) {
+                  ctx.scale(stretch.x, stretch.y);
+                }
                 if (rotationDeg !== 0) {
                   ctx.rotate((rotationDeg * Math.PI) / 180);
                 }

@@ -9,7 +9,7 @@
  * apple-safari フレーバーとは物理的に分離されており、このファイルの変更は
  * iOS Safari のプレビューに影響しない。
  */
-import { useCallback, useRef, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 
 import {
   FPS,
@@ -148,6 +148,16 @@ import { createExportFrameProfiler } from '../../../utils/exportFrameProfiler';
 import { resolveMediaBaseScale, resolveMediaFitMode, useCanvasStore } from '../../../stores/canvasStore';
 import { resolveMediaScaleFactor, resolveMediaZoomEndpointPreview, type MediaZoomEndpointPreview } from '../../../utils/mediaZoom';
 import { resolveMediaPosition } from '../../../utils/mediaPan';
+import { resolveMediaStretchFactor } from '../../../utils/mediaStretch';
+import { isBgmRemovalActive } from '../../../utils/voiceIsolationMix';
+import { peekMixedVoiceAudio } from '../../../utils/voiceIsolationService';
+import {
+  ensureVoiceCompanionElement,
+  followVideoElement,
+  getVoiceCompanionId,
+  pauseVoiceCompanionsExcept,
+  removeVoiceCompanions,
+} from './voiceCompanionAudio';
 import { resolveEffectiveGlobalColorAdjust, resolveMediaColorGrade } from '../../../utils/mediaColor';
 import { prepareColorGradedSource } from '../../../utils/mediaColorRenderer';
 import {
@@ -2231,6 +2241,8 @@ export function usePreviewEngine({
     const scaleFactor = resolveMediaScaleFactor(conf, scaleTime);
     // 位置の移動（パン）もズームと同じ時刻・同じ進み方で補間する
     const userPosition = resolveMediaPosition(conf, scaleTime);
+    // 縦横個別のサイズ（画面の横・縦に掛ける。縦横比そのままなら 1・1）
+    const stretch = resolveMediaStretchFactor(conf, scaleTime);
     const rotationDeg = normalizeRotation(conf.rotation);
     // 90/270 度回転では素材の縦横がキャンバス上で入れ替わるため、
     // fit 計算には回転後の実効寸法を渡す（回転しても cover/contain が成立する）。
@@ -2287,6 +2299,10 @@ export function usePreviewEngine({
       );
     } else {
       ctx.translate(ctx.canvas.width / 2 + userPosition.x, ctx.canvas.height / 2 + userPosition.y);
+    }
+    // 縦横比の変更は回転より前（画面の横・縦）に掛ける。1・1 なら従来の描画と同じ
+    if (stretch.x !== 1 || stretch.y !== 1) {
+      ctx.scale(stretch.x, stretch.y);
     }
     if (rotationDeg !== 0) {
       ctx.rotate((rotationDeg * Math.PI) / 180);
@@ -3975,6 +3991,39 @@ export function usePreviewEngine({
           }
         }
 
+        // 背景音の除去: 混ぜ直した音（元の音と同じ時間軸の WAV）を、動画要素に追従する <audio> で鳴らし、
+        // 動画要素の音は 0 にする。混ぜ直しがまだ無い（分離中・失敗）ときは元の音のまま。
+        // 書き出し中は事前レンダリング（OfflineAudioContext）が混ぜ直した音を使うので、ここでは使わない。
+        const usedVoiceCompanionIds = new Set<string>();
+        const applyVoiceCompanionAudio = (
+          clip: MediaItem,
+          videoEl: HTMLVideoElement,
+          desiredVolume: number,
+          shouldPlay: boolean,
+        ): boolean => {
+          if (_isExporting || !isBgmRemovalActive(clip) || !(clip.file instanceof File)) return false;
+          const mix = peekMixedVoiceAudio(clip.file, clip.bgmKeepRatio ?? 1);
+          if (!mix) return false;
+          const companionId = getVoiceCompanionId(clip.id);
+          const companion = ensureVoiceCompanionElement(mediaElementsRef, clip.id, mix.url);
+          usedVoiceCompanionIds.add(companionId);
+          const hasCompanionNode = !!sourceNodesRef.current[companionId]
+            || ensureAudioNodeForElement(companionId, companion);
+          const companionGain = gainNodesRef.current[companionId];
+          const companionVolume = shouldPlay ? Math.max(0, desiredVolume) : 0;
+          if (hasCompanionNode && companionGain && audioCtxRef.current) {
+            companion.muted = false;
+            companion.volume = 1;
+            if (Math.abs(companionGain.gain.value - companionVolume) > 0.01) {
+              companionGain.gain.setTargetAtTime(companionVolume, audioCtxRef.current.currentTime, 0.05);
+            }
+          } else {
+            companion.volume = Math.max(0, Math.min(1, companionVolume));
+          }
+          followVideoElement(companion, videoEl, shouldPlay);
+          return true;
+        };
+
         // タイムライン配列順に処理する（マウント順の Object.keys だと並べ替え後に
         // ディゾルブの描画順が逆転し、前クリップ(peer)が次クリップの上へ被さる）。
         // 配列順なら peer（activeIndex-1）が先に下層へ描かれ、active が上に重なる。
@@ -4549,6 +4598,10 @@ export function usePreviewEngine({
                 if (overlapAudioCrossIn !== null) {
                   vol *= overlapAudioCrossIn;
                 }
+                // 背景音の除去: 混ぜ直した音を鳴らせるなら、動画要素の音は 0 にする
+                if (applyVoiceCompanionAudio(conf, videoMediaEl as HTMLVideoElement, vol, true)) {
+                  vol = 0;
+                }
 
                 if (
                   !hasAudioNode &&
@@ -4590,6 +4643,8 @@ export function usePreviewEngine({
                   }
                 }
               } else {
+                // 停止中も追従用 <audio> の位置をそろえておく（再生開始の頭をそろえる）
+                applyVoiceCompanionAudio(conf, videoMediaEl as HTMLVideoElement, 0, false);
                 applyPreviewAudioOutputState(previewPlatformPolicy, videoMediaEl, {
                   hasAudioNode,
                   desiredVolume: 0,
@@ -4825,6 +4880,10 @@ export function usePreviewEngine({
                     : resolveMediaPlaybackVolume(conf) * splitCompareFrame.fade.alpha)
                   : resolveMediaPlaybackVolume(conf) * overlapAudioCrossOut;
                 if (!isActivePlaying || holdAudioThisFrame) peerVol = 0;
+                // 背景音の除去: 前クリップ・比較の相手も混ぜ直した音で鳴らす（動画要素の音は 0）
+                if (applyVoiceCompanionAudio(conf, peerVideoEl, peerVol, isActivePlaying)) {
+                  peerVol = 0;
+                }
                 if (
                   isComparePeer
                   && !peerHasNode
@@ -4947,6 +5006,8 @@ export function usePreviewEngine({
             }
           }
         });
+        // このフレームで鳴らさなかった追従用 <audio>（非アクティブなカード）を止める
+        pauseVoiceCompanionsExcept(mediaElementsRef, usedVoiceCompanionIds);
 
         if (drawPostMediaOverlaysToCanvas(ctx, {
           time,
@@ -5465,6 +5526,9 @@ export function usePreviewEngine({
       );
     });
   }, [currentTimeRef, isPlayingRef, isSeekPlaybackPreparingRef, isSeekingRef, renderFrame]);
+
+  // 追従用 <audio>（背景音の除去）はエンジンを閉じるときに外す
+  useEffect(() => () => removeVoiceCompanions(mediaElementsRef), [mediaElementsRef]);
 
   const stopAll = useCallback(() => {
     currentExportSessionIdRef.current = null;

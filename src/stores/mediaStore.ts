@@ -74,6 +74,14 @@ import {
   createMediaPanEndpointPatch,
 } from '../utils/mediaPan';
 import {
+  createMediaStartStretchPatch,
+  createMediaStretchHoldPatch,
+  createMediaStretchRangePatch,
+  resolveMediaStretchFactor,
+  resolveMediaStretchRange,
+  type MediaStretch,
+} from '../utils/mediaStretch';
+import {
   createDefaultCompositionPatch,
   createInheritCompositionPatch,
   createMediaMotionEndPatch,
@@ -83,6 +91,7 @@ import {
   type MediaMotionPoint,
 } from '../utils/mediaMotion';
 import { useLogStore } from './logStore';
+import { normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
 
 export type ProjectPosterMode = 'auto' | 'manual';
 
@@ -227,6 +236,11 @@ interface MediaState {
 
   // Transform
   updateScale: (id: string, scale: number) => void;
+  /**
+   * サイズの縦横個別調整（サイズに掛ける横・縦の倍率。1 = 縦横比そのまま）。
+   * 固定表示なら開始・終了を連動し、縦横比が動いていれば開始だけ変える（updateScale と同じ）。
+   */
+  updateStretch: (id: string, patch: Partial<MediaStretch>) => void;
   /** 表示時間全体のズーム方向。none でも直前の量は残す */
   updateZoomDirection: (id: string, direction: MediaZoomDirection) => void;
   /** ズームの到達倍率（1.1〜1.5） */
@@ -279,6 +293,8 @@ interface MediaState {
 
   // Audio
   updateVolume: (id: string, volume: number) => void;
+  /** 背景音を残す割合（0〜1。動画のみ。1 は元の音＝保存しない。UI の「背景音の除去」の強さは 1 − この値） */
+  updateBgmKeepRatio: (id: string, ratio: number) => void;
   toggleMute: (id: string) => void;
   /** 動画の再生速度（0.5〜8.0）。タイムライン尺を再計算する */
   updateVideoPlaybackSpeed: (id: string, speed: VideoPlaybackSpeed) => void;
@@ -496,6 +512,8 @@ export const useMediaStore = create<MediaState>()(
             ...createMediaZoomHoldPatch(source),
             // 続きは前のカードの到達位置から始めて止まる（ズームと同じく末尾で固定）
             ...createMediaPanHoldPatch(source),
+            // 縦横比も末尾の値で固定する
+            ...createMediaStretchHoldPatch(source),
           };
           useLogStore.getState().info('MEDIA', '続きクリップを追加', {
             sourceId: source.id,
@@ -865,6 +883,8 @@ export const useMediaStore = create<MediaState>()(
           const splitScale = resolveMediaScaleFactor(source, localTimeSec);
           const panRange = resolveMediaPanRange(source);
           const splitPosition = resolveMediaPosition(source, localTimeSec);
+          const stretchRange = resolveMediaStretchRange(source);
+          const splitStretch = resolveMediaStretchFactor(source, localTimeSec);
           const makeThumbnail = (trimStart: number, trimEnd: number) => {
             const { thumbnailMode, thumbnailSourceTime } = resolveThumbnailAfterTrimChange({
               mode: source.thumbnailMode ?? 'auto',
@@ -884,6 +904,7 @@ export const useMediaStore = create<MediaState>()(
             ...makeThumbnail(source.trimStart, splitTime),
             ...createMediaZoomRangePatch(range.start, splitScale),
             ...createMediaPanRangePatch(panRange.start, splitPosition),
+            ...createMediaStretchRangePatch(stretchRange.start, splitStretch),
           };
           const second: MediaItem = {
             ...source,
@@ -907,6 +928,7 @@ export const useMediaStore = create<MediaState>()(
             ...makeThumbnail(splitTime, source.trimEnd),
             ...createMediaZoomRangePatch(splitScale, range.end),
             ...createMediaPanRangePatch(splitPosition, panRange.end),
+            ...createMediaStretchRangePatch(splitStretch, stretchRange.end),
           };
           const updated = [...state.mediaItems.slice(0, index), first, second, ...state.mediaItems.slice(index + 1)];
           const totalDuration = calculateTotalDuration(updated);
@@ -942,6 +964,15 @@ export const useMediaStore = create<MediaState>()(
           mediaItems: state.mediaItems.map((item) => {
             if (item.id !== id || item.isLocked || state.isClipsLocked) return item;
             return { ...item, ...createMediaStartScalePatch(item, scale) };
+          }),
+        }));
+      },
+
+      updateStretch: (id, patch) => {
+        set((state) => ({
+          mediaItems: state.mediaItems.map((item) => {
+            if (item.id !== id || item.isLocked || state.isClipsLocked) return item;
+            return { ...item, ...createMediaStartStretchPatch(item, patch) };
           }),
         }));
       },
@@ -1173,14 +1204,28 @@ export const useMediaStore = create<MediaState>()(
           mediaItems: state.mediaItems.map((item) => {
             if (item.id !== id || item.isLocked || state.isClipsLocked) return item;
             if (type === 'scale') {
-              return { ...item, ...createMediaStartScalePatch(item, 1) };
+              // 100%（縦横比そのまま）へ。固定表示なら終了も連動し、動いていれば開始だけ
+              return {
+                ...item,
+                ...createMediaStartScalePatch(item, 1),
+                ...createMediaStartStretchPatch(item, { x: 1, y: 1 }),
+              };
             }
             if (type === 'zoom') {
               const { start } = resolveMediaZoomRange(item);
-              return { ...item, ...createMediaZoomRangePatch(start, start) };
+              const stretchStart = resolveMediaStretchRange(item).start;
+              return {
+                ...item,
+                ...createMediaZoomRangePatch(start, start),
+                ...createMediaStretchRangePatch(stretchStart, stretchStart),
+              };
             }
             if (type === 'zoom-default') {
-              return { ...item, ...createMediaZoomRangePatch(1, 1) };
+              return {
+                ...item,
+                ...createMediaZoomRangePatch(1, 1),
+                ...createMediaStretchRangePatch(undefined, undefined),
+              };
             }
             if (type === 'composition-default') {
               return { ...item, ...createDefaultCompositionPatch() };
@@ -1215,6 +1260,16 @@ export const useMediaStore = create<MediaState>()(
           mediaItems: state.mediaItems.map((item) =>
             item.id === id ? { ...item, volume: clampMediaVolume(volume) } : item
           ),
+        }));
+      },
+
+      updateBgmKeepRatio: (id, ratio) => {
+        const normalized = normalizeBgmKeepRatio(ratio);
+        set((state) => ({
+          mediaItems: state.mediaItems.map((item) => {
+            if (item.id !== id || item.type !== 'video') return item;
+            return { ...item, bgmKeepRatio: normalized >= 1 ? undefined : normalized };
+          }),
         }));
       },
 

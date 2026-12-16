@@ -5777,3 +5777,43 @@ export 終了（成功/失敗/中断）
 
 
 
+
+### 13-346. サイズを縦・横個別にも調整できるようにする（「縦横比を固定」チェック・保存は任意の stretchX/Y と stretchEndX/Y）
+
+- **ファイル**: `src/utils/mediaStretch.ts`（新規・計算の単一ソース）, `src/utils/mediaMotion.ts`（構図に `stretchX/Y`）, `src/components/media/ClipCompositionPanel.tsx`, `ClipItem.tsx`, `ClipsSection.tsx`, `TurtleVideo.tsx`（`handleUpdateMediaStretch`）, `src/stores/mediaStore.ts`（`updateStretch`・分割・続き・リセット）, `src/stores/projectStore.ts` / `src/utils/indexedDB.ts`（保存・読込）, 両 flavor の `usePreviewEngine.ts`, `MiniPreview.tsx`, `ClipThumbnail.tsx`, 変更検知キー（`useAutoSave.ts` / `media.ts` のポスターキー / `androidPreviewCache.ts` / `TurtleVideo.tsx` の停止中再描画キー）, `splitCompare.ts`（自動横位置）, `sectionHelp.ts` / `SectionHelpModal.tsx`（`aspect_lock_chip`）, テスト `mediaStretch.test.ts`（新規）/ `clipMotion.ui` / `mediaMotion` / `projectStoreSave` / `useAutoSave` / `overlayPreviewRefresh`（両 flavor の実 renderFrame）
+- **要望**: サイズは％で縦横一律だった。縦横比を保ったままの従来のサイズ調整に加え、横だけ・縦だけも変えたい。
+- **契約**: サイズ（`scale` / `zoomStartScale` / `zoomEndScale`）は「縦横比を保った大きさ」のまま。縦横を別にするときは、サイズに掛ける**画面の**横・縦の倍率 `stretchX/Y`（開始）と `stretchEndX/Y`（終了。両方あるときだけ）を任意で持つ。未定義＝1（旧データと同じ）。動かすときは画面上の横・縦の大きさ（サイズ×倍率）をそれぞれ線形補間する（縦横比を変えていなければ従来と完全に同じ）。倍率の範囲は 1/12〜12（どのサイズからでも横・縦を 50〜600% に合わせられる）。
+- **描画**: `translate → scale(stretch.x, stretch.y) → rotate → scale(renderScale)`。**回転より前**に掛けるので 90° 回転しても「横」は画面の横。1・1 のときは `ctx.scale` を呼ばず従来の描画列のまま。本プレビュー（standard は書き出し・2 画面も同じ `drawMediaItemVisualToCanvas`）、apple-safari、ミニプレビュー、カードサムネイルの 4 か所すべて同じ順。
+- **UI**: 「サイズ」の見出しに「縦横比を固定」チェック（既定オン・リセットとの間は gap-3）。オンは従来の 1 本（aria「拡大率」）、オフは 1 文字ラベルの「横」「縦」の 2 本（aria「横の拡大率」「縦の拡大率」。画面上の％を表示し、変えるのは倍率だけ＝サイズは保つ）。縦横比を変えたカードは開いたときオフで表示。縦横比を変えたままオンに戻すと、その比率のままサイズで拡大・縮小し、実際の横・縦を注記する。要約・引き継ぎボタン・ミニプレビューは縦横比を変えていれば「横%×縦%」。チェック状態は UI だけ（保存しない）。
+- **操作ごとの扱い**: 動かさないときは `updateStretch`（固定なら両端連動。`updateScale` と同じ）、動かすときは `updateMotionPoint(point, { stretchX })`（選んだ時点だけ）。サイズのくるくる・「100%にリセット」・「100%・中央に戻す」は縦横比も 1 へ。「開始倍率で固定」は開始の縦横比で固定。黒帯除去はサイズだけ（縦横比は保つ）。「画面いっぱいに合わせる（切り抜き）」は元の縦横比が前提なので倍率を 1 に戻してから合わせる。分割は分割地点の倍率、続きコピーは末尾の倍率で固定、通常コピーは複製、引き継ぎは前の素材の最後の倍率も入れる。`setMotionEnd` で倍率を省いた構図は開始の倍率のまま（縦横比だけが勝手に動かない）。縦横比を変えたカードは 2 画面表示の横位置の自動調整をしない。
+- **保存・キー**: 保存・読込は `createMediaStretchStoragePatch`（変えていないカードはキーごと出さない＝旧データと同じ形。壊れた値は 1）。ポスター・Android キャッシュのキーは変えたカードだけ追記し、変えていないカードのキーは従来と同一。
+- **注意**:
+  - 新しい描画経路を足すときは `resolveMediaStretchFactor(item, scaleTime)` を回転より前に掛ける。サイズ（`resolveMediaScaleFactor`）へ倍率を混ぜない（ぼかしの補正・分割・端点の％表示がサイズ基準のため）。
+  - `MediaComposition` を読むと `stretchX/Y` も必ず入る（1 でも）。構図を作り直す処理で倍率を落とすと縦横比が 1 に戻る。
+  - 画像のぼかし（`prepareUniformMediaBlurSource`）はサイズ基準のままで、縦横比を変えるとぼかしも同じ比で伸びる（許容）。
+  - 凍結レガシー（`src/components/turtle-video/usePreviewEngine.ts` / `src/hooks/usePlayback.ts` / `utils/canvas.ts drawMediaCentered`）はランタイム未使用なので対応していない。
+
+### 13-347. サイズ（横・縦も同じ）の −/+ を 1% ずつにし、端数のある値からは整数へそろえる
+
+- **ファイル**: `src/utils/mediaZoom.ts`（`MEDIA_SIZE_STEPPER_STEP` / `resolveMediaSizeStep`）, `src/components/media/ClipCompositionPanel.tsx`, `src/constants/sectionHelp.ts`, `src/test/clipMotion.ui.test.tsx`
+- **要望**: サイズの調整を 1% 単位で行いたい。−/+ が 1 回 2.5% で、狙った値に合わせにくかった。
+- **対策**: サイズ・横・縦の −/+ を 1% ずつにした（aria「拡大率を1増やす」など）。黒帯除去（102.5%）や切り抜き（例 133.3%）のような端数のある値からは、押した向きの整数へそろえる（102.5 で＋なら 103、−なら 102）。その後は 1% 単位で進む。スライダーの目盛り（13-307: 50〜200% は 0.5%）と数値欄の 0.1% 入力は変えない（利用者の選択）。
+- **注意**: 目盛りを全域 1% にすると、50〜200% のバーの長さが約 65% から約 27% に戻って、指で動かすときの細かさが失われる。そのため、−/+ だけを変えた。ヘルプの「−/+ は 0.1% 刻み」は実装（2.5%）と食い違っていたので、「−/+ は 1% ずつ」に直した。
+
+### 13-348. 動画カードの「背景音の除去」（当初「BGM の残し具合」。端末内 AI で声を残して BGM・雑音を減らす）【standard 限定】
+
+- **ファイル**: `src/flavors/standard/voiceIsolation/`（`dfnDsp.ts` libDF の移植 / `dfnModel.ts` onnxruntime-web / `voiceIsolation.worker.ts` / `dfnWorkerEngine.ts`）, `src/utils/voiceIsolationService.ts` / `voiceIsolationMix.ts`, `src/flavors/standard/StandardApp.tsx`（エンジン登録）, `src/flavors/standard/export/exportEngine.ts`, `src/flavors/standard/preview/usePreviewEngine.ts` / `voiceCompanionAudio.ts`, `src/components/media/ClipBgmRemovalField.tsx` / `ClipItem.tsx` / `ClipsSection.tsx` / `TurtleVideo.tsx`, `src/stores/mediaStore.ts`（`updateBgmKeepRatio`）/ `projectStore.ts`, `src/hooks/useAutoSave.ts`, `public/models/deepfilternet3/`, `vite.config.ts`（worker es・実行時キャッシュ）, `scripts/generate-third-party-licenses.mjs`, テスト `dfnDsp` / `voiceIsolation` / `bgmRemoval.ui` / `projectStoreSave`。計画と検証の詳細は `Docs/specs/2026-12-16_bgm-removal.md`。
+- **仕様**: 「音量・再生速度」欄の「背景音の除去」＝除去の強さ 0〜100%（既定 0%＝処理しない・保存しない）。当初は「BGM の残し具合」（100% が元の音）だったが、BGM が主役のように読めるという指摘で名前と向きを改めた。保存値は残す割合 `bgmKeepRatio`（= 1 − 強さ）のままで、UI だけで変換する（`(100 − 強さ) / 100` で丸め誤差を出さない）。グラフの段名も「背景音」。DeepFilterNet3（MIT OR Apache-2.0）で素材ごとに 1 回だけ声を分け、`声 + 残し具合 ×（元 − 声）` で混ぜ直す。保存は任意の `bgmKeepRatio`（0〜1）。分離結果は保存せず、読み込み後に自動で分離し直す。iPhone/iPad には UI を出さない。
+- **方式**: 公式 ONNX 3 つ（enc / erb_dec / df_dec）を onnxruntime-web の WASM 版（1 スレッド）で Worker 実行。STFT・ERB 特徴・正規化・マスク・Deep Filtering・LSNR の段は libDF をオフライン一括処理として移植し、公式 CLI の出力と照合した（合成音で完全一致）。モデルは読み込み時に `dfnStreamingGraph.ts` で書き換え（GRU 5 か所の初期状態を入力・最後の状態を出力に出し、時間方向の Pad 3 か所を Identity に）、`dfnStatefulRunner.ts` が区切り（10 秒）ごとに GRU の状態と直前のフレーム（enc 入力 2・df_dec の c0 4）を次の区切りへ渡す。区切っても通しの計算と完全に同じ（差 0）で、メモリは区切りの長さで決まる。
+- **書き出し**: 事前レンダリングで、カードの音源（`item.file` / `item.url`）を混ぜ直した WAV（元の音と同じ時間軸・48kHz）に差し替えるだけ。速度変更の音程維持キャプチャ・デコード・伸縮・フェード・ディゾルブは既存経路のまま。用意できなければ元の音。
+- **プレビュー**: 混ぜ直した WAV を鳴らす `<audio>` を `mediaElementsRef` の `voice:<id>` に登録し、動画要素の位置・速度・再生/停止を写す。音量・フェードは WebAudio のゲインで掛け、動画要素の音は 0（アクティブ・ディゾルブの前クリップ・2 画面の相手）。使わない分は毎フレーム停止。既存の「すべての media を止める」処理がそのまま効く。書き出し中は使わない。
+- **配布**: 初回利用時だけ WASM 約 14.8MB＋モデル約 8.6MB を読み込む（事前キャッシュに入れず、`.onnx` / `assets/*.wasm` / Worker の JS を CacheFirst の実行時キャッシュへ）。アプリ本体の事前キャッシュの増加は約 15KB。
+- **注意**:
+  - 動画カードの音を扱う経路を新しく足すときは、`isBgmRemovalActive` なら混ぜ直した音（`getMixedVoiceAudio` / `peekMixedVoiceAudio`）を使うこと。元の `item.file` をそのまま使うと BGM が戻る。
+  - 残し具合を変えると混ぜ直した WAV と URL が変わる。操作は編集前停止（`pausePreviewBeforeEdit`）を通し、使わなくなった ObjectURL は `releaseUnusedMixedAudio` で解放する。
+  - onnxruntime-web は LICENSE を同梱しないので、告知は `scripts/third-party-notices/onnxruntime/` の上流原文を使う。版を上げたら同じ版の原文に差し替える。
+  - 既知の制限: 書き出しのライブ音声の予備経路では元の音のまま。波形・音割れ検出・音量揃えは元の音で計算する。
+  - **区切りで音が変わる不具合（2026-12-16 修正）**: 当初はモデルを 15 秒ずつ区切り、前 5 秒を慣らしとして付けて実行していた。GRU の記憶が区切りで途切れるため、15 秒より長い素材は 15 秒以降の約 10 秒が通しの計算と −9〜−15dB 違い、「最後のほうで音が変わる」と感じられた（15.04 秒の素材でも最後の 7 フレームだけ別の区切り）。通しで計算すると 30 秒で約 210MB 使うので、上の書き換えで状態を持ち越す方式にした。区切りに慣らし区間を足して近づける方式へ戻さないこと。ファイル末尾（先読みが 0 になる最後の 30ms）は、話の途中で切っても声の大きさの差が 1dB 以内で問題ない。
+  - **声と BGM・雑音のグラフ（2026-12-16 追加）**: `ClipBgmLevelChart.tsx`（SVG・2 段。灰色＝処理前、色＝処理後）。分離し終えたとき、元の音（モノラル）と声から 0.05 秒ごとの平均二乗 Σv²・Σb²・Σvb（b ＝ 元 − 声）を一度だけ求めて保持する（`computeVoiceIsolationLevels`・`getVoiceIsolationLevels`）。成分は `resolveVoiceNoiseEnergies`: b のうち声と同じ向きの部分 c·v（c = Σvb/Σvv）を「AI が削った声」とみなし、元 = v(1+c) + 雑音、残し具合 k の音 = v(1+k·c) + k·雑音。正解のある合成音で、処理前の声・BGM の推定は平均 0.6dB / 0.3dB 以内、声の削れ量は相関 0.69〜0.79。AI の声が -60dBFS 未満の所は c = 0（声に混じった BGM の漏れが b と同じ形で相関が出るため。入れないと実素材の BGM だけの区間で BGM を声と数えた）、c は 10 まで。最初の版は「取り除いた音」を橙の線で出したが、残し具合を下げるほど線が上がって分かりにくい、声の削れが見えない、という指摘で 2 段に改めた。さらに「説明が長く項目を圧迫する」との指摘で、数値は各段の見出しの右（変化 -3.9dB / ほぼ無音、色で良し悪し）へ移し、凡例は 1 行、注意は声が 6dB 以上下がった所があるときだけ 1 行、グラフを出すときは「減らしています」の文を省いた（詳しい説明はヘルプへ）。プレビューの現在位置は 2 段を通す青い縦線（`resolveVideoSourceTime` で素材の秒へ。倍速・なめらか接続・トリムを反映、カードの範囲外では出さない）。表示はカードの使用範囲（トリム）だけ。モノラルでの近似（混ぜ直しはチャンネルごと）。
+  - **開発サーバーでページが勝手に再読み込みされる（2026-12-16 修正）**: onnxruntime-web は機能を初めて使ったときに Worker の中で初めて読み込まれ、Vite の起動時の走査では見つからない。見つかった時点で「new dependencies optimized: onnxruntime-web/wasm / optimized dependencies changed. reloading」となってページ全体が再読み込みされ、読み込んだ素材が消えた（依存の最適化キャッシュを作り直したあと＝設定・lockfile の変更後や `--force` の後の初回だけなので「まれに」起きる）。`vite.config.ts` の `optimizeDeps.include: ['onnxruntime-web/wasm']` で起動時に最適化する。本番ビルドには関係しない。Worker の中だけで使う依存を足すときは同じ扱いにすること。
+  - Node 環境のテスト（`dfnStreaming.test.ts`、`@vitest-environment node`）で実際のモデルを動かし、区切りの長さ（37 / 120 フレーム）によらず通しの計算と一致することを確かめている。`src/test/setup.ts` の jsdom 向けの置き換えは window があるときだけ行う。アプリの型設定は Node の型を含めないので、テストのファイル読み込みは動的 import と `import.meta.url` で行う。

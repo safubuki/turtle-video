@@ -94,6 +94,16 @@ import { buildGlobalMediaColorKey, buildMediaColorKey, resolveEffectiveGlobalCol
 import { computeClipColorMatchToNeighbor, type ColorMatchDirection } from '../utils/mediaColorSampler';
 import type { ColorSnapshot } from './media/ClipColorPanel';
 import type { MediaComposition, MediaMotionPoint } from '../utils/mediaMotion';
+import { buildMediaStretchKey, type MediaStretch } from '../utils/mediaStretch';
+import { isBgmRemovalActive } from '../utils/voiceIsolationMix';
+import {
+  getMixedAudioKey,
+  getMixedVoiceAudio,
+  getVoiceIsolationFileKey,
+  releaseUnusedMixedAudio,
+  releaseUnusedVoiceTracks,
+  requestVoiceIsolation,
+} from '../utils/voiceIsolationService';
 import { getEndrollDuration } from '../utils/endrollOverlay';
 import {
   buildNarrationCaptionPlan,
@@ -228,6 +238,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   );
   const updateImageDuration = useMediaStore((s) => s.updateImageDuration);
   const updateScale = useMediaStore((s) => s.updateScale);
+  const updateStretch = useMediaStore((s) => s.updateStretch);
+  const updateBgmKeepRatio = useMediaStore((s) => s.updateBgmKeepRatio);
   const updateMotionPoint = useMediaStore((s) => s.updateMotionPoint);
   const setMotionEnd = useMediaStore((s) => s.setMotionEnd);
   const inheritPreviousComposition = useMediaStore((s) => s.inheritPreviousComposition);
@@ -3075,6 +3087,45 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     updateScale(id, val);
   }, [pausePreviewBeforeEdit, updateScale]);
 
+  // --- 背景音の除去（standard の動画カード。値は残す割合）---
+  // 除去の強さごとに混ぜ直した音へ切り替えるので、再生中なら止めてから変える（音の差し替えで途切れないように）
+  const handleUpdateMediaBgmKeepRatio = useCallback((id: string, ratio: number) => {
+    pausePreviewBeforeEdit('update-media-bgm-keep-ratio');
+    updateBgmKeepRatio(id, ratio);
+  }, [pausePreviewBeforeEdit, updateBgmKeepRatio]);
+
+  const handleRetryMediaBgmRemoval = useCallback((id: string) => {
+    const item = useMediaStore.getState().mediaItems.find((candidate) => candidate.id === id);
+    if (item?.file instanceof File) requestVoiceIsolation(item.file);
+  }, []);
+
+  // 背景音の除去を使うカード（読み込み直後も含む）の分離・混ぜ直しを先に始め、使わなくなった音を解放する。
+  // スライダーのドラッグ中は混ぜ直しを作らない（手を止めてから作る）。
+  useEffect(() => {
+    if (appFlavor !== 'standard') return undefined;
+    const timer = window.setTimeout(() => {
+      const activeMixKeys = new Set<string>();
+      const activeFileKeys = new Set<string>();
+      for (const item of mediaItems) {
+        if (item.type !== 'video' || !(item.file instanceof File)) continue;
+        activeFileKeys.add(getVoiceIsolationFileKey(item.file));
+        if (!isBgmRemovalActive(item)) continue;
+        activeMixKeys.add(getMixedAudioKey(item.file, item.bgmKeepRatio ?? 1));
+        void getMixedVoiceAudio(item.file, item.bgmKeepRatio ?? 1);
+      }
+      releaseUnusedMixedAudio(activeMixKeys);
+      releaseUnusedVoiceTracks(activeFileKeys);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [appFlavor, mediaItems]);
+
+  // --- 縦横個別のサイズ（縦横比の変更）---
+  // 動かさないときの横・縦。サイズと同じ編集前停止経路を通す
+  const handleUpdateMediaStretch = useCallback((id: string, patch: Partial<MediaStretch>) => {
+    pausePreviewBeforeEdit('update-media-stretch');
+    updateStretch(id, patch);
+  }, [pausePreviewBeforeEdit, updateStretch]);
+
   // --- サイズ・位置・動き（開始・終了の構図）---
   // ズームの端点編集と同じく編集前停止経路を通す（端点の確認表示は ClipCompositionPanel 側が要求する）
   const handleUpdateMediaMotionPoint = useCallback(
@@ -4469,7 +4520,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   // 端点確認中は背景撮影が待機するため、位置などの調整もここで明示的に描き直す。
   // 確認中のカード・時刻・倍率は保持し、背景撮影の再開や再シークに頼らない。
   const mediaTransformPreviewKey = `${mediaItems
-    .map((item) => `${item.id}:${item.scale}:${item.positionX}:${item.positionY}:${item.rotation ?? ''}:${item.blur ?? ''}:${item.zoomDirection ?? ''}:${item.zoomAmount ?? ''}:${item.zoomStartScale ?? ''}:${item.zoomEndScale ?? ''}:${item.panEndPositionX ?? ''}:${item.panEndPositionY ?? ''}:${buildMediaColorKey(item)}`)
+    .map((item) => `${item.id}:${item.scale}:${item.positionX}:${item.positionY}:${item.rotation ?? ''}:${item.blur ?? ''}:${item.zoomDirection ?? ''}:${item.zoomAmount ?? ''}:${item.zoomStartScale ?? ''}:${item.zoomEndScale ?? ''}:${item.panEndPositionX ?? ''}:${item.panEndPositionY ?? ''}:${buildMediaStretchKey(item)}:${buildMediaColorKey(item)}`)
     .join('|')}|gcolor:${globalColorPreviewKey}|canvas:${canvasWidth}x${canvasHeight}:${aspectRatio}`;
 
   // --- キャプション・ロゴ変更時のプレビュー再描画 ---
@@ -5119,6 +5170,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
               onUpdateImageDuration={handleUpdateImageDuration}
               onSetImageEndFromCurrent={handleSetImageEndFromCurrent}
               onUpdateMediaScale={handleUpdateMediaScale}
+              onUpdateMediaStretch={handleUpdateMediaStretch}
+              onUpdateMediaBgmKeepRatio={handleUpdateMediaBgmKeepRatio}
+              onRetryMediaBgmRemoval={handleRetryMediaBgmRemoval}
               onPreviewMediaZoomEndpoint={handlePreviewMediaZoomEndpoint}
               onPreviewMediaScale={handlePreviewMediaScale}
               zoomEndpointPreview={zoomEndpointPreview}

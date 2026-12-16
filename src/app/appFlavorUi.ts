@@ -16,6 +16,8 @@ export interface AppFlavorUiCapabilities {
   supportsMediaColor: boolean;
   supportsBulkMediaMute: boolean;
   supportsClipAudioSettings: boolean;
+  /** 動画カードの「背景音の除去」（端末内 AI で声を残して BGM・雑音を減らす） */
+  supportsBgmRemoval: boolean;
   supportsWatermark: boolean;
   supportsNarrationCaptionGeneration: boolean;
   supportsVideoTitle: boolean;
@@ -40,6 +42,7 @@ export function getAppFlavorUiCapabilities(appFlavor: AppFlavor): AppFlavorUiCap
     supportsMediaColor: supportsStandardFeatures,
     supportsBulkMediaMute: supportsStandardFeatures,
     supportsClipAudioSettings: supportsStandardFeatures,
+    supportsBgmRemoval: supportsStandardFeatures,
     supportsWatermark: supportsStandardFeatures,
     supportsNarrationCaptionGeneration: supportsStandardFeatures,
     supportsVideoTitle: supportsStandardFeatures,

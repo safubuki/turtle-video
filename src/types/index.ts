@@ -252,6 +252,15 @@ export interface MediaItem {
    */
   panEndPositionX?: number;
   panEndPositionY?: number;
+  /**
+   * サイズの縦横個別調整（縦横比の変更）。サイズ（開始倍率）に掛ける画面の横・縦の倍率。
+   * 未定義は 1（縦横比そのまま・旧データ互換）。計算は `src/utils/mediaStretch.ts`。
+   */
+  stretchX?: number;
+  stretchY?: number;
+  /** 終了時点の横・縦の倍率。両方が有限値のときだけ開始と別の値（未定義は開始と同じ） */
+  stretchEndX?: number;
+  stretchEndY?: number;
   /** 90度単位の時計回り回転（0 / 90 / 180 / 270）。未定義は 0 とみなす（旧データ後方互換） */
   rotation?: number;
   /** クリップ単位のぼかし強度（0〜30px @1080p基準）。未定義は 0（ぼかしなし） */
@@ -310,6 +319,13 @@ export interface MediaItem {
    * 個別音量スライダー値とは独立し、実効音量 = volume × この値。
    */
   audioNormalizeGain?: number;
+  /**
+   * 背景音（BGM・雑音）を残す割合（0〜1。動画のみ・standard 限定）。未定義・1 は処理しない（元の音）。
+   * 1 未満なら端末内 AI で声を分け、`声 + 残す割合 ×（元の音 − 声）` で鳴らす。
+   * UI の「背景音の除去」の強さは 1 − この値（当初の項目名「BGM の残し具合」の名残で、名前は変えていない）。
+   * @see src/utils/voiceIsolationService.ts
+   */
+  bgmKeepRatio?: number;
   /**
    * バッジ文言: `ja` = 「2倍速」、`en` = 「2x」。未定義は ja。
    */

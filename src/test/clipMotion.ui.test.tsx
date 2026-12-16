@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ClipItem from '../components/media/ClipItem';
 import { useCanvasStore } from '../stores/canvasStore';
 import type { MediaItem } from '../types';
-import { MEDIA_SIZE_SLIDER_STOPS } from '../utils/mediaZoom';
+import { MEDIA_SIZE_SLIDER_STOPS, resolveMediaSizeStep } from '../utils/mediaZoom';
 
 /** サイズのスライダーは目盛り番号で動く。その % の目盛り番号を返す */
 const sizeStop = (percent: number) => String(MEDIA_SIZE_SLIDER_STOPS.indexOf(percent));
@@ -66,6 +66,7 @@ function renderItem(overrides: Partial<ComponentProps<typeof ClipItem>> = {}) {
     onUpdateVideoTrim: vi.fn(),
     onUpdateImageDuration: vi.fn(),
     onUpdateScale: vi.fn(),
+    onUpdateStretch: vi.fn(),
     onPreviewZoomEndpoint: vi.fn(),
     onPreviewScale: vi.fn(),
     onUpdateMotionPoint: vi.fn(),
@@ -184,6 +185,127 @@ describe('サイズ・位置・動き: 動かさない（既定）', () => {
   });
 });
 
+describe('サイズの縦横比の固定・横・縦の個別調整', () => {
+  it('既定は「縦横比を固定」で従来どおり 1 本。外すと横・縦の 2 本になり、横だけ・縦だけを変える', () => {
+    const { props } = renderItem({ item: createItem({ scale: 1.2, zoomStartScale: 1.2, zoomEndScale: 1.2 }) });
+    const panel = screen.getByTestId('clip-composition-still-1');
+    const lock = within(panel).getByRole('checkbox', { name: '縦横比を固定' });
+    expect(lock).toBeChecked();
+    expect(within(panel).getByRole('slider', { name: '拡大率' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('slider', { name: '横の拡大率' })).not.toBeInTheDocument();
+    // チェックは「サイズ」の見出しの行（リセットの左）
+    expect(before(within(panel).getByText('サイズ'), lock)).toBe(true);
+    expect(before(lock, within(panel).getByRole('button', { name: 'サイズをリセット' }))).toBe(true);
+
+    fireEvent.click(lock);
+    expect(lock).not.toBeChecked();
+    expect(within(panel).queryByRole('slider', { name: '拡大率' })).not.toBeInTheDocument();
+    const width = within(panel).getByRole('spinbutton', { name: '横の拡大率（数値）' });
+    const height = within(panel).getByRole('spinbutton', { name: '縦の拡大率（数値）' });
+    expect(width).toHaveValue(120);
+    expect(height).toHaveValue(120);
+    // 数値欄の幅はサイズ・位置とそろえる
+    expect(width.style.width).toBe(within(panel).getByRole('spinbutton', { name: '横位置（数値）' }).style.width);
+
+    // 横だけ 180% → サイズ 120% に掛ける倍率 1.5。サイズ自体は変えない
+    fireEvent.change(within(panel).getByRole('slider', { name: '横の拡大率' }), { target: { value: sizeStop(180) } });
+    expect(props.onUpdateStretch).toHaveBeenLastCalledWith({ x: 1.5 });
+    expect(props.onUpdateScale).not.toHaveBeenCalled();
+    expect(props.onPreviewScale).toHaveBeenCalledTimes(1);
+    // 縦だけ 60%
+    fireEvent.focus(height);
+    fireEvent.change(height, { target: { value: '60' } });
+    fireEvent.blur(height);
+    expect(props.onUpdateStretch).toHaveBeenLastCalledWith({ y: 0.5 });
+    expect(props.onUpdateMotionPoint).not.toHaveBeenCalled();
+
+    // サイズのくるくるは縦横比も戻す（ストアの 'scale' リセット）
+    fireEvent.click(within(panel).getByRole('button', { name: 'サイズをリセット' }));
+    expect(props.onResetSetting).toHaveBeenLastCalledWith('scale');
+  });
+
+  it('縦横比を変えたカードは横・縦で開き、固定に戻すとその縦横比のまま拡大・縮小する（実際の横・縦を添える）', () => {
+    const stretched = createItem({ scale: 1, zoomStartScale: 1, zoomEndScale: 1, stretchX: 1.5 });
+    const { props } = renderItem({ item: stretched });
+    const panel = screen.getByTestId('clip-composition-still-1');
+    const lock = within(panel).getByRole('checkbox', { name: '縦横比を固定' });
+    expect(lock).not.toBeChecked();
+    expect(within(panel).getByRole('spinbutton', { name: '横の拡大率（数値）' })).toHaveValue(150);
+    expect(within(panel).getByRole('spinbutton', { name: '縦の拡大率（数値）' })).toHaveValue(100);
+
+    fireEvent.click(lock);
+    expect(within(panel).getByRole('spinbutton', { name: '拡大率（数値）' })).toHaveValue(100);
+    expect(screen.getByTestId('clip-aspect-summary-still-1')).toHaveTextContent('横150%・縦100%（この縦横比のまま拡大・縮小）');
+    fireEvent.change(within(panel).getByRole('slider', { name: '拡大率' }), { target: { value: sizeStop(200) } });
+    expect(props.onUpdateScale).toHaveBeenLastCalledWith(2);
+    expect(props.onUpdateStretch).not.toHaveBeenCalled();
+  });
+
+  it('縦横比を変えていないカードには実際の横・縦の注記を出さない。横・縦の倍率を渡さない画面ではチェックを出さない', () => {
+    renderItem({ onUpdateStretch: undefined });
+    const panel = screen.getByTestId('clip-composition-still-1');
+    expect(within(panel).queryByRole('checkbox', { name: '縦横比を固定' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('clip-aspect-summary-still-1')).not.toBeInTheDocument();
+  });
+
+  it('動かすときは選んだ時点の横・縦だけを変え、要約・引き継ぎは「横%×縦%」で示す', () => {
+    const item = createItem({
+      scale: 1, zoomStartScale: 1, zoomEndScale: 2, zoomDirection: 'in',
+      stretchEndX: 1.5, stretchEndY: 1,
+    });
+    const onInheritComposition = vi.fn();
+    const { props } = renderItem({
+      item,
+      zoomPreviewEndpoint: 'end',
+      onInheritComposition,
+      previousComposition: { scale: 1, x: 0, y: 0, stretchX: 1.2, stretchY: 1 },
+    });
+    expect(screen.getByTestId('clip-motion-summary-still-1'))
+      .toHaveTextContent('開始 100%・横0%・縦0% → 終了 300%×200%・横0%・縦0%');
+    expect(screen.getByRole('button', { name: /前の素材の最後の構図を引き継ぐ（120%×100%・横0%・縦0%）/ })).toBeInTheDocument();
+    const panel = screen.getByTestId('clip-composition-still-1');
+    // 縦横比が動いているカードは横・縦で開く。終了（末尾）の値を表示する
+    expect(within(panel).getByRole('spinbutton', { name: '横の拡大率（数値）' })).toHaveValue(300);
+    expect(within(panel).getByRole('spinbutton', { name: '縦の拡大率（数値）' })).toHaveValue(200);
+    // 終了の縦だけ 300% → 終了のサイズ 200% に掛ける倍率 1.5
+    fireEvent.change(within(panel).getByRole('slider', { name: '縦の拡大率' }), { target: { value: sizeStop(300) } });
+    expect(props.onUpdateMotionPoint).toHaveBeenLastCalledWith('end', { stretchY: 1.5 });
+    expect(props.onPreviewZoomEndpoint).toHaveBeenLastCalledWith('end');
+    expect(props.onUpdateStretch).not.toHaveBeenCalled();
+  });
+});
+
+describe('サイズの −/+ は 1% ずつ', () => {
+  it('1% ずつ増減し、端数のある値（黒帯除去 102.5% など）からは押した向きの整数へそろえる', () => {
+    expect(resolveMediaSizeStep(100, 1)).toBe(101);
+    expect(resolveMediaSizeStep(100, -1)).toBe(99);
+    expect(resolveMediaSizeStep(102.5, 1)).toBe(103);
+    expect(resolveMediaSizeStep(102.5, -1)).toBe(102);
+    expect(resolveMediaSizeStep(133.3, 1)).toBe(134);
+    expect(resolveMediaSizeStep(157.4, -1)).toBe(157);
+
+    const { props, rerender } = renderItem();
+    fireEvent.click(screen.getByRole('button', { name: '拡大率を1増やす' }));
+    expect(props.onUpdateScale).toHaveBeenLastCalledWith(1.01);
+    fireEvent.click(screen.getByRole('button', { name: '拡大率を1減らす' }));
+    expect(props.onUpdateScale).toHaveBeenLastCalledWith(0.99);
+    // 黒帯除去（102.5%）から＋で 103%、−で 102%
+    rerender(<ClipItem {...props} item={createItem({ scale: 1.025, zoomStartScale: 1.025, zoomEndScale: 1.025 })} />);
+    fireEvent.click(screen.getByRole('button', { name: '拡大率を1増やす' }));
+    expect(props.onUpdateScale).toHaveBeenLastCalledWith(1.03);
+    fireEvent.click(screen.getByRole('button', { name: '拡大率を1減らす' }));
+    expect(props.onUpdateScale).toHaveBeenLastCalledWith(1.02);
+  });
+
+  it('縦横比の固定を外した横・縦も 1% ずつ（横 150% から＋で 151%）', () => {
+    const { props } = renderItem({ item: createItem({ scale: 1, zoomStartScale: 1, zoomEndScale: 1, stretchX: 1.5 }) });
+    fireEvent.click(screen.getByRole('button', { name: '横の拡大率を1増やす' }));
+    expect(props.onUpdateStretch).toHaveBeenLastCalledWith({ x: 1.51 });
+    fireEvent.click(screen.getByRole('button', { name: '縦の拡大率を1減らす' }));
+    expect(props.onUpdateStretch).toHaveBeenLastCalledWith({ y: 0.99 });
+  });
+});
+
 describe('サイズのスライダーの細かさと数値欄の幅（13-307）', () => {
   it('50〜200% にバーの長さを多く割り当て、数値は 0.1% 単位のまま。数値欄は 157.4 が切れない幅', () => {
     const stops = MEDIA_SIZE_SLIDER_STOPS;
@@ -254,13 +376,14 @@ describe('サイズ・位置・動き: 動かす', () => {
     expect(screen.getByRole('button', { name: '終了（末尾）' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('spinbutton', { name: '拡大率（数値）' })).toHaveValue(182);
     fireEvent.click(screen.getByRole('button', { name: 'サイズをリセット' }));
-    expect(props.onUpdateMotionPoint).toHaveBeenLastCalledWith('end', { scale: 1.4 });
+    // サイズのくるくるは縦横比も戻す（終了なら開始と同じ）
+    expect(props.onUpdateMotionPoint).toHaveBeenLastCalledWith('end', { scale: 1.4, stretchX: 1, stretchY: 1 });
     fireEvent.click(screen.getByRole('button', { name: '位置をリセット' }));
     expect(props.onUpdateMotionPoint).toHaveBeenLastCalledWith('end', { x: 0, y: 0 });
 
     fireEvent.click(screen.getByRole('button', { name: '開始（先頭）' }));
     fireEvent.click(screen.getByRole('button', { name: 'サイズをリセット' }));
-    expect(props.onUpdateMotionPoint).toHaveBeenLastCalledWith('start', { scale: 1 });
+    expect(props.onUpdateMotionPoint).toHaveBeenLastCalledWith('start', { scale: 1, stretchX: 1, stretchY: 1 });
 
   });
 
@@ -273,7 +396,7 @@ describe('サイズ・位置・動き: 動かす', () => {
     rerender(<ClipItem {...props} item={createItem({ scale: 1, zoomStartScale: 1, zoomEndScale: 1 })} />);
     expect(screen.getByRole('button', { name: '動かさない' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: '動かす' }));
-    expect(props.onSetMotionEnd).toHaveBeenLastCalledWith({ scale: 1.5, x: 200, y: 0 });
+    expect(props.onSetMotionEnd).toHaveBeenLastCalledWith({ scale: 1.5, x: 200, y: 0, stretchX: 1, stretchY: 1 });
   });
 
   it('前の素材の最後の構図を引き継げ、ロック中は動きの操作もできない', () => {

@@ -49,6 +49,7 @@ import {
 import { appleSafariSaveRuntime } from '../../flavors/apple-safari/appleSafariSaveRuntime';
 import { standardSaveRuntime } from '../../flavors/standard/standardSaveRuntime';
 import { resolveMediaPosition } from '../../utils/mediaPan';
+import { resolveMediaStretchFactor } from '../../utils/mediaStretch';
 import { createMediaZoomRangePatch, resolveMediaScaleFactor } from '../../utils/mediaZoom';
 
 const defaultCaptionSettings: CaptionSettings = {
@@ -249,6 +250,58 @@ describe('projectStore save behavior', () => {
       for (const [i, original] of items.entries()) {
         for (const t of [0, original.duration / 2, original.duration]) {
           expect(resolveMediaPosition(loaded!.mediaItems[i], t)).toEqual(resolveMediaPosition(original, t));
+        }
+      }
+    }
+  });
+
+  it('BGM の残し具合を手動保存/自動保存して復元し、1（元の音）・画像・不正値は保存しない', async () => {
+    const items = [
+      { ...createMediaItem('talk.mp4'), bgmKeepRatio: 0.3 },
+      { ...createMediaItem('mute-bgm.mp4'), bgmKeepRatio: 0 },
+      { ...createMediaItem('plain.mp4'), bgmKeepRatio: 1 },
+      { ...createMediaItem('photo.png', 'image'), bgmKeepRatio: 0.2 },
+    ];
+    for (const mode of ['manual', 'auto'] as const) {
+      const save = mode === 'manual' ? useProjectStore.getState().saveProjectManual : useProjectStore.getState().saveProjectAuto;
+      await save(items, false, null, false, [], false, [], defaultCaptionSettings, false);
+      const saved = mocks.saveProject.mock.calls[mocks.saveProject.mock.calls.length - 1][0] as ProjectData;
+      expect(saved.mediaItems.map((m) => m.bgmKeepRatio)).toEqual([0.3, 0, undefined, undefined]);
+      expect('bgmKeepRatio' in saved.mediaItems[2]).toBe(false);
+      // 壊れた値（範囲外）は読み込みで 0〜1 に収める
+      const broken = { ...saved, mediaItems: saved.mediaItems.map((m, i) => (i === 0 ? { ...m, bgmKeepRatio: -5 } : m)) };
+      mocks.loadProject.mockResolvedValueOnce(broken);
+      const loaded = await useProjectStore.getState().loadProjectFromSlot(mode);
+      expect(loaded!.mediaItems.map((m) => m.bgmKeepRatio)).toEqual([0, 0, undefined, undefined]);
+    }
+  });
+
+  it('縦横個別のサイズを手動保存/自動保存して復元し、縦横比そのまま・壊れた値は何も保存しない', async () => {
+    const items = [
+      { ...createMediaItem('stretch.mp4'), ...createMediaZoomRangePatch(1.2, 1.2), stretchX: 1.5, stretchY: 0.8 },
+      // 縦横比が動く（開始 100%×100% → 終了 200%×100%）
+      { ...createMediaItem('moving.mp4'), stretchEndX: 2, stretchEndY: 1 },
+      { ...createMediaItem('plain.png', 'image'), ...createMediaZoomRangePatch(1.3, 1.3) },
+      // 負の倍率・片方だけの終了は縦横比そのまま
+      { ...createMediaItem('broken.png', 'image'), stretchX: -1, stretchEndX: 3 },
+    ];
+    for (const mode of ['manual', 'auto'] as const) {
+      const save = mode === 'manual' ? useProjectStore.getState().saveProjectManual : useProjectStore.getState().saveProjectAuto;
+      await save(items, false, null, false, [], false, [], defaultCaptionSettings, false);
+      const saved = mocks.saveProject.mock.calls[mocks.saveProject.mock.calls.length - 1][0] as ProjectData;
+      expect(saved.mediaItems[0]).toMatchObject({ stretchX: 1.5, stretchY: 0.8 });
+      expect(saved.mediaItems[0].stretchEndX).toBeUndefined();
+      expect(saved.mediaItems[1]).toMatchObject({ stretchEndX: 2, stretchEndY: 1 });
+      for (const key of ['stretchX', 'stretchY', 'stretchEndX', 'stretchEndY'] as const) {
+        // 変えていないカードは旧データと同じ形（キー自体を持たない）
+        expect(key in saved.mediaItems[2]).toBe(false);
+        expect(key in saved.mediaItems[3]).toBe(false);
+      }
+      mocks.loadProject.mockResolvedValueOnce(saved);
+      const loaded = await useProjectStore.getState().loadProjectFromSlot(mode);
+      for (const [i, original] of items.entries()) {
+        for (const t of [0, original.duration / 2, original.duration]) {
+          expect(resolveMediaStretchFactor(loaded!.mediaItems[i], t)).toEqual(resolveMediaStretchFactor(original, t));
         }
       }
     }

@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -11,6 +11,24 @@ const projectLicenseFile = join(distDir, 'LICENSE.txt');
 // These tools contribute generated browser code or CSS without appearing as
 // node_modules sources in the final JavaScript source maps.
 const generatedCodePackages = ['tailwindcss', 'vite', 'vite-plugin-pwa'];
+// ライセンスファイルを同梱していない npm パッケージの告知（上流リポジトリの同じ版から取得して保存したもの）。
+// onnxruntime-web の WASM には上流の第三者ライブラリも含まれるので ThirdPartyNotices も載せる。
+const onnxruntimeNoticeDir = join(projectRoot, 'scripts', 'third-party-notices', 'onnxruntime');
+const packageNoticeFallbacks = {
+  'onnxruntime-web': { dir: onnxruntimeNoticeDir, files: ['LICENSE', 'ThirdPartyNotices.txt'] },
+  'onnxruntime-common': { dir: onnxruntimeNoticeDir, files: ['LICENSE'] },
+};
+// npm パッケージ以外に同梱する第三者の成果物（静的ファイルのモデル・移植したソース）。
+// ソースマップからは見つからないので、ここで明示して告知を載せる。
+const bundledNonPackageNotices = [
+  {
+    name: 'DeepFilterNet3 (model files in public/models/deepfilternet3, and the signal processing ported from libDF in src/flavors/standard/voiceIsolation/dfnDsp.ts)',
+    source: 'https://github.com/Rikorose/DeepFilterNet',
+    license: 'MIT OR Apache-2.0',
+    dir: join(projectRoot, 'public', 'models', 'deepfilternet3'),
+    files: ['LICENSE-MIT', 'LICENSE-APACHE'],
+  },
+];
 
 function listSourceMaps(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -76,10 +94,15 @@ const packages = [...packageDirs].map((packageDir) => {
     throw new Error(`Package license metadata is incomplete: ${manifestPath}`);
   }
 
-  const noticeFiles = readdirSync(packageDir)
+  let noticeFiles = readdirSync(packageDir)
     .filter((name) => /^(?:licen[cs]e|copying|notice)(?:[._-].*)?$/i.test(name))
     .filter((name) => statSync(join(packageDir, name)).isFile())
-    .sort();
+    .sort()
+    .map((name) => join(packageDir, name));
+  const fallback = packageNoticeFallbacks[manifest.name];
+  if (noticeFiles.length === 0 && fallback) {
+    noticeFiles = fallback.files.map((name) => join(fallback.dir, name)).filter((path) => existsSync(path));
+  }
   if (noticeFiles.length === 0) {
     throw new Error(`No license or notice file found for ${manifest.name}@${manifest.version}: ${packageDir}`);
   }
@@ -99,15 +122,31 @@ const sections = [
   'The Turtle Video project license is included separately as LICENSE.txt.',
   '',
   `Packages: ${packages.length}`,
+  `Other bundled components: ${bundledNonPackageNotices.length}`,
 ];
 
 for (const { packageDir, manifest, noticeFiles } of packages) {
   sections.push('', '='.repeat(78));
   sections.push(`${manifest.name}@${manifest.version}`);
   sections.push(`Declared license: ${manifest.license}`);
-  for (const name of noticeFiles) {
+  for (const path of noticeFiles) {
+    sections.push('', `--- ${basename(path)} ---`);
+    sections.push(readFileSync(path, 'utf8').trimEnd());
+  }
+}
+
+for (const notice of bundledNonPackageNotices) {
+  sections.push('', '='.repeat(78));
+  sections.push(notice.name);
+  sections.push(`Source: ${notice.source}`);
+  sections.push(`Declared license: ${notice.license}`);
+  for (const name of notice.files) {
+    const path = join(notice.dir, name);
+    if (!existsSync(path)) {
+      throw new Error(`License file is missing for ${notice.name}: ${path}`);
+    }
     sections.push('', `--- ${name} ---`);
-    sections.push(readFileSync(join(packageDir, name), 'utf8').trimEnd());
+    sections.push(readFileSync(path, 'utf8').trimEnd());
   }
 }
 

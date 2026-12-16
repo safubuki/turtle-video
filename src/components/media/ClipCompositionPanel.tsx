@@ -6,6 +6,10 @@
  * 横・縦＝移動の開始）が 2 か所に出ていた。ここでは**サイズ・横・縦の 1 組のスライダー**で、
  * 「動かさない」なら全体の構図を、「動かす」なら選んだ時点（開始＝先頭／終了＝末尾）の構図を編集する。
  * 保存形式・描画は従来のズーム（zoomStart/EndScale）と移動（positionX/Y・panEndPositionX/Y）のまま。
+ *
+ * サイズは「縦横比を固定」（既定）なら従来どおり 1 本のスライダー。固定を外すと横・縦の 2 本になり、
+ * 横だけ・縦だけの大きさを変えられる（サイズに掛ける横・縦の倍率 stretchX/Y。mediaStretch.ts）。
+ * 縦横比を変えたまま固定に戻すと、その縦横比を保ったままサイズで拡大・縮小する。
  */
 import React, { useEffect, useState } from 'react';
 import { Maximize2, Move, MoveDiagonal, RotateCcw, RotateCw, ZoomIn } from 'lucide-react';
@@ -34,9 +38,11 @@ import {
 import {
   MAX_MEDIA_ZOOM_SCALE,
   MEDIA_SIZE_SLIDER_STOPS,
+  MEDIA_SIZE_STEPPER_STEP,
   MIN_MEDIA_ZOOM_SCALE,
   mediaPercentToScale,
   mediaScaleToPercent,
+  resolveMediaSizeStep,
   type MediaTransformResetKind,
 } from '../../utils/mediaZoom';
 import {
@@ -45,6 +51,11 @@ import {
   type MediaComposition,
   type MediaMotionPoint,
 } from '../../utils/mediaMotion';
+import {
+  isMediaStretched,
+  resolveMediaAxisSize,
+  type MediaStretch,
+} from '../../utils/mediaStretch';
 
 /** 黒帯除去で使うサイズ（102.5%） */
 const BLACK_BAR_REMOVAL_SCALE = 1.025;
@@ -61,6 +72,8 @@ export interface ClipCompositionPanelProps {
   previewEndpoint?: MediaMotionPoint;
   /** 動かさないときのサイズ（開始・終了が連動） */
   onUpdateScale: (value: number) => void;
+  /** 動かさないときの縦横個別のサイズ（サイズに掛ける横・縦の倍率）。未指定なら縦横比の固定を外せない */
+  onUpdateStretch?: (patch: Partial<MediaStretch>) => void;
   /** 動かさないときの横・縦（px） */
   onUpdatePosition: (axis: 'x' | 'y', value: string) => void;
   /** 動かすときに、選んだ時点の構図だけを変える */
@@ -99,6 +112,13 @@ const SPACER_LABEL = COMPACT_SPACER_LABEL;
 
 const sliderClass = 'flex-1 min-w-0 accent-blue-400 h-1 bg-gray-600 rounded appearance-none disabled:opacity-50';
 
+/** 100.0% どうしの丸め誤差を「縦横比そのまま」とみなす幅 */
+const STRETCH_EPSILON = 1e-6;
+
+const isUniformStretch = (point: MediaComposition): boolean => (
+  Math.abs((point.stretchX ?? 1) - 1) < STRETCH_EPSILON && Math.abs((point.stretchY ?? 1) - 1) < STRETCH_EPSILON
+);
+
 const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
   item: v,
   isDisabled,
@@ -108,6 +128,7 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
   currentLocalTime,
   previewEndpoint,
   onUpdateScale,
+  onUpdateStretch,
   onUpdatePosition,
   onUpdateMotionPoint,
   onSetMotionEnd,
@@ -125,6 +146,10 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
   const [editPoint, setEditPoint] = useState<MediaMotionPoint>(previewEndpoint ?? 'start');
   // 「動かさない」に戻したときの終了。もう一度「動かす」にしたら戻す
   const [savedEnd, setSavedEnd] = useState<MediaComposition | null>(null);
+  // 縦横比を固定（既定）。縦横比を変えてあるカードは、開いたときに横・縦を個別に表示する
+  const canStretch = Boolean(onUpdateStretch);
+  const [isAspectLocked, setIsAspectLocked] = useState(() => !isMediaStretched(v));
+  const showAxisSize = canStretch && !isAspectLocked;
 
   useEffect(() => {
     if (isMoving) setIsMotionOn(true);
@@ -136,11 +161,21 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
   const motionMode = canMove && isMotionOn;
   const range = resolveMediaMotionRange(v);
   const shown = motionMode ? range[editPoint] : range.start;
-  const toDisplay = (point: MediaComposition) => ({
-    size: mediaScaleToPercent(point.scale),
-    x: roundCenterOrigin(fromCenterPixels(point.x, canvasWidth, 'x')),
-    y: roundCenterOrigin(fromCenterPixels(point.y, canvasHeight, 'y')),
-  });
+  const toDisplay = (point: MediaComposition) => {
+    const size = mediaScaleToPercent(point.scale);
+    const axis = resolveMediaAxisSize(point.scale, { x: point.stretchX, y: point.stretchY });
+    const width = mediaScaleToPercent(axis.x);
+    const height = mediaScaleToPercent(axis.y);
+    return {
+      size,
+      width,
+      height,
+      // 縦横比を変えていれば「横%×縦%」、そのままなら従来どおり 1 つの%
+      sizeText: isUniformStretch(point) ? `${size}%` : `${width}%×${height}%`,
+      x: roundCenterOrigin(fromCenterPixels(point.x, canvasWidth, 'x')),
+      y: roundCenterOrigin(fromCenterPixels(point.y, canvasHeight, 'y')),
+    };
+  };
   const shownDisplay = toDisplay(shown);
   const miniPreviewTime = motionMode
     ? (editPoint === 'start' ? 0 : v.duration)
@@ -165,6 +200,17 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
     onPreviewScale?.();
   };
 
+  // 縦横比の固定を外したときの横・縦（画面上の大きさ％）。サイズは変えず、サイズに掛ける倍率だけを変える
+  const handleAxisSize = (axis: 'x' | 'y', percent: number) => {
+    const stretch = mediaPercentToScale(percent) / shown.scale;
+    if (motionMode) {
+      updatePoint(axis === 'x' ? { stretchX: stretch } : { stretchY: stretch });
+      return;
+    }
+    onUpdateStretch?.(axis === 'x' ? { x: stretch } : { y: stretch });
+    onPreviewScale?.();
+  };
+
   const handleAxis = (axis: 'x' | 'y', percent: number) => {
     const px = toCenterPixels(percent, axis === 'x' ? canvasWidth : canvasHeight, axis);
     if (motionMode) {
@@ -174,9 +220,12 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
     onUpdatePosition(axis, String(px));
   };
 
+  // サイズのくるくるは縦横比も戻す（開始なら 100%・縦横比そのまま、終了なら開始と同じ）
   const resetSize = () => {
     if (motionMode) {
-      updatePoint({ scale: editPoint === 'start' ? 1 : range.start.scale });
+      updatePoint(editPoint === 'start'
+        ? { scale: 1, stretchX: 1, stretchY: 1 }
+        : { scale: range.start.scale, stretchX: range.start.stretchX ?? 1, stretchY: range.start.stretchY ?? 1 });
       return;
     }
     onResetSetting('scale');
@@ -227,14 +276,17 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
       })
     : null;
   const coverFillPercent = coverFillScale !== null ? mediaScaleToPercent(coverFillScale) : null;
-  const isCoverFilled = coverFillScale !== null && Math.abs(shown.scale - coverFillScale) < 0.015;
+  // 切り抜き倍率は元の縦横比が前提なので、縦横比を変えていれば元へ戻してから合わせる
+  const isShownUniform = isUniformStretch(shown);
+  const isCoverFilled = coverFillScale !== null && Math.abs(shown.scale - coverFillScale) < 0.015 && isShownUniform;
   const applyCoverFill = () => {
     if (coverFillScale === null) return;
     if (motionMode) {
-      updatePoint({ scale: coverFillScale });
+      updatePoint({ scale: coverFillScale, stretchX: 1, stretchY: 1 });
       return;
     }
     onUpdateScale(coverFillScale);
+    if (!isShownUniform) onUpdateStretch?.({ x: 1, y: 1 });
     onPreviewScale?.();
   };
 
@@ -254,6 +306,7 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
 
   const resetAll = () => {
     onResetSetting('composition-default');
+    setIsAspectLocked(true);
     setIsMotionOn(false);
     setSavedEnd(null);
     setEditPoint('start');
@@ -311,40 +364,92 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
         </button>
       )}
 
-      {/* サイズ（見出しの右端にリセット。値は数値欄に出ているので見出しには出さない） */}
+      {/* サイズ（見出しの右端にリセット。値は数値欄に出ているので見出しには出さない）。
+          「縦横比を固定」を外すと横・縦の 2 本になり、横だけ・縦だけの大きさを変えられる */}
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center justify-between text-[10px] text-gray-400 md:text-xs">
           <span className="flex items-center gap-1">
             <ZoomIn className="w-3 h-3" aria-hidden="true" /> サイズ
           </span>
-          <button
-            type="button"
-            onClick={resetSize}
-            disabled={isDisabled}
-            title={motionMode && editPoint === 'end' ? '開始と同じサイズにする' : '100%へ戻す'}
-            aria-label="サイズをリセット"
-            className={resetIconClass}
-          >
-            <RotateCcw className="w-3 h-3" />
-          </button>
+          {/* チェックとリセットの押し間違いを避けるため、間を広めに空ける */}
+          <div className="flex items-center gap-3">
+            {canStretch && (
+              <label
+                className={`-my-1 flex h-7 items-center gap-1 px-1 transition hover:text-white ${isDisabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}`}
+                title="外すと横・縦の大きさを別々に変えられます"
+              >
+                <input
+                  type="checkbox"
+                  checked={isAspectLocked}
+                  onChange={(e) => setIsAspectLocked(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-blue-500"
+                  disabled={isDisabled}
+                  data-testid={`clip-aspect-lock-${v.id}`}
+                />
+                <span>縦横比を固定</span>
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={resetSize}
+              disabled={isDisabled}
+              title={motionMode && editPoint === 'end' ? '開始と同じサイズにする' : '100%へ戻す'}
+              aria-label="サイズをリセット"
+              className={resetIconClass}
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          </div>
         </div>
-        <NumericSliderField
-          ariaLabel="拡大率"
-          label={SPACER_LABEL}
-          labelClassName={axisLabelClass}
-          min={mediaScaleToPercent(MIN_MEDIA_ZOOM_SCALE)}
-          max={mediaScaleToPercent(MAX_MEDIA_ZOOM_SCALE)}
-          step={0.1}
-          stepperStep={2.5}
-          sliderStops={MEDIA_SIZE_SLIDER_STOPS}
-          value={shownDisplay.size}
-          onChange={handleSize}
-          onInputFocus={motionMode ? () => onPreviewEndpoint?.(editPoint) : onPreviewScale}
-          unit="%"
-          inputWidthChars={POSITION_INPUT_WIDTH_CHARS}
-          disabled={isDisabled}
-          sliderClassName={sliderClass}
-        />
+        {showAxisSize ? (
+          (['x', 'y'] as const).map((axis) => (
+            <NumericSliderField
+              key={axis}
+              label={axis === 'x' ? '横' : '縦'}
+              labelClassName={axisLabelClass}
+              className={axis === 'y' ? COMPACT_AXIS_SECOND_ROW_CLASS : ''}
+              ariaLabel={axis === 'x' ? '横の拡大率' : '縦の拡大率'}
+              min={mediaScaleToPercent(MIN_MEDIA_ZOOM_SCALE)}
+              max={mediaScaleToPercent(MAX_MEDIA_ZOOM_SCALE)}
+              step={0.1}
+              stepperStep={MEDIA_SIZE_STEPPER_STEP}
+              resolveStep={resolveMediaSizeStep}
+              sliderStops={MEDIA_SIZE_SLIDER_STOPS}
+              value={axis === 'x' ? shownDisplay.width : shownDisplay.height}
+              onChange={(percent) => handleAxisSize(axis, percent)}
+              onInputFocus={motionMode ? () => onPreviewEndpoint?.(editPoint) : onPreviewScale}
+              unit="%"
+              inputWidthChars={POSITION_INPUT_WIDTH_CHARS}
+              disabled={isDisabled}
+              sliderClassName={sliderClass}
+            />
+          ))
+        ) : (
+          <NumericSliderField
+            ariaLabel="拡大率"
+            label={SPACER_LABEL}
+            labelClassName={axisLabelClass}
+            min={mediaScaleToPercent(MIN_MEDIA_ZOOM_SCALE)}
+            max={mediaScaleToPercent(MAX_MEDIA_ZOOM_SCALE)}
+            step={0.1}
+            stepperStep={MEDIA_SIZE_STEPPER_STEP}
+            resolveStep={resolveMediaSizeStep}
+            sliderStops={MEDIA_SIZE_SLIDER_STOPS}
+            value={shownDisplay.size}
+            onChange={handleSize}
+            onInputFocus={motionMode ? () => onPreviewEndpoint?.(editPoint) : onPreviewScale}
+            unit="%"
+            inputWidthChars={POSITION_INPUT_WIDTH_CHARS}
+            disabled={isDisabled}
+            sliderClassName={sliderClass}
+          />
+        )}
+        {/* 縦横比を変えたまま固定しているときは、実際の横・縦の大きさを添える */}
+        {!showAxisSize && !isShownUniform && (
+          <p className="pl-5 text-[10px] leading-snug text-gray-400 md:text-xs" data-testid={`clip-aspect-summary-${v.id}`}>
+            横{shownDisplay.width}%・縦{shownDisplay.height}%（この縦横比のまま拡大・縮小）
+          </p>
+        )}
       </div>
 
       {/* 位置: 横・縦をまとめ、見出し 1 行＋1 文字ラベルの 2 行で詰める。くるくるは横・縦をまとめて戻す */}
@@ -444,7 +549,7 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
               </div>
               <p className="text-xs text-gray-200" aria-live="polite" data-testid={`clip-motion-summary-${v.id}`}>
                 {isMoving
-                  ? `開始 ${startDisplay.size}%・横${startDisplay.x}%・縦${startDisplay.y}% → 終了 ${endDisplay.size}%・横${endDisplay.x}%・縦${endDisplay.y}%`
+                  ? `開始 ${startDisplay.sizeText}・横${startDisplay.x}%・縦${startDisplay.y}% → 終了 ${endDisplay.sizeText}・横${endDisplay.x}%・縦${endDisplay.y}%`
                   : 'まだ動きません。「終了（末尾）」を選んで、上のサイズや位置を変えてください。'}
               </p>
             </div>
@@ -466,7 +571,7 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
             : '前の素材の最後の構図で、このカードを表示します'}
           className="min-h-11 w-full rounded-lg border border-blue-700 bg-blue-900/30 px-2.5 text-xs leading-snug text-blue-200 hover:bg-blue-900/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40 md:text-sm"
         >
-          前の素材の最後の構図を引き継ぐ（{previousDisplay.size}%・横{previousDisplay.x}%・縦{previousDisplay.y}%）
+          前の素材の最後の構図を引き継ぐ（{previousDisplay.sizeText}・横{previousDisplay.x}%・縦{previousDisplay.y}%）
         </button>
       )}
 
@@ -474,7 +579,7 @@ const ClipCompositionPanel: React.FC<ClipCompositionPanelProps> = ({
         type="button"
         onClick={resetAll}
         disabled={isDisabled}
-        title="サイズを100%・位置を中央に戻し、動きを止めます"
+        title="サイズを100%（縦横比もそのまま）・位置を中央に戻し、動きを止めます"
         className="inline-flex min-h-9 items-center gap-1 rounded px-1 text-xs text-gray-400 transition-colors hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-30 motion-reduce:transition-none"
       >
         <RotateCcw className="h-3 w-3" aria-hidden="true" />

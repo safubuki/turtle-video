@@ -74,6 +74,7 @@ import {
   normalizeVideoPlaybackSpeed,
   normalizeSpeedRampDuration,
   resolveSpeedBadgePresetPosition,
+  resolveVideoSourceTime,
   resolveVideoSpeedRampForItem,
   SPEED_RAMP_MIN_SPEED_DIFF,
   type SpeedBadgePositionPreset,
@@ -84,7 +85,11 @@ import {
   type MediaTransformResetKind,
 } from '../../utils/mediaZoom';
 import type { MediaComposition, MediaMotionPoint } from '../../utils/mediaMotion';
+import { resolveMediaStretchFactor, type MediaStretch } from '../../utils/mediaStretch';
 import ClipCompositionPanel from './ClipCompositionPanel';
+import ClipBgmRemovalField from './ClipBgmRemovalField';
+import type { VoiceIsolationStatus } from '../../utils/voiceIsolationService';
+import type { VoiceIsolationLevels } from '../../utils/voiceIsolationMix';
 import ClipColorPanel, { type ColorSnapshot } from './ClipColorPanel';
 import { hasMediaColorSettings } from '../../utils/mediaColor';
 
@@ -118,6 +123,8 @@ export interface ClipItemProps {
   /** プレビュー現在位置をこの画像の表示終了へ反映 */
   onSetImageEndFromCurrent?: () => void;
   onUpdateScale: (value: string | number) => void;
+  /** 動かさないときの縦横個別のサイズ（サイズに掛ける横・縦の倍率）。未指定なら縦横比の固定を外せない */
+  onUpdateStretch?: (patch: Partial<MediaStretch>) => void;
   /** @deprecated 旧ズーム欄の方向ボタン。「サイズ・位置・動き」へ統合したため使わない（互換のため残す） */
   onUpdateZoomDirection?: (direction: MediaZoomDirection) => void;
   /** @deprecated 旧ズーム量。使わない（互換のため残す） */
@@ -155,6 +162,14 @@ export interface ClipItemProps {
   onResetSetting: (type: MediaTransformResetKind) => void;
   onUpdateVolume: (value: number) => void;
   onToggleMute: () => void;
+  /** 背景音の除去（残す割合 0〜1 で受け渡す。standard の動画のみ。未指定なら欄を出さない） */
+  onUpdateBgmKeepRatio?: (ratio: number) => void;
+  /** 声の分離の状態（背景音の除去を使っているとき） */
+  bgmRemovalStatus?: VoiceIsolationStatus;
+  /** 分離に失敗したときのやり直し */
+  onRetryBgmRemoval?: () => void;
+  /** 分離し終えた素材の音の大きさ（BGM の減り具合のグラフ用） */
+  bgmRemovalLevels?: VoiceIsolationLevels | null;
   /** 一括音量が有効なときは個別スライダーを無効化する */
   bulkVolumeEnabled?: boolean;
   onUpdatePlaybackSpeed?: (speed: VideoPlaybackSpeed) => void;
@@ -303,6 +318,7 @@ const ClipItem: React.FC<ClipItemProps> = ({
   onUpdateImageDuration,
   onSetImageEndFromCurrent,
   onUpdateScale,
+  onUpdateStretch,
   onPreviewZoomEndpoint,
   onPreviewScale,
   zoomPreviewEndpoint,
@@ -324,6 +340,10 @@ const ClipItem: React.FC<ClipItemProps> = ({
   onResetSetting,
   onUpdateVolume,
   onToggleMute,
+  onUpdateBgmKeepRatio,
+  bgmRemovalStatus,
+  onRetryBgmRemoval,
+  bgmRemovalLevels,
   bulkVolumeEnabled = false,
   onUpdatePlaybackSpeed,
   onUpdateShowSpeedBadge,
@@ -434,6 +454,17 @@ const ClipItem: React.FC<ClipItemProps> = ({
     Math.max(0, currentTime - timelineRange.start),
     Math.max(0, v.duration),
   );
+  // 背景音の除去のグラフに出す現在位置（素材の秒。速度・なめらか接続・トリムを反映）。カードの範囲外なら出さない
+  const bgmCursorSourceSec = v.type === 'video'
+    && currentTime >= timelineRange.start
+    && currentTime <= timelineRange.end
+    ? resolveVideoSourceTime({
+      trimStart: v.trimStart || 0,
+      localTime: currentTime - timelineRange.start,
+      playbackSpeed: v.playbackSpeed,
+      speedRamp,
+    })
+    : null;
   const handleBlur = useCallback((val: number) => onUpdateBlur?.(val), [onUpdateBlur]);
   const handleImageDuration = useCallback((val: number) => onUpdateImageDuration(String(val)), [onUpdateImageDuration]);
   const handleVolume = useCallback((val: number) => onUpdateVolume(val), [onUpdateVolume]);
@@ -518,6 +549,8 @@ const ClipItem: React.FC<ClipItemProps> = ({
   const thumbnailRangeEnd = v.type === 'video'
     ? (v.trimEnd > v.trimStart ? v.trimEnd : (v.originalDuration > 0 ? v.originalDuration : undefined))
     : undefined;
+  // サムネイルは先頭の構図（サイズと同じく開始時点の縦横比）
+  const thumbnailStretch = resolveMediaStretchFactor(v, 0);
   // 分割点などが 1/100 秒（例 13.38）のとき、見出しだけ 0.1 秒へ丸めると
   // トリミング欄の 13.38 と食い違って見えるため、0.1 秒で表せない値は 1/100 秒で出す。
   const rangeLabel = `${formatClipCompactClock(timelineRange.start)}–${formatClipCompactClock(timelineRange.end)}`;
@@ -545,6 +578,8 @@ const ClipItem: React.FC<ClipItemProps> = ({
               file={v.file}
               type={v.type}
               scale={resolveMediaScaleFactor(v, 0)}
+              stretchX={thumbnailStretch.x}
+              stretchY={thumbnailStretch.y}
               positionX={v.positionX}
               positionY={v.positionY}
               rotation={v.rotation}
@@ -828,6 +863,7 @@ const ClipItem: React.FC<ClipItemProps> = ({
             currentLocalTime={clipLocalTime}
             previewEndpoint={zoomPreviewEndpoint}
             onUpdateScale={onUpdateScale}
+            onUpdateStretch={onUpdateStretch}
             onUpdatePosition={onUpdatePosition}
             onUpdateMotionPoint={onUpdateMotionPoint}
             onSetMotionEnd={onSetMotionEnd}
@@ -1020,6 +1056,23 @@ const ClipItem: React.FC<ClipItemProps> = ({
               </div>
             )}
             </div>
+            {onUpdateBgmKeepRatio && (
+              <div className="border-t border-gray-700/50 pt-2">
+                <ClipBgmRemovalField
+                  itemId={v.id}
+                  bgmKeepRatio={v.bgmKeepRatio}
+                  status={bgmRemovalStatus}
+                  disabled={isDisabled || v.isMuted}
+                  onChange={onUpdateBgmKeepRatio}
+                  onRetry={onRetryBgmRemoval}
+                  inputWidthChars={AUDIO_SPEED_INPUT_WIDTH_CHARS}
+                  levels={bgmRemovalLevels}
+                  rangeStartSec={v.trimStart || 0}
+                  rangeEndSec={v.trimEnd > v.trimStart ? v.trimEnd : v.originalDuration}
+                  currentSourceSec={bgmCursorSourceSec}
+                />
+              </div>
+            )}
             {onUpdatePlaybackSpeed && (
             <div className="space-y-2 border-t border-gray-700/50 pt-2">
               <div className="flex flex-col gap-0.5">

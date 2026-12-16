@@ -19,6 +19,7 @@ import { resolveEffectiveGlobalColorAdjust, resolveMediaColorGrade } from '../..
 import { prepareColorGradedSource } from '../../utils/mediaColorRenderer';
 import { resolveMediaScaleFactor, mediaScaleToPercent } from '../../utils/mediaZoom';
 import { resolveMediaPosition } from '../../utils/mediaPan';
+import { isMediaStretched, resolveMediaAxisSize, resolveMediaStretchFactor } from '../../utils/mediaStretch';
 import { isVideoHeldByBackgroundCapture } from '../../utils/backgroundCaptureVideoHold';
 
 interface MiniPreviewProps {
@@ -147,8 +148,12 @@ const MiniPreview: React.FC<MiniPreviewProps> = ({ item, mediaElement, localTime
       const userX = currentPosition.x * previewRatio;
       const userY = currentPosition.y * previewRatio;
 
-      // 中心基準で移動・回転・スケール（メインプレビューと同じ順序）
+      // 中心基準で移動・縦横比・回転・スケール（メインプレビューと同じ順序）
       ctx.translate(miniCanvasWidth / 2 + userX, miniCanvasHeight / 2 + userY);
+      const stretch = resolveMediaStretchFactor(currentItem, localTimeRef.current);
+      if (stretch.x !== 1 || stretch.y !== 1) {
+        ctx.scale(stretch.x, stretch.y);
+      }
       if (rotationDeg !== 0) {
         ctx.rotate((rotationDeg * Math.PI) / 180);
       }
@@ -295,7 +300,14 @@ const MiniPreview: React.FC<MiniPreviewProps> = ({ item, mediaElement, localTime
   //   requestAnimationFrame(() => renderFrame(true));
   // }, [item.scale, item.positionX, item.positionY, renderFrame]);
 
-  const zoomPercent = mediaScaleToPercent(resolveMediaScaleFactor(item, localTime));
+  const displayScale = resolveMediaScaleFactor(item, localTime);
+  // 縦横比を変えていれば「横%×縦%」、そのままなら従来どおり 1 つの%
+  const axisSize = isMediaStretched(item)
+    ? resolveMediaAxisSize(displayScale, resolveMediaStretchFactor(item, localTime))
+    : null;
+  const zoomLabel = axisSize
+    ? `${mediaScaleToPercent(axisSize.x)}%×${mediaScaleToPercent(axisSize.y)}%`
+    : `${mediaScaleToPercent(displayScale)}%`;
   // 移動（パン）中はその時刻の位置を出す（ズームの拡大率と同じ時刻）
   const displayPosition = resolveMediaPosition(item, localTime);
 
@@ -319,7 +331,7 @@ const MiniPreview: React.FC<MiniPreviewProps> = ({ item, mediaElement, localTime
         {/* トランスフォーム情報オーバーレイ */}
         <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-2 py-1 text-[10px] text-gray-300 flex justify-between">
           <span>
-            拡大率: {zoomPercent}%
+            拡大率: {zoomLabel}
           </span>
           {/* 位置は px の生値。中央原点 % への変換で端数が出るため整数へ丸めて表示する
               （保存値は丸めない。あくまで表示上の見やすさのため） */}

@@ -34,6 +34,7 @@ import {
 
 import { MEDIA_VOLUME_MAX } from './mediaVolume';
 import { buildMediaColorKey } from './mediaColor';
+import { buildMediaStretchKey, isMediaStretched } from './mediaStretch';
 /**
  * ID生成用カウンター（同一ミリ秒内での重複を防止）
  */
@@ -762,7 +763,8 @@ export function buildAutoProjectPosterContentKey(
     | 'blur'
     | 'playbackSpeed'
     | 'transitionToNext'
-  > & Partial<Pick<MediaItem, 'splitCompareToNext' | 'panEndPositionX' | 'panEndPositionY' | 'colorAdjust' | 'colorMatch'>>>,
+  > & Partial<Pick<MediaItem, 'splitCompareToNext' | 'panEndPositionX' | 'panEndPositionY' | 'colorAdjust' | 'colorMatch'
+    | 'stretchX' | 'stretchY' | 'stretchEndX' | 'stretchEndY'>>>,
   totalDuration: number,
   aspectRatio: string,
   globalColorKey: string = '',
@@ -794,6 +796,8 @@ export function buildAutoProjectPosterContentKey(
       buildMediaColorKey(item),
       item.playbackSpeed ?? 1,
       transitionKey,
+      // 縦横個別のサイズ（変えていないカードは従来と同じキー）
+      ...(isMediaStretched(item) ? [`st:${buildMediaStretchKey(item)}`] : []),
     ].join(':');
   });
   const baseKey = `${aspectRatio}|${durationKey}|first-frame|${itemKeys.join('|')}`;

@@ -69,6 +69,8 @@ import {
   resolveExportClipSpeedAudio,
   resolveExportSpeedAudioStrategy,
 } from '../../../utils/audioTimeStretch';
+import { isBgmRemovalActive } from '../../../utils/voiceIsolationMix';
+import { getMixedVoiceAudio } from '../../../utils/voiceIsolationService';
 import {
   resolveVideoEncoderConfig,
   buildBaselineVideoEncoderConfig,
@@ -810,8 +812,23 @@ async function offlineRenderAudio(
         ? Math.min(playbackSpeed, ...speedRamp.steps.map((step) => step.speed))
         : playbackSpeed;
       const speedAudioStrategy = resolveExportSpeedAudioStrategy(playbackSpeed, speedRamp);
+      // 背景音の除去: 声を分けて混ぜ直した音（元の音と同じ時間軸の WAV）を、このカードの音として使う。
+      // 速度・トリム・フェード・ディゾルブは元の音と同じ経路のまま。用意できなければ元の音（null）。
+      const bgmMixedAudio = isBgmRemovalActive(item) && item.file instanceof File
+        ? await getMixedVoiceAudio(item.file, item.bgmKeepRatio ?? 1)
+        : null;
+      if (signal.aborted) return null;
+      if (isBgmRemovalActive(item)) {
+        log.info('RENDER', '[DIAG-SCHED] 背景音の除去', {
+          fileName: item.file instanceof File ? item.file.name : '(not File)',
+          bgmKeepRatio: item.bgmKeepRatio,
+          usedVoiceMix: Boolean(bgmMixedAudio),
+        });
+      }
+      const audioFile = bgmMixedAudio?.file ?? item.file;
+      const audioUrl = bgmMixedAudio?.url ?? item.url;
       const canCaptureSpeedAudio =
-        playSourceDuration > 0 && item.file instanceof File && speedAudioStrategy !== 'source';
+        playSourceDuration > 0 && audioFile instanceof File && speedAudioStrategy !== 'source';
 
       // 非等倍: プレビューと同じ preservesPitch キャプチャ。
       // スローは参照 PCM で先頭遅延だけ切る。失敗時は WSOLA。
@@ -825,8 +842,8 @@ async function offlineRenderAudio(
         capture: async () => {
           if (!canCaptureSpeedAudio) return null;
           return capturePitchPreservedSpeedAudio({
-            file: item.file as File,
-            url: item.url,
+            file: audioFile as File,
+            url: audioUrl,
             trimStart: item.trimStart || 0,
             sourceDurationSec: playSourceDuration,
             speed: playbackSpeed,
@@ -851,8 +868,8 @@ async function offlineRenderAudio(
             applied: false,
           };
           const decoded = await decodeAudio(
-            item.file,
-            item.url,
+            audioFile,
+            audioUrl,
             extract.originalDurationSec,
             range,
           );

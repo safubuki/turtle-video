@@ -923,6 +923,98 @@ describe.each([
 describe.each([
   ['standard', usePreviewEngine, usePreviewSeekController, false],
   ['apple-safari', useAppleSafariPreviewEngine, useAppleSafariPreviewSeekController, true],
+] as const)('%s: 縦横個別のサイズを本プレビューへ描く', (_flavor, useEngine, useSeek, isIosSafari) => {
+  it('画面の横・縦の倍率を回転より前に掛け、縦横比そのままの時点では余分な倍率を掛けない', async () => {
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      disconnect() {}
+    });
+    const image = document.createElement('img');
+    Object.defineProperties(image, {
+      naturalWidth: { value: 1280 }, naturalHeight: { value: 720 }, complete: { value: true },
+    });
+    const ops: string[] = [];
+    let mainCanvasRef: { current: HTMLCanvasElement | null } | null = null;
+    const contexts = new Map<HTMLCanvasElement, CanvasRenderingContext2D>();
+    const baseContext = document.createElement('canvas').getContext('2d')!;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      if (!contexts.has(this)) {
+        // アロー関数は this をそのまま使える（本プレビューの canvas だけを記録する）
+        const isMain = () => this === mainCanvasRef?.current;
+        contexts.set(this, {
+          ...baseContext, canvas: this, strokeRect: vi.fn(),
+          translate: vi.fn(() => { if (isMain()) ops.push('translate'); }),
+          rotate: vi.fn((angle: number) => { if (isMain()) ops.push(`rotate:${angle.toFixed(3)}`); }),
+          scale: vi.fn((x: number, y: number) => { if (isMain()) ops.push(`scale:${x.toFixed(4)},${y.toFixed(4)}`); }),
+          drawImage: vi.fn((source: unknown) => { if (isMain() && source === image) ops.push('draw'); }),
+          getImageData: () => ({ data: new Uint8ClampedArray([255, 255, 255, 255]) }),
+        } as unknown as CanvasRenderingContext2D);
+      }
+      return contexts.get(this)!;
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,existing');
+    // 開始 100%（縦横比そのまま）→ 終了 サイズ 200%・横 ×1.5（画面上 300%×200%）。90° 回転
+    const source: MediaItem = {
+      id: 'image-stretch', type: 'image', file: new File(['x'], 'image.png'), url: 'blob:image-stretch',
+      duration: 5, originalDuration: 5, trimStart: 0, trimEnd: 5, scale: 1,
+      zoomDirection: 'in', zoomStartScale: 1, zoomEndScale: 2,
+      stretchEndX: 1.5, stretchEndY: 1, rotation: 90,
+      positionX: 0, positionY: 0,
+      volume: 1, isMuted: false, fadeIn: false, fadeOut: false,
+      fadeInDuration: 1, fadeOutDuration: 1, isLocked: false, isTransformOpen: false,
+    };
+    useMediaStore.setState({
+      mediaItems: [source], totalDuration: 5, isClipsLocked: false,
+      projectPosterMode: 'manual', projectPosterDataUrl: 'data:image/jpeg;base64,existing',
+    });
+    useUIStore.setState({ currentTime: 2 });
+    const capabilities = { ...createCapabilities(), isAndroid: !isIosSafari, isIosSafari };
+    const runtime = createPreviewRuntime(capabilities);
+    runtime.usePreviewEngine = (params) => {
+      params.mediaElementsRef.current[source.id] = image;
+      mainCanvasRef = params.canvasRef;
+      return useEngine(params);
+    };
+    runtime.usePreviewSeekController = useSeek;
+    renderApp(runtime);
+    fireEvent.click(screen.getByRole('button', { name: 'サイズ・位置・動き' }));
+    /** 最後に素材を描いたときの、位置合わせ（translate）から描画までの変形 */
+    const lastDrawTransform = () => {
+      const drawIndex = ops.lastIndexOf('draw');
+      const translateIndex = ops.lastIndexOf('translate', drawIndex);
+      return drawIndex < 0 || translateIndex < 0 ? [] : ops.slice(translateIndex + 1, drawIndex);
+    };
+    const expectTransform = async (stretch: [number, number] | null, zoom: number) => {
+      await waitFor(() => {
+        const canvas = mainCanvasRef!.current!;
+        // 90° 回転なので fit は回転後の寸法（720×1280）で求める
+        const fit = Math.min(canvas.width / 720, canvas.height / 1280);
+        const uniform = `scale:${(zoom * fit).toFixed(4)},${(zoom * fit).toFixed(4)}`;
+        expect(lastDrawTransform()).toEqual([
+          ...(stretch ? [`scale:${stretch[0].toFixed(4)},${stretch[1].toFixed(4)}`] : []),
+          `rotate:${(Math.PI / 2).toFixed(3)}`,
+          uniform,
+        ]);
+      });
+    };
+
+    fireEvent.click(screen.getByRole('button', { name: '終了（末尾）' }));
+    await expectTransform([1.5, 1], 2);
+    fireEvent.click(screen.getByRole('button', { name: '開始（先頭）' }));
+    await expectTransform(null, 1);
+
+    // 開始の縦を 50% へ（縦横比の固定は外れている）。先頭を確認しながら描き直す
+    fireEvent.change(screen.getByRole('spinbutton', { name: '縦の拡大率（数値）' }), { target: { value: '50' } });
+    fireEvent.blur(screen.getByRole('spinbutton', { name: '縦の拡大率（数値）' }));
+    expect(useMediaStore.getState().mediaItems[0]).toMatchObject({ stretchY: 0.5, stretchEndX: 1.5, stretchEndY: 1 });
+    await expectTransform([1, 0.5], 1);
+    expect(useUIStore.getState().isPlaying).toBe(false);
+  });
+});
+
+describe.each([
+  ['standard', usePreviewEngine, usePreviewSeekController, false],
+  ['apple-safari', useAppleSafariPreviewEngine, useAppleSafariPreviewSeekController, true],
 ] as const)('%s: 動画の末尾確認で移動の終了位置を変えても前の絵を重ねない', (_flavor, useEngine, useSeek, isIosSafari) => {
   it('末尾の前フレーム保持中でも、描き直しは黒で塗ってから描く', async () => {
     vi.stubGlobal('IntersectionObserver', class {

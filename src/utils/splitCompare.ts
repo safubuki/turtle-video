@@ -24,6 +24,7 @@
  * （プレビューと書き出しで同じ描画 = WYSIWYG）。
  */
 import { normalizeVideoPlaybackSpeed } from './playbackSpeed';
+import { isMediaStretched } from './mediaStretch';
 import type {
   MediaItem,
   SplitCompareMatchDurationRestore,
@@ -522,7 +523,7 @@ export function isSplitCompareDiagonalOffsetWanted(
 
 type AutoOffsetItem = Pick<MediaItem, 'positionX' | 'positionY' | 'scale' | 'isLocked'>
   & Partial<Pick<MediaItem, 'rotation' | 'zoomDirection' | 'zoomStartScale' | 'zoomEndScale'
-    | 'panEndPositionX' | 'panEndPositionY'>>;
+    | 'panEndPositionX' | 'panEndPositionY' | 'stretchX' | 'stretchY' | 'stretchEndX' | 'stretchEndY'>>;
 
 /** 拡大・縦位置・ズームを触っていない（横位置だけを見る前提の）カードか */
 function hasUntouchedTransform(item: AutoOffsetItem): boolean {
@@ -534,7 +535,9 @@ function hasUntouchedTransform(item: AutoOffsetItem): boolean {
     && Math.abs(item.positionY || 0) < 0.5
     && !hasZoom
     // 位置の移動（パン）を設定したカードは利用者が位置を決めているので自動調整しない
-    && !(Number.isFinite(item.panEndPositionX) && Number.isFinite(item.panEndPositionY));
+    && !(Number.isFinite(item.panEndPositionX) && Number.isFinite(item.panEndPositionY))
+    // 縦横比を変えたカードも利用者がサイズを決めているので自動調整しない
+    && !isMediaStretched(item);
 }
 
 /**

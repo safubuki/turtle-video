@@ -37,6 +37,20 @@ export const MEDIA_SIZE_SLIDER_STOPS: readonly number[] = (() => {
   return stops;
 })();
 
+/** 「サイズ」（横・縦も同じ）の −/+ 1 回の増減（%） */
+export const MEDIA_SIZE_STEPPER_STEP = 1;
+
+/**
+ * サイズの −/+ の次の値（%）。1% ずつ増減し、黒帯除去（102.5%）や切り抜き（例 133.3%）のような
+ * 端数のある値からは、押した向きの整数へそろえる（102.5 で＋なら 103、−なら 102）。
+ * 以降は 1% 単位のまま進む。数値欄の 0.1% 入力・スライダーの目盛りは変えない。
+ */
+export function resolveMediaSizeStep(fromPercent: number, direction: 1 | -1): number {
+  const rounded = Math.round(fromPercent);
+  if (Math.abs(fromPercent - rounded) < 1e-6) return rounded + direction * MEDIA_SIZE_STEPPER_STEP;
+  return direction > 0 ? Math.ceil(fromPercent) : Math.floor(fromPercent);
+}
+
 export type MediaTransformResetKind = 'scale' | 'x' | 'y' | 'rotation' | 'blur' | 'zoom' | 'zoom-default' | 'pan'
   /** サイズ 100%・中央・動きなし（「サイズ・位置・動き」の「100%・中央に戻す」） */
   | 'composition-default';

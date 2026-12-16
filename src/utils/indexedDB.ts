@@ -93,6 +93,12 @@ export interface SerializedMediaItem {
   /** 位置の移動（パン）の終了位置（px）。両方あるときだけ移動。旧データには無い */
   panEndPositionX?: number;
   panEndPositionY?: number;
+  /** サイズの縦横個別調整（サイズに掛ける横・縦の倍率）。旧データには無い＝縦横比そのまま */
+  stretchX?: number;
+  stretchY?: number;
+  /** 終了時点の横・縦の倍率。両方あるときだけ開始と別の値 */
+  stretchEndX?: number;
+  stretchEndY?: number;
   /** 90度単位の時計回り回転（0 / 90 / 180 / 270）。旧データには存在しないため任意 */
   rotation?: number;
   /** クリップ単位のぼかし強度（0〜30px @1080p基準）。旧データには存在しないため任意 */
@@ -132,6 +138,8 @@ export interface SerializedMediaItem {
   audioNormalizeEnabled?: boolean;
   /** 音量揃えゲイン（任意・旧データは 1） */
   audioNormalizeGain?: number;
+  /** 背景音を残す割合（0〜1。UI の「背景音の除去」の強さは 1 − この値。任意・旧データは無し＝元の音） */
+  bgmKeepRatio?: number;
   /** バッジ文言 ja | en（任意・旧データは ja） */
   speedBadgeLabelStyle?: 'ja' | 'en';
   /** バッジ位置 X%（任意） */

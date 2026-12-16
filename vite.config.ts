@@ -41,7 +41,25 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // 声の分離の Worker（onnxruntime-web を含む）は、使う人だけが読み込む（実行時キャッシュ）
+        globIgnores: ['**/assets/voiceIsolation.worker-*.js'],
         runtimeCaching: [
+          {
+            // 「BGM の残し具合」の AI モデル（約 8.6MB）と実行環境（WASM）。事前キャッシュには入れず、
+            // 初めて使ったときに保存して、次からはオフラインでも使えるようにする。
+            urlPattern: /\/(?:models\/deepfilternet3\/.+\.onnx|assets\/.+\.wasm|assets\/voiceIsolation\.worker-.+\.js)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'voice-isolation-model-cache',
+              expiration: {
+                maxEntries: 12,
+                maxAgeSeconds: 60 * 60 * 24 * 365, // 1年
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
@@ -62,6 +80,16 @@ export default defineConfig({
   ],
   // GitHub Pages用のベースパス設定
   base: '/turtle-video/',
+  // 声の分離の Worker は onnxruntime-web（import.meta.url を使う ES モジュール）を含むため ES 形式で出す
+  worker: {
+    format: 'es',
+  },
+  // 開発サーバー: onnxruntime-web は「背景音の除去」を初めて使ったときに Worker の中で初めて読み込まれるため、
+  // 起動時の依存関係の走査で見つからない。見つかった時点で Vite が依存を最適化し直してページ全体を再読み込みし、
+  // 読み込んだ素材が消えていた。起動時に最適化しておく（本番ビルドには関係しない）。
+  optimizeDeps: {
+    include: ['onnxruntime-web/wasm'],
+  },
   server: {
     port: 3000,
     open: true,

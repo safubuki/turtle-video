@@ -52,6 +52,11 @@ README とアプリ内ヘルプには、外部へ改変版を配布する場合�
 
 告知ファイルやライセンス情報が見つからない場合、スクリプトはビルドを失敗させる。2026-09-27 の検証ビルドでは、第三者 **17 パッケージ**分を生成した。この数は依存更新やビルド内容で変わる。`dist/` は生成物であり、GitHub Pages のワークフローは `npm ci` → `npm run build` → `dist/` をアップロードする。アプリ内ヘルプの「ライセンス」から両ファイルにリンクする。
 
+2026-12-16 の追加（BGM 除去機能）:
+
+- ライセンスファイルを同梱していない npm パッケージ（`onnxruntime-web` / `onnxruntime-common`）は、上流の同じ版から取得した原文（`scripts/third-party-notices/onnxruntime/` の `LICENSE` と、WASM に含まれる第三者ライブラリの `ThirdPartyNotices.txt`）を使う。
+- npm 以外の同梱物（DeepFilterNet3 の公式モデル `public/models/deepfilternet3/` と、libDF から移植した信号処理）は、スクリプト内の一覧から告知を出す。告知ファイルには `Other bundled components: N` の行が付く。このビルドでは 18 パッケージ＋同梱物 1 件。
+
 当初提示された `license-checker-rseidelsohn --files ... --out ...` の例では、`--files` は個別ファイルのコピー、`--out` はレポート出力であり、それだけで単一の全文告知ファイルが完成するわけではない。また `--production` だけでは PWA の生成コードなどを見落とし得る。今回の方式も自動検出の範囲に限界があるため、ツール導入やファイル生成をもって「完全にクリア」とは判定しない。
 
 ## 5. 残る確認範囲と今後必要なこと

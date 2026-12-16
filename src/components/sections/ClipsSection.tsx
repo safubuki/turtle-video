@@ -36,6 +36,9 @@ import {
   type MediaComposition,
   type MediaMotionPoint,
 } from '../../utils/mediaMotion';
+import type { MediaStretch } from '../../utils/mediaStretch';
+import { getVoiceIsolationLevels, getVoiceIsolationStatus } from '../../utils/voiceIsolationService';
+import { useVoiceIsolationVersion } from '../../hooks/useVoiceIsolationVersion';
 import {
   normalizeSpeedRampDuration,
   normalizeVideoPlaybackSpeed,
@@ -607,6 +610,8 @@ interface ClipsSectionProps {
   onUpdateImageDuration: (id: string, value: string) => void;
   onSetImageEndFromCurrent?: (id: string) => void;
   onUpdateMediaScale: (id: string, value: string | number) => void;
+  /** 動かさないときの縦横個別のサイズ（サイズに掛ける横・縦の倍率） */
+  onUpdateMediaStretch?: (id: string, patch: Partial<MediaStretch>) => void;
   /** @deprecated 旧ズーム欄。「サイズ・位置・動き」へ統合したため使わない（互換のため残す） */
   onUpdateMediaZoomDirection?: (id: string, direction: MediaZoomDirection) => void;
   /** @deprecated 旧ズーム量。使わない（互換のため残す） */
@@ -635,6 +640,10 @@ interface ClipsSectionProps {
   onResetMediaColor?: (id: string) => void;
   onResetMediaSetting: (id: string, type: MediaTransformResetKind) => void;
   onUpdateMediaVolume: (id: string, value: number) => void;
+  /** 背景音の除去（残す割合 0〜1。standard の動画のみ） */
+  onUpdateMediaBgmKeepRatio?: (id: string, ratio: number) => void;
+  /** 声の分離に失敗したときのやり直し */
+  onRetryMediaBgmRemoval?: (id: string) => void;
   onToggleMediaMute: (id: string) => void;
   onBeforeTransitionEdit: () => void;
   onUpdateVideoPlaybackSpeed?: (id: string, speed: number) => void;
@@ -689,6 +698,7 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   onUpdateImageDuration,
   onSetImageEndFromCurrent,
   onUpdateMediaScale,
+  onUpdateMediaStretch,
   onUpdateMediaMotionPoint,
   onSetMediaMotionEnd,
   onPreviewMediaZoomEndpoint,
@@ -707,6 +717,8 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   onResetMediaColor,
   onResetMediaSetting,
   onUpdateMediaVolume,
+  onUpdateMediaBgmKeepRatio,
+  onRetryMediaBgmRemoval,
   onToggleMediaMute,
   onBeforeTransitionEdit,
   onUpdateVideoPlaybackSpeed,
@@ -728,6 +740,8 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   // 簡単コピーは standard フレーバー（Android/PC）限定機能
   const { isIosSafari } = usePlatformCapabilities();
   const uiCapabilities = getAppFlavorUiCapabilities(isIosSafari ? 'apple-safari' : 'standard');
+  // 声の分離の進み具合が変わったら、各カードの状態表示を描き直す
+  useVoiceIsolationVersion();
   const [isOverallSettingsOpen, setIsOverallSettingsOpen] = useState(false);
   const titleSettingsNode = uiCapabilities.supportsVideoTitle ? titleSettingsPanel : null;
   const watermarkNode = uiCapabilities.supportsWatermark ? watermarkPanel : null;
@@ -1236,6 +1250,7 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
                 : undefined
             }
             onUpdateScale={(value) => onUpdateMediaScale(v.id, value)}
+            onUpdateStretch={onUpdateMediaStretch ? (patch) => onUpdateMediaStretch(v.id, patch) : undefined}
             onPreviewZoomEndpoint={onPreviewMediaZoomEndpoint ? (endpoint) => onPreviewMediaZoomEndpoint(v.id, endpoint) : undefined}
             onPreviewScale={onPreviewMediaScale ? () => onPreviewMediaScale(v.id) : undefined}
             zoomPreviewEndpoint={zoomEndpointPreview?.id === v.id ? zoomEndpointPreview.endpoint : undefined}
@@ -1274,6 +1289,18 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
             isGlobalColorActive={isGlobalColorActive}
             onResetSetting={(type) => onResetMediaSetting(v.id, type)}
             onUpdateVolume={(value) => onUpdateMediaVolume(v.id, value)}
+            onUpdateBgmKeepRatio={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onUpdateMediaBgmKeepRatio
+              ? (ratio) => onUpdateMediaBgmKeepRatio(v.id, ratio)
+              : undefined}
+            bgmRemovalStatus={uiCapabilities.supportsBgmRemoval && v.type === 'video'
+              ? getVoiceIsolationStatus(v.file)
+              : undefined}
+            onRetryBgmRemoval={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onRetryMediaBgmRemoval
+              ? () => onRetryMediaBgmRemoval(v.id)
+              : undefined}
+            bgmRemovalLevels={uiCapabilities.supportsBgmRemoval && v.type === 'video'
+              ? getVoiceIsolationLevels(v.file)
+              : undefined}
             onToggleMute={() => onToggleMediaMute(v.id)}
             bulkVolumeEnabled={bulkVolumeEnabled}
             onUpdatePlaybackSpeed={

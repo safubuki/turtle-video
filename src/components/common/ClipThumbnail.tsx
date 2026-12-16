@@ -15,6 +15,7 @@ import { usePlatformCapabilities } from '../../app/PlatformCapabilitiesContext';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
 import { buildThumbnailSeekCandidates, isCanvasEffectivelyBlank, validateScale } from '../../utils/media';
 import { resolveMediaBaseScale, resolveMediaFitMode, useCanvasStore } from '../../stores/canvasStore';
+import { normalizeMediaStretch } from '../../utils/mediaStretch';
 import { normalizeRotation, resolveRotatedFitDimensions } from '../../utils/canvas';
 import { resolveHoverPreviewBoxSize, resolveThumbnailAspectRatio } from './ThumbnailZoomPreview';
 
@@ -23,6 +24,9 @@ interface ClipThumbnailProps {
   type: 'video' | 'image';
   /** 素材の拡大縮小倍率。プレビューと同じ配置倍率へ掛ける。 */
   scale?: number;
+  /** 縦横個別のサイズ（画面の横・縦に掛ける倍率。未指定は 1＝縦横比そのまま） */
+  stretchX?: number;
+  stretchY?: number;
   /** プレビューと同じプロジェクト座標（px）の位置と回転。 */
   positionX?: number;
   positionY?: number;
@@ -169,6 +173,8 @@ const ClipThumbnail: React.FC<ClipThumbnailProps> = ({
   file,
   type,
   scale = 1,
+  stretchX = 1,
+  stretchY = 1,
   positionX = 0,
   positionY = 0,
   rotation = 0,
@@ -198,7 +204,7 @@ const ClipThumbnail: React.FC<ClipThumbnailProps> = ({
   const thumbnailRatio = CAPTURE_WIDTH / Math.max(projectCanvasWidth, projectCanvasHeight);
   const thumbnailWidth = Math.max(1, Math.round(projectCanvasWidth * thumbnailRatio));
   const thumbnailHeight = Math.max(1, Math.round(projectCanvasHeight * thumbnailRatio));
-  const transformRef = useRef({ scale, positionX, positionY, rotation, projectCanvasWidth, projectCanvasHeight, projectAspectRatio });
+  const transformRef = useRef({ scale, stretchX, stretchY, positionX, positionY, rotation, projectCanvasWidth, projectCanvasHeight, projectAspectRatio });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
@@ -249,6 +255,10 @@ const ClipThumbnail: React.FC<ClipThumbnailProps> = ({
       const previewRatio = width / transform.projectCanvasWidth;
       displayCtx.save();
       displayCtx.translate(width / 2 + transform.positionX * previewRatio, height / 2 + transform.positionY * previewRatio);
+      // 縦横比の変更は回転より前（画面の横・縦）に掛ける（本プレビューと同じ順序）
+      const stretchX = normalizeMediaStretch(transform.stretchX);
+      const stretchY = normalizeMediaStretch(transform.stretchY);
+      if (stretchX !== 1 || stretchY !== 1) displayCtx.scale(stretchX, stretchY);
       if (rotationDeg !== 0) displayCtx.rotate((rotationDeg * Math.PI) / 180);
       displayCtx.scale(renderScale, renderScale);
       displayCtx.drawImage(frame.canvas, -frame.sourceWidth / 2, -frame.sourceHeight / 2, frame.sourceWidth, frame.sourceHeight);
@@ -270,9 +280,9 @@ const ClipThumbnail: React.FC<ClipThumbnailProps> = ({
 
   useLayoutEffect(() => {
     // デコード中の変形・向き変更も、完了時に最新の値を使う。
-    transformRef.current = { scale, positionX, positionY, rotation, projectCanvasWidth, projectCanvasHeight, projectAspectRatio };
+    transformRef.current = { scale, stretchX, stretchY, positionX, positionY, rotation, projectCanvasWidth, projectCanvasHeight, projectAspectRatio };
     drawThumbnail();
-  }, [scale, positionX, positionY, rotation, projectCanvasWidth, projectCanvasHeight, projectAspectRatio, drawThumbnail]);
+  }, [scale, stretchX, stretchY, positionX, positionY, rotation, projectCanvasWidth, projectCanvasHeight, projectAspectRatio, drawThumbnail]);
 
   // トリム操作中は同じ File の sourceTime/range が高頻度で変わる。
   // 操作が一段落してから 1 回だけ再キャプチャし、デコーダ生成の連打を避ける。

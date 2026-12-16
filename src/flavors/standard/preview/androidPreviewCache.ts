@@ -1,6 +1,7 @@
 import type { MediaItem } from '../../../types';
 import { resolveMediaPlaybackVolume } from '../../../utils/mediaVolume';
 import { buildMediaColorKey } from '../../../utils/mediaColor';
+import { buildMediaStretchKey } from '../../../utils/mediaStretch';
 import type {
   CreatePreviewCacheKeyInput,
   ShouldUsePreviewCacheInput,
@@ -67,6 +68,8 @@ export function createAndroidPreviewCacheKey(
       positionY: item.positionY,
       panEndPositionX: item.panEndPositionX ?? null,
       panEndPositionY: item.panEndPositionY ?? null,
+      // 縦横個別のサイズ（変えていないカードは JSON に出さず、従来と同じキーのまま）
+      stretch: buildMediaStretchKey(item) || undefined,
       rotation: item.rotation ?? 0,
       blur: item.blur ?? 0,
       color: buildMediaColorKey(item),

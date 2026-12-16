@@ -672,6 +672,10 @@ describe('useAutoSave', () => {
       // 位置の移動（パン）の終了位置だけの変更も保存する
       { panEndPositionX: 120, panEndPositionY: -40 },
       { panEndPositionX: 160 },
+      // 縦横個別のサイズ（開始・終了）だけの変更も保存する
+      { stretchX: 1.5 },
+      { stretchY: 0.8 },
+      { stretchEndX: 2, stretchEndY: 1 },
     ];
     for (const change of zoomChanges) {
       act(() => useMediaStore.getState().updateMediaItem('video-1', change));

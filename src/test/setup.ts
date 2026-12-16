@@ -5,6 +5,9 @@
 
 import '@testing-library/jest-dom';
 
+// ブラウザ（jsdom）向けの置き換え。Node 環境のテスト（`@vitest-environment node`。実際の AI モデルを動かす
+// dfnStreaming.test.ts など）では window が無いので行わない。
+if (typeof window !== 'undefined') {
 // Mock matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -112,3 +115,4 @@ HTMLCanvasElement.prototype.getContext = (() => {
     fillStyle: '',
   };
 }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+}

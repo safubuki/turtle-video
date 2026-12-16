@@ -1337,6 +1337,18 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             黒帯除去 (102.5%)
           </span>
         );
+      case 'aspect_lock_chip':
+        return (
+          <span
+            key={`${token}-${index}`}
+            className={`${chipBaseClass} px-2 py-1 border-blue-500/40 bg-blue-500/10 text-blue-200`}
+          >
+            <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded border border-blue-300/70 bg-blue-400/20">
+              <Check className="w-2.5 h-2.5" />
+            </span>
+            縦横比を固定
+          </span>
+        );
       case 'size_chip':
         return (
           <span
