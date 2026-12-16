@@ -25,7 +25,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
-import type { MediaColorAdjust, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoPlaybackSpeed } from '../../types';
+import type { BgmKeepPoint, MediaColorAdjust, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoPlaybackSpeed } from '../../types';
 import ClipThumbnail from '../common/ClipThumbnail';
 import ClipFileNameButton from './ClipFileNameButton';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
@@ -74,6 +74,7 @@ import {
   normalizeVideoPlaybackSpeed,
   normalizeSpeedRampDuration,
   resolveSpeedBadgePresetPosition,
+  resolveVideoLocalTimeAtSourceOffset,
   resolveVideoSourceTime,
   resolveVideoSpeedRampForItem,
   SPEED_RAMP_MIN_SPEED_DIFF,
@@ -164,6 +165,10 @@ export interface ClipItemProps {
   onToggleMute: () => void;
   /** 背景音の除去（残す割合 0〜1 で受け渡す。standard の動画のみ。未指定なら欄を出さない） */
   onUpdateBgmKeepRatio?: (ratio: number) => void;
+  /** 背景音の除去を時間で変える点（undefined で一定へ） */
+  onUpdateBgmKeepCurve?: (curve: BgmKeepPoint[] | undefined) => void;
+  /** プレビューをタイムラインの時刻へ動かす（背景音の除去のグラフのタップ。シークバーと同じ経路） */
+  onSeekToTime?: (time: number) => void;
   /** 声の分離の状態（背景音の除去を使っているとき） */
   bgmRemovalStatus?: VoiceIsolationStatus;
   /** 分離に失敗したときのやり直し */
@@ -341,6 +346,8 @@ const ClipItem: React.FC<ClipItemProps> = ({
   onUpdateVolume,
   onToggleMute,
   onUpdateBgmKeepRatio,
+  onUpdateBgmKeepCurve,
+  onSeekToTime,
   bgmRemovalStatus,
   onRetryBgmRemoval,
   bgmRemovalLevels,
@@ -465,6 +472,15 @@ const ClipItem: React.FC<ClipItemProps> = ({
       speedRamp,
     })
     : null;
+  // 背景音の除去のグラフをタップした素材の秒 → タイムラインの時刻（速度・なめらか接続・トリムを反映）。
+  // 末尾ちょうどは次のカードの先頭になるので、わずかに手前で止める
+  const handleBgmSeekSourceSec = onSeekToTime && v.type === 'video'
+    ? (sourceSec: number) => {
+      const local = resolveVideoLocalTimeAtSourceOffset(sourceSec - (v.trimStart || 0), v.playbackSpeed, speedRamp);
+      const span = Math.max(0, timelineRange.end - timelineRange.start);
+      onSeekToTime(timelineRange.start + Math.min(Math.max(0, local), Math.max(0, span - 0.02)));
+    }
+    : undefined;
   const handleBlur = useCallback((val: number) => onUpdateBlur?.(val), [onUpdateBlur]);
   const handleImageDuration = useCallback((val: number) => onUpdateImageDuration(String(val)), [onUpdateImageDuration]);
   const handleVolume = useCallback((val: number) => onUpdateVolume(val), [onUpdateVolume]);
@@ -1061,15 +1077,18 @@ const ClipItem: React.FC<ClipItemProps> = ({
                 <ClipBgmRemovalField
                   itemId={v.id}
                   bgmKeepRatio={v.bgmKeepRatio}
+                  bgmKeepCurve={v.bgmKeepCurve}
                   status={bgmRemovalStatus}
                   disabled={isDisabled || v.isMuted}
                   onChange={onUpdateBgmKeepRatio}
+                  onChangeCurve={onUpdateBgmKeepCurve}
                   onRetry={onRetryBgmRemoval}
                   inputWidthChars={AUDIO_SPEED_INPUT_WIDTH_CHARS}
                   levels={bgmRemovalLevels}
                   rangeStartSec={v.trimStart || 0}
                   rangeEndSec={v.trimEnd > v.trimStart ? v.trimEnd : v.originalDuration}
                   currentSourceSec={bgmCursorSourceSec}
+                  onSeekSourceSec={handleBgmSeekSourceSec}
                 />
               </div>
             )}

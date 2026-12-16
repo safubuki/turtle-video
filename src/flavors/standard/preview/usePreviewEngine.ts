@@ -4002,7 +4002,7 @@ export function usePreviewEngine({
           shouldPlay: boolean,
         ): boolean => {
           if (_isExporting || !isBgmRemovalActive(clip) || !(clip.file instanceof File)) return false;
-          const mix = peekMixedVoiceAudio(clip.file, clip.bgmKeepRatio ?? 1);
+          const mix = peekMixedVoiceAudio(clip.file, clip);
           if (!mix) return false;
           const companionId = getVoiceCompanionId(clip.id);
           const companion = ensureVoiceCompanionElement(mediaElementsRef, clip.id, mix.url);

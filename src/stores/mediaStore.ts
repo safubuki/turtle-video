@@ -12,7 +12,7 @@
  */
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { MediaColorAdjust, MediaColorMatch, MediaColorPresetId, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoAudioNormalizeMode, VideoPlaybackSpeed } from '../types';
+import type { BgmKeepPoint, MediaColorAdjust, MediaColorMatch, MediaColorPresetId, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoAudioNormalizeMode, VideoPlaybackSpeed } from '../types';
 import {
   MEDIA_COLOR_PRESET_STRENGTH_DEFAULT,
   findMediaColorPreset,
@@ -91,7 +91,7 @@ import {
   type MediaMotionPoint,
 } from '../utils/mediaMotion';
 import { useLogStore } from './logStore';
-import { normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
+import { normalizeBgmKeepCurve, normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
 
 export type ProjectPosterMode = 'auto' | 'manual';
 
@@ -295,6 +295,8 @@ interface MediaState {
   updateVolume: (id: string, volume: number) => void;
   /** 背景音を残す割合（0〜1。動画のみ。1 は元の音＝保存しない。UI の「背景音の除去」の強さは 1 − この値） */
   updateBgmKeepRatio: (id: string, ratio: number) => void;
+  /** 「背景音の除去」を時間で変える点（undefined で「一定」に戻す。一定の値はそのまま残る） */
+  updateBgmKeepCurve: (id: string, curve: BgmKeepPoint[] | undefined) => void;
   toggleMute: (id: string) => void;
   /** 動画の再生速度（0.5〜8.0）。タイムライン尺を再計算する */
   updateVideoPlaybackSpeed: (id: string, speed: VideoPlaybackSpeed) => void;
@@ -1269,6 +1271,16 @@ export const useMediaStore = create<MediaState>()(
           mediaItems: state.mediaItems.map((item) => {
             if (item.id !== id || item.type !== 'video') return item;
             return { ...item, bgmKeepRatio: normalized >= 1 ? undefined : normalized };
+          }),
+        }));
+      },
+
+      updateBgmKeepCurve: (id, curve) => {
+        const normalized = normalizeBgmKeepCurve(curve);
+        set((state) => ({
+          mediaItems: state.mediaItems.map((item) => {
+            if (item.id !== id || item.type !== 'video') return item;
+            return { ...item, bgmKeepCurve: normalized };
           }),
         }));
       },

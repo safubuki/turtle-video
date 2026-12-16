@@ -20,7 +20,7 @@ import {
   SlidersHorizontal,
   Columns2,
 } from 'lucide-react';
-import type { ClipTransition, MediaColorAdjust, MediaItem, MediaZoomDirection, SplitCompareSettings } from '../../types';
+import type { BgmKeepPoint, ClipTransition, MediaColorAdjust, MediaItem, MediaZoomDirection, SplitCompareSettings } from '../../types';
 import ClipItem from '../media/ClipItem';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
 import PresetFadeDurationField from '../common/PresetFadeDurationField';
@@ -642,6 +642,10 @@ interface ClipsSectionProps {
   onUpdateMediaVolume: (id: string, value: number) => void;
   /** 背景音の除去（残す割合 0〜1。standard の動画のみ） */
   onUpdateMediaBgmKeepRatio?: (id: string, ratio: number) => void;
+  /** 背景音の除去を時間で変える点（undefined で一定へ） */
+  onUpdateMediaBgmKeepCurve?: (id: string, curve: BgmKeepPoint[] | undefined) => void;
+  /** プレビューをタイムラインの時刻へ動かす（背景音の除去のグラフのタップ） */
+  onSeekToTime?: (time: number) => void;
   /** 声の分離に失敗したときのやり直し */
   onRetryMediaBgmRemoval?: (id: string) => void;
   onToggleMediaMute: (id: string) => void;
@@ -718,6 +722,8 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   onResetMediaSetting,
   onUpdateMediaVolume,
   onUpdateMediaBgmKeepRatio,
+  onUpdateMediaBgmKeepCurve,
+  onSeekToTime,
   onRetryMediaBgmRemoval,
   onToggleMediaMute,
   onBeforeTransitionEdit,
@@ -1292,6 +1298,10 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
             onUpdateBgmKeepRatio={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onUpdateMediaBgmKeepRatio
               ? (ratio) => onUpdateMediaBgmKeepRatio(v.id, ratio)
               : undefined}
+            onUpdateBgmKeepCurve={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onUpdateMediaBgmKeepCurve
+              ? (curve) => onUpdateMediaBgmKeepCurve(v.id, curve)
+              : undefined}
+            onSeekToTime={uiCapabilities.supportsBgmRemoval && v.type === 'video' ? onSeekToTime : undefined}
             bgmRemovalStatus={uiCapabilities.supportsBgmRemoval && v.type === 'video'
               ? getVoiceIsolationStatus(v.file)
               : undefined}

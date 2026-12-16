@@ -815,13 +815,14 @@ async function offlineRenderAudio(
       // 背景音の除去: 声を分けて混ぜ直した音（元の音と同じ時間軸の WAV）を、このカードの音として使う。
       // 速度・トリム・フェード・ディゾルブは元の音と同じ経路のまま。用意できなければ元の音（null）。
       const bgmMixedAudio = isBgmRemovalActive(item) && item.file instanceof File
-        ? await getMixedVoiceAudio(item.file, item.bgmKeepRatio ?? 1)
+        ? await getMixedVoiceAudio(item.file, item)
         : null;
       if (signal.aborted) return null;
       if (isBgmRemovalActive(item)) {
         log.info('RENDER', '[DIAG-SCHED] 背景音の除去', {
           fileName: item.file instanceof File ? item.file.name : '(not File)',
           bgmKeepRatio: item.bgmKeepRatio,
+          bgmKeepCurvePoints: item.bgmKeepCurve?.length ?? 0,
           usedVoiceMix: Boolean(bgmMixedAudio),
         });
       }

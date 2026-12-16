@@ -16,6 +16,7 @@ import { useLogStore } from '../stores/logStore';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useOverlayStore } from '../stores/overlayStore';
 import { buildGlobalMediaColorKey, buildMediaColorKey } from '../utils/mediaColor';
+import { toBgmKeepProfileKey } from '../utils/voiceIsolationMix';
 
 /** 自動保存間隔の設定キー */
 export const AUTO_SAVE_INTERVAL_KEY = 'turtle-video-auto-save-interval';
@@ -199,8 +200,9 @@ export function useAutoSave() {
         m.speedBadgePositionY ?? '',
         m.audioNormalizeEnabled === false ? 0 : 1,
         m.audioNormalizeGain ?? 1,
-        // 背景音の除去（残す割合）
+        // 背景音の除去（残す割合と、時間で変える点）
         m.bgmKeepRatio ?? 1,
+        m.bgmKeepCurve ? toBgmKeepProfileKey({ kind: 'curve', points: m.bgmKeepCurve }) : '',
       ].join(':')).join(','),
       projectPosterMode,
       projectPosterTimelineTime,

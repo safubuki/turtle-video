@@ -7,7 +7,11 @@
  *
  * 混ぜ方は `声 + 残す割合 ×（元の音 − 声）`（チャンネルごと。声はモノラル）。
  * 残す割合 1 は元の音そのもの、0 は声だけ。分離は 1 回だけで、残す割合を変えても混ぜ直すだけで済む。
+ * 残す割合は一定のほか、「時間で変える」の点（素材の秒ごとの値）を S 字のカーブでつないだものも使える
+ * （`BgmKeepProfile`）。どちらも混ぜ直した音に焼き込むので、プレビューと書き出しで同じ音になる。
  */
+
+import type { BgmKeepPoint } from '../types';
 
 /** 残す割合の既定値（1 = 元の音のまま。処理しない） */
 export const BGM_KEEP_RATIO_DEFAULT = 1;
@@ -18,14 +22,128 @@ export function normalizeBgmKeepRatio(value: unknown): number {
   return Math.min(1, Math.max(0, value));
 }
 
-/** BGM を減らす（分離した声を使う）動画カードか */
-export function isBgmRemovalActive(item: { type: string; bgmKeepRatio?: number }): boolean {
-  return item.type === 'video' && normalizeBgmKeepRatio(item.bgmKeepRatio) < 1 - 1e-6;
+/** 一定の残す割合が「減らす」側か（1 未満） */
+export function isBgmKeepRatioReducing(value: unknown): boolean {
+  return normalizeBgmKeepRatio(value) < 1 - 1e-6;
 }
 
 /** 混ぜ直した音のキャッシュ用に、残す割合を 1% 単位へ丸めたキー */
 export function toBgmKeepRatioKey(ratio: number): string {
   return String(Math.round(normalizeBgmKeepRatio(ratio) * 100));
+}
+
+// ---------------------------------------------------------------------------
+// 「時間で変える」: 素材の秒ごとの点を S 字のカーブでつなぐ
+
+/** 「時間で変える」の点（型は types/index.ts。時刻は素材の秒） */
+export type { BgmKeepPoint };
+
+/** 1 枚のカードに置ける点の上限 */
+export const BGM_KEEP_CURVE_MAX_POINTS = 24;
+/** これより近い 2 点は同じ点とみなす（秒） */
+export const BGM_KEEP_CURVE_MERGE_SEC = 0.05;
+
+const roundKeepRatio = (value: number) => Math.round(normalizeBgmKeepRatio(value) * 100) / 100;
+/** 点の時刻は 0.01 秒単位（割ってから戻すと 2.0300000000000002 のような端数が出ないように 100 で割る） */
+const roundCurveSec = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * 点を整える。数値でない点は捨て、時刻は 0.01 秒・残す割合は 1% に丸め、時刻順に並べる。
+ * 近すぎる点（0.05 秒未満）は後ろに書かれたほうを残す。上限は 24 点。点が無ければ undefined。
+ */
+export function normalizeBgmKeepCurve(value: unknown): BgmKeepPoint[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const valid: BgmKeepPoint[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const { sec, keepRatio } = raw as { sec?: unknown; keepRatio?: unknown };
+    if (typeof sec !== 'number' || !Number.isFinite(sec) || typeof keepRatio !== 'number' || !Number.isFinite(keepRatio)) continue;
+    const point = { sec: Math.max(0, roundCurveSec(sec)), keepRatio: roundKeepRatio(keepRatio) };
+    // 近すぎる既存の点は置き換える（後ろに書かれたほうを優先）
+    const near = valid.findIndex((p) => Math.abs(p.sec - point.sec) < BGM_KEEP_CURVE_MERGE_SEC - 1e-9);
+    if (near >= 0) valid.splice(near, 1);
+    valid.push(point);
+  }
+  if (valid.length === 0) return undefined;
+  valid.sort((a, b) => a.sec - b.sec);
+  return valid.slice(0, BGM_KEEP_CURVE_MAX_POINTS);
+}
+
+/** 残す割合の決め方: 一定、または「時間で変える」の点 */
+export type BgmKeepProfile =
+  | { kind: 'constant'; keepRatio: number }
+  | { kind: 'curve'; points: readonly BgmKeepPoint[] };
+
+/** カードの設定（または一定の残す割合）。`bgmKeepCurve` があれば、そちらを使う */
+export interface BgmKeepSettings {
+  bgmKeepRatio?: number;
+  bgmKeepCurve?: readonly BgmKeepPoint[];
+}
+
+export function resolveBgmKeepProfile(settings: number | BgmKeepSettings): BgmKeepProfile {
+  if (typeof settings === 'number') return { kind: 'constant', keepRatio: roundKeepRatio(settings) };
+  const points = normalizeBgmKeepCurve(settings.bgmKeepCurve);
+  if (points) return { kind: 'curve', points };
+  return { kind: 'constant', keepRatio: roundKeepRatio(settings.bgmKeepRatio ?? BGM_KEEP_RATIO_DEFAULT) };
+}
+
+/** どこかで背景音を減らすか（一定なら 1 未満、点なら 1 未満の点がある） */
+export function isBgmKeepProfileReducing(profile: BgmKeepProfile): boolean {
+  return profile.kind === 'constant'
+    ? profile.keepRatio < 1 - 1e-6
+    : profile.points.some((p) => p.keepRatio < 1 - 1e-6);
+}
+
+/** 混ぜ直した音のキャッシュ用のキー。一定は従来どおり 1% 単位の数、点は c＋（時刻 10ms 単位-割合 %）の並び */
+export function toBgmKeepProfileKey(profile: BgmKeepProfile): string {
+  if (profile.kind === 'constant') return toBgmKeepRatioKey(profile.keepRatio);
+  return `c${profile.points.map((p) => `${Math.round(p.sec * 100)}-${Math.round(p.keepRatio * 100)}`).join('_')}`;
+}
+
+/** BGM を減らす（分離した声を使う）動画カードか */
+export function isBgmRemovalActive(item: { type: string } & BgmKeepSettings): boolean {
+  return item.type === 'video' && isBgmKeepProfileReducing(resolveBgmKeepProfile(item));
+}
+
+/** 2 点の間の S 字（余弦）: 点の上では傾き 0 なので、点を通るときも急に変わらない。行き過ぎもしない */
+function easeBetween(from: number, to: number, u: number): number {
+  return from + (to - from) * (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
+}
+
+/**
+ * 時刻（素材の秒）→ 残す割合。最初の点より前・最後の点より後は端の点の値のまま。
+ * 時刻を増やしながら呼ぶと区間の探索を続きから行う（混ぜ直しで標本ごとに呼ぶため）。
+ */
+export function createBgmKeepRatioSampler(profile: BgmKeepProfile): (sec: number) => number {
+  if (profile.kind === 'constant') {
+    const k = profile.keepRatio;
+    return () => k;
+  }
+  const points = profile.points;
+  const last = points.length - 1;
+  let segment = 1;
+  return (sec: number) => {
+    if (sec <= points[0].sec) return points[0].keepRatio;
+    if (sec >= points[last].sec) return points[last].keepRatio;
+    if (segment > last || sec < points[segment - 1].sec) segment = 1;
+    while (segment < last && sec > points[segment].sec) segment++;
+    const a = points[segment - 1];
+    const b = points[segment];
+    const span = b.sec - a.sec;
+    return span > 0 ? easeBetween(a.keepRatio, b.keepRatio, (sec - a.sec) / span) : b.keepRatio;
+  };
+}
+
+/** 素材の秒を「分:秒.1桁」で（グラフの目盛り・点の一覧） */
+export function formatSourceClock(sec: number): string {
+  const safe = Math.max(0, sec);
+  const minutes = Math.floor(safe / 60);
+  return `${minutes}:${(safe - minutes * 60).toFixed(1).padStart(4, '0')}`;
+}
+
+/** 時刻（素材の秒）の残す割合（1 回だけ求めるとき用） */
+export function resolveBgmKeepRatioAt(profile: BgmKeepProfile, sec: number): number {
+  return createBgmKeepRatioSampler(profile)(sec);
 }
 
 /** 全チャンネルの平均（モデルへ渡すモノラル） */
@@ -40,21 +158,47 @@ export function mixDownToMono(channels: readonly Float32Array[]): Float32Array {
   return mono;
 }
 
-/** 声 + 残す割合 ×（元の音 − 声）をチャンネルごとに作る（長さは元の音に合わせる） */
+/** 「時間で変える」の残す割合を、この標本数ずつまとめて求めてから掛ける */
+const REMIX_BLOCK_SAMPLES = 4096;
+
+/**
+ * 声 + 残す割合 ×（元の音 − 声）をチャンネルごとに作る（長さは元の音に合わせる）。
+ * 残す割合は一定の数、または `BgmKeepProfile`（点なら標本ごとに S 字のカーブの値。時刻は 標本 / sampleRate）。
+ */
 export function remixVoiceWithBackground(
   channels: readonly Float32Array[],
   voice: Float32Array,
-  keepRatio: number,
+  keep: number | BgmKeepProfile,
+  sampleRate = 48000,
 ): Float32Array[] {
-  const k = normalizeBgmKeepRatio(keepRatio);
-  return channels.map((ch) => {
-    const out = new Float32Array(ch.length);
-    for (let i = 0; i < ch.length; i++) {
-      const v = i < voice.length ? voice[i] : 0;
-      out[i] = v + k * (ch[i] - v);
-    }
-    return out;
-  });
+  if (typeof keep === 'number' || keep.kind === 'constant') {
+    const k = normalizeBgmKeepRatio(typeof keep === 'number' ? keep : keep.keepRatio);
+    return channels.map((ch) => {
+      const out = new Float32Array(ch.length);
+      for (let i = 0; i < ch.length; i++) {
+        const v = i < voice.length ? voice[i] : 0;
+        out[i] = v + k * (ch[i] - v);
+      }
+      return out;
+    });
+  }
+  const sampler = createBgmKeepRatioSampler(keep);
+  const outputs = channels.map((ch) => new Float32Array(ch.length));
+  const length = channels.reduce((max, ch) => Math.max(max, ch.length), 0);
+  const ratios = new Float32Array(REMIX_BLOCK_SAMPLES);
+  for (let start = 0; start < length; start += REMIX_BLOCK_SAMPLES) {
+    const end = Math.min(length, start + REMIX_BLOCK_SAMPLES);
+    for (let i = start; i < end; i++) ratios[i - start] = sampler(i / sampleRate);
+    channels.forEach((ch, c) => {
+      const out = outputs[c];
+      const stop = Math.min(end, ch.length);
+      for (let i = start; i < stop; i++) {
+        const v = i < voice.length ? voice[i] : 0;
+        out[i] = v + ratios[i - start] * (ch[i] - v);
+      }
+    });
+  }
+  return outputs;
 }
 
 /** 16bit PCM の WAV（リトルエンディアン・インターリーブ）。範囲外はクリップする */
@@ -215,13 +359,25 @@ export interface VoiceNoiseSummary {
   voiceBigDropSec: number;
 }
 
+/** 区間 index の残す割合（区間の中央の時刻で求める。一定ならその値） */
+export function createLevelBucketKeepRatioSampler(
+  levels: VoiceIsolationLevels,
+  keep: number | BgmKeepProfile,
+): (index: number) => number {
+  const sampler = createBgmKeepRatioSampler(
+    typeof keep === 'number' ? { kind: 'constant', keepRatio: normalizeBgmKeepRatio(keep) } : keep,
+  );
+  return (index: number) => sampler((index + 0.5) * levels.bucketSec);
+}
+
 export function summarizeVoiceNoise(
   levels: VoiceIsolationLevels,
-  keepRatio: number,
+  keep: number | BgmKeepProfile,
   startSec: number,
   endSec: number,
 ): VoiceNoiseSummary {
   const { from, to } = resolveLevelBucketRange(levels, startSec, endSec);
+  const keepAt = createLevelBucketKeepRatioSampler(levels, keep);
   let noiseBefore = 0;
   let noiseAfter = 0;
   let voiceBefore = 0;
@@ -229,7 +385,7 @@ export function summarizeVoiceNoise(
   let speech = 0;
   let bigDrop = 0;
   for (let i = from; i < to; i++) {
-    const e = resolveVoiceNoiseEnergies(levels, i, keepRatio);
+    const e = resolveVoiceNoiseEnergies(levels, i, keepAt(i));
     noiseBefore += e.noiseBefore;
     noiseAfter += e.noiseAfter;
     if (e.voiceBefore > SPEECH_MIN_ENERGY) {

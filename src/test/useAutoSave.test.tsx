@@ -676,6 +676,10 @@ describe('useAutoSave', () => {
       { stretchX: 1.5 },
       { stretchY: 0.8 },
       { stretchEndX: 2, stretchEndY: 1 },
+      // 背景音の除去を時間で変える点（点の強さ・時刻だけの変更も保存する）
+      { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2, keepRatio: 0.1 }] },
+      { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2, keepRatio: 0.2 }] },
+      { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2.5, keepRatio: 0.2 }] },
     ];
     for (const change of zoomChanges) {
       act(() => useMediaStore.getState().updateMediaItem('video-1', change));

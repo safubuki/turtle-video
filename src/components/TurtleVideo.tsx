@@ -10,6 +10,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import type { AppFlavor } from '../app/resolveAppFlavor';
 import { getAppFlavorUiCapabilities } from '../app/appFlavorUi';
 import type {
+  BgmKeepPoint,
   MediaItem,
   MediaColorAdjust,
   MediaColorPresetId,
@@ -240,6 +241,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const updateScale = useMediaStore((s) => s.updateScale);
   const updateStretch = useMediaStore((s) => s.updateStretch);
   const updateBgmKeepRatio = useMediaStore((s) => s.updateBgmKeepRatio);
+  const updateBgmKeepCurve = useMediaStore((s) => s.updateBgmKeepCurve);
   const updateMotionPoint = useMediaStore((s) => s.updateMotionPoint);
   const setMotionEnd = useMediaStore((s) => s.setMotionEnd);
   const inheritPreviousComposition = useMediaStore((s) => s.inheritPreviousComposition);
@@ -3094,6 +3096,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     updateBgmKeepRatio(id, ratio);
   }, [pausePreviewBeforeEdit, updateBgmKeepRatio]);
 
+  // 時間で変える点（undefined で「一定」へ）。一定の値と同じく、混ぜ直した音が変わるので編集前停止を通す
+  const handleUpdateMediaBgmKeepCurve = useCallback((id: string, curve: BgmKeepPoint[] | undefined) => {
+    pausePreviewBeforeEdit('update-media-bgm-keep-curve');
+    updateBgmKeepCurve(id, curve);
+  }, [pausePreviewBeforeEdit, updateBgmKeepCurve]);
+
   const handleRetryMediaBgmRemoval = useCallback((id: string) => {
     const item = useMediaStore.getState().mediaItems.find((candidate) => candidate.id === id);
     if (item?.file instanceof File) requestVoiceIsolation(item.file);
@@ -3110,8 +3118,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         if (item.type !== 'video' || !(item.file instanceof File)) continue;
         activeFileKeys.add(getVoiceIsolationFileKey(item.file));
         if (!isBgmRemovalActive(item)) continue;
-        activeMixKeys.add(getMixedAudioKey(item.file, item.bgmKeepRatio ?? 1));
-        void getMixedVoiceAudio(item.file, item.bgmKeepRatio ?? 1);
+        activeMixKeys.add(getMixedAudioKey(item.file, item));
+        void getMixedVoiceAudio(item.file, item);
       }
       releaseUnusedMixedAudio(activeMixKeys);
       releaseUnusedVoiceTracks(activeFileKeys);
@@ -4176,6 +4184,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     handleSeekEnd();
   }, [handleSeekChange, handleSeekEnd, handleSeekStart]);
 
+  // 背景音の除去のグラフのタップで、プレビューをその位置へ動かす（波形タップと同じ絶対時刻シーク）。書き出し中は動かさない
+  const handleSeekFromClipCard = useCallback((time: number) => {
+    if (isProcessing) return;
+    handleSeekToTime(time);
+  }, [isProcessing, handleSeekToTime]);
+
   const handlePreviewMediaZoomEndpoint = useCallback((id: string, endpoint: 'start' | 'end') => {
     const latest = useMediaStore.getState();
     const selection = { id, endpoint };
@@ -5172,6 +5186,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
               onUpdateMediaScale={handleUpdateMediaScale}
               onUpdateMediaStretch={handleUpdateMediaStretch}
               onUpdateMediaBgmKeepRatio={handleUpdateMediaBgmKeepRatio}
+              onUpdateMediaBgmKeepCurve={handleUpdateMediaBgmKeepCurve}
+              onSeekToTime={handleSeekFromClipCard}
               onRetryMediaBgmRemoval={handleRetryMediaBgmRemoval}
               onPreviewMediaZoomEndpoint={handlePreviewMediaZoomEndpoint}
               onPreviewMediaScale={handlePreviewMediaScale}

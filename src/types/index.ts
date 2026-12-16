@@ -208,6 +208,17 @@ export interface MediaColorMatch {
 }
 
 // メディアアイテム (動画/画像)
+/**
+ * 「背景音の除去」を時間で変える点（MediaItem.bgmKeepCurve）。
+ * 時刻は素材（元の音）の秒なので、トリム・速度・分割で動かない。
+ */
+export interface BgmKeepPoint {
+  /** 素材の秒 */
+  sec: number;
+  /** その時刻の残す割合（0〜1。UI の強さは 1 − この値） */
+  keepRatio: number;
+}
+
 export interface MediaItem {
   id: string;
   file: File;
@@ -326,6 +337,13 @@ export interface MediaItem {
    * @see src/utils/voiceIsolationService.ts
    */
   bgmKeepRatio?: number;
+  /**
+   * 「背景音の除去」を時間で変える点（任意・動画のみ・standard 限定）。あれば `bgmKeepRatio` より優先する。
+   * 時刻は素材（元の音）の秒、値は残す割合（0〜1）。点と点の間は S 字のカーブでつなぎ、最初の点より前・
+   * 最後の点より後は端の値のまま。時刻順・0.05 秒以上離す・最大 24 点（`normalizeBgmKeepCurve`）。
+   * @see src/utils/voiceIsolationMix.ts
+   */
+  bgmKeepCurve?: BgmKeepPoint[];
   /**
    * バッジ文言: `ja` = 「2倍速」、`en` = 「2x」。未定義は ja。
    */

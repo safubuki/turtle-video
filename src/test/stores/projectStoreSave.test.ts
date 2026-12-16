@@ -276,6 +276,37 @@ describe('projectStore save behavior', () => {
     }
   });
 
+  it('背景音の除去を時間で変える点を保存して復元し、点が無いカード・画像は保存しない。壊れた点は捨てる', async () => {
+    const points = [{ sec: 1.5, keepRatio: 0.8 }, { sec: 4, keepRatio: 0.1 }];
+    const items = [
+      { ...createMediaItem('talk.mp4'), bgmKeepRatio: 0.3, bgmKeepCurve: points },
+      { ...createMediaItem('plain.mp4') },
+      { ...createMediaItem('photo.png', 'image'), bgmKeepCurve: points },
+    ];
+    for (const mode of ['manual', 'auto'] as const) {
+      const save = mode === 'manual' ? useProjectStore.getState().saveProjectManual : useProjectStore.getState().saveProjectAuto;
+      await save(items, false, null, false, [], false, [], defaultCaptionSettings, false);
+      const saved = mocks.saveProject.mock.calls[mocks.saveProject.mock.calls.length - 1][0] as ProjectData;
+      expect(saved.mediaItems.map((m) => m.bgmKeepCurve)).toEqual([points, undefined, undefined]);
+      expect('bgmKeepCurve' in saved.mediaItems[1]).toBe(false);
+      expect(saved.mediaItems[0].bgmKeepRatio).toBe(0.3);
+      mocks.loadProject.mockResolvedValueOnce(saved);
+      const loaded = await useProjectStore.getState().loadProjectFromSlot(mode);
+      expect(loaded!.mediaItems.map((m) => m.bgmKeepCurve)).toEqual([points, undefined, undefined]);
+      expect(loaded!.mediaItems[0].bgmKeepRatio).toBe(0.3);
+      // 壊れた点（数値でない・範囲外）は捨てるか範囲に収め、点が残らなければ一定に戻す
+      const broken = {
+        ...saved,
+        mediaItems: saved.mediaItems.map((m, i) => (i === 0
+          ? { ...m, bgmKeepCurve: [{ sec: 'x', keepRatio: 0.5 }, { sec: 2, keepRatio: -1 }] }
+          : i === 1 ? { ...m, bgmKeepCurve: 'broken' } : m)),
+      } as unknown as ProjectData;
+      mocks.loadProject.mockResolvedValueOnce(broken);
+      const repaired = await useProjectStore.getState().loadProjectFromSlot(mode);
+      expect(repaired!.mediaItems.map((m) => m.bgmKeepCurve)).toEqual([[{ sec: 2, keepRatio: 0 }], undefined, undefined]);
+    }
+  });
+
   it('縦横個別のサイズを手動保存/自動保存して復元し、縦横比そのまま・壊れた値は何も保存しない', async () => {
     const items = [
       { ...createMediaItem('stretch.mp4'), ...createMediaZoomRangePatch(1.2, 1.2), stretchX: 1.5, stretchY: 0.8 },

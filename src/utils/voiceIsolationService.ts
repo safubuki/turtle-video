@@ -17,10 +17,12 @@
 import {
   computeVoiceIsolationLevels,
   encodeWav16,
+  isBgmKeepProfileReducing,
   mixDownToMono,
-  normalizeBgmKeepRatio,
   remixVoiceWithBackground,
-  toBgmKeepRatioKey,
+  resolveBgmKeepProfile,
+  toBgmKeepProfileKey,
+  type BgmKeepSettings,
   type VoiceIsolationLevels,
 } from './voiceIsolationMix';
 
@@ -43,7 +45,7 @@ export interface MixedVoiceAudio {
   /** 混ぜ直した音の WAV（元の音と同じ時間軸） */
   file: File;
   url: string;
-  /** キャッシュのキー（素材＋残す割合） */
+  /** キャッシュのキー（素材＋残す割合。「時間で変える」なら点の並び） */
   key: string;
 }
 
@@ -86,8 +88,9 @@ export function getVoiceIsolationFileKey(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
-export function getMixedAudioKey(file: File, keepRatio: number): string {
-  return `${getVoiceIsolationFileKey(file)}@${toBgmKeepRatioKey(keepRatio)}`;
+/** 混ぜ直した音のキー。残す割合は一定の数か、カードの設定（`bgmKeepCurve` があれば点） */
+export function getMixedAudioKey(file: File, keep: number | BgmKeepSettings): string {
+  return `${getVoiceIsolationFileKey(file)}@${toBgmKeepProfileKey(resolveBgmKeepProfile(keep))}`;
 }
 
 export function subscribeVoiceIsolation(listener: () => void): () => void {
@@ -182,23 +185,26 @@ export function requestVoiceIsolation(file: File): void {
 }
 
 /**
- * 混ぜ直した音を得る（必要なら分離を待つ）。残す割合 1 や失敗時は null（元の音を使う）。
+ * 混ぜ直した音を得る（必要なら分離を待つ）。どこでも減らさない（残す割合 1）や失敗時は null（元の音を使う）。
+ * 残す割合は一定の数か、カードの設定（「時間で変える」の点があれば S 字のカーブ。素材の秒で焼き込む）。
  * 書き出しの事前レンダリングはこれを待ってからカードの音として使う。
  */
-export function getMixedVoiceAudio(file: File, keepRatio: number): Promise<MixedVoiceAudio | null> {
-  const ratio = normalizeBgmKeepRatio(keepRatio);
-  if (ratio >= 1 - 1e-6) return Promise.resolve(null);
-  const key = getMixedAudioKey(file, ratio);
+export function getMixedVoiceAudio(file: File, keep: number | BgmKeepSettings): Promise<MixedVoiceAudio | null> {
+  const profile = resolveBgmKeepProfile(keep);
+  if (!isBgmKeepProfileReducing(profile)) return Promise.resolve(null);
+  const profileKey = toBgmKeepProfileKey(profile);
+  const key = `${getVoiceIsolationFileKey(file)}@${profileKey}`;
   const ready = mixes.get(key);
   if (ready) return Promise.resolve(ready);
   const pending = mixPromises.get(key);
   if (pending) return pending;
   const promise = ensureSourceTrack(file)
     .then((track) => {
-      const mixed = remixVoiceWithBackground(track.channels, track.voice, Number(toBgmKeepRatioKey(ratio)) / 100);
+      const mixed = remixVoiceWithBackground(track.channels, track.voice, profile, VOICE_ISOLATION_SAMPLE_RATE);
       const wav = encodeWav16(mixed, VOICE_ISOLATION_SAMPLE_RATE);
       const baseName = file.name.replace(/\.[^.]+$/, '');
-      const wavFile = new File([wav], `${baseName}_voice${toBgmKeepRatioKey(ratio)}.wav`, { type: 'audio/wav' });
+      const suffix = profile.kind === 'constant' ? profileKey : '_curve';
+      const wavFile = new File([wav], `${baseName}_voice${suffix}.wav`, { type: 'audio/wav' });
       const result: MixedVoiceAudio = { file: wavFile, url: URL.createObjectURL(wavFile), key };
       mixes.set(key, result);
       notify();
@@ -213,10 +219,10 @@ export function getMixedVoiceAudio(file: File, keepRatio: number): Promise<Mixed
 }
 
 /** 混ぜ直した音がもうできていれば返す（プレビューの毎フレーム用。待たない） */
-export function peekMixedVoiceAudio(file: File, keepRatio: number): MixedVoiceAudio | null {
-  const ratio = normalizeBgmKeepRatio(keepRatio);
-  if (ratio >= 1 - 1e-6) return null;
-  return mixes.get(getMixedAudioKey(file, ratio)) ?? null;
+export function peekMixedVoiceAudio(file: File, keep: number | BgmKeepSettings): MixedVoiceAudio | null {
+  const profile = resolveBgmKeepProfile(keep);
+  if (!isBgmKeepProfileReducing(profile)) return null;
+  return mixes.get(`${getVoiceIsolationFileKey(file)}@${toBgmKeepProfileKey(profile)}`) ?? null;
 }
 
 /** 使わなくなった混ぜ直しの ObjectURL を解放する（使っているキーの一覧を渡す） */

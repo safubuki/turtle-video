@@ -68,7 +68,7 @@ import {
 import { normalizeMediaZoomAmount, normalizeMediaZoomDirection, hasMediaZoomRange, createMediaZoomRangePatch } from '../utils/mediaZoom';
 import { hasMediaPanRange, createMediaPanRangePatch } from '../utils/mediaPan';
 import { createMediaStretchStoragePatch } from '../utils/mediaStretch';
-import { isBgmRemovalActive, normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
+import { isBgmKeepRatioReducing, normalizeBgmKeepCurve, normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
 import { normalizeMediaColorAdjust, normalizeMediaColorMatch } from '../utils/mediaColor';
 
 import { MEDIA_VOLUME_MAX } from '../utils/mediaVolume';
@@ -565,8 +565,11 @@ async function serializeMediaItem(item: MediaItem): Promise<SerializedMediaItem>
     audioNormalizeGain: item.type === 'video'
       ? (Number.isFinite(item.audioNormalizeGain) ? item.audioNormalizeGain : 1)
       : undefined,
-    // 背景音を残す割合（1＝元の音は保存しない＝旧データと同じ形）
-    ...(isBgmRemovalActive(item) ? { bgmKeepRatio: normalizeBgmKeepRatio(item.bgmKeepRatio) } : {}),
+    // 背景音を残す割合（1＝元の音は保存しない＝旧データと同じ形）と、時間で変える点（無ければ保存しない）
+    ...(item.type === 'video' && isBgmKeepRatioReducing(item.bgmKeepRatio) ? { bgmKeepRatio: normalizeBgmKeepRatio(item.bgmKeepRatio) } : {}),
+    ...(item.type === 'video' && normalizeBgmKeepCurve(item.bgmKeepCurve)
+      ? { bgmKeepCurve: normalizeBgmKeepCurve(item.bgmKeepCurve) }
+      : {}),
     speedBadgeLabelStyle: item.type === 'video'
       ? normalizeSpeedBadgeLabelStyle(item.speedBadgeLabelStyle)
       : undefined,
@@ -601,8 +604,11 @@ function deserializeMediaItem(data: SerializedMediaItem): MediaItem {
       ? data.audioNormalizeGain
       : 1)
     : undefined;
-  // 背景音を残す割合（動画のみ。不正値・1 は元の音）
-  const bgmKeepRatio = isBgmRemovalActive(data) ? normalizeBgmKeepRatio(data.bgmKeepRatio) : undefined;
+  // 背景音を残す割合（動画のみ。不正値・1 は元の音）と、時間で変える点（不正な点は捨てる。無ければ一定）
+  const bgmKeepRatio = data.type === 'video' && isBgmKeepRatioReducing(data.bgmKeepRatio)
+    ? normalizeBgmKeepRatio(data.bgmKeepRatio)
+    : undefined;
+  const bgmKeepCurve = data.type === 'video' ? normalizeBgmKeepCurve(data.bgmKeepCurve) : undefined;
   const speedBadgeLabelStyle = data.type === 'video'
     ? normalizeSpeedBadgeLabelStyle(data.speedBadgeLabelStyle ?? DEFAULT_SPEED_BADGE_LABEL_STYLE)
     : undefined;
@@ -672,6 +678,7 @@ function deserializeMediaItem(data: SerializedMediaItem): MediaItem {
     audioNormalizeEnabled,
     audioNormalizeGain,
     ...(bgmKeepRatio !== undefined ? { bgmKeepRatio } : {}),
+    ...(bgmKeepCurve ? { bgmKeepCurve } : {}),
     speedBadgeLabelStyle,
     speedBadgePositionX: badgePos?.x,
     speedBadgePositionY: badgePos?.y,
