@@ -106,8 +106,10 @@ function audit(root, sourceOnly) {
     const notice = read(root, join('dist', 'THIRD_PARTY_LICENSES.txt'));
     check('dist GPL copy', copiedLicense === projectLicense);
     noticeCount = Number(notice.match(/^Packages: (\d+)$/m)?.[1]);
+    // npm 以外の同梱物（静的ファイルのモデル・移植したソースなど）は別の行で件数を出す（無ければ 0）
+    const otherCount = Number(notice.match(/^Other bundled components: (\d+)$/m)?.[1] ?? 0);
     const sections = [...notice.matchAll(/^Declared license: /gm)].length;
-    check('dist third-party notice sections', Number.isInteger(noticeCount) && noticeCount > 0 && noticeCount === sections, `declared=${noticeCount}, sections=${sections}`);
+    check('dist third-party notice sections', Number.isInteger(noticeCount) && noticeCount > 0 && noticeCount + otherCount === sections, `declared=${noticeCount}+${otherCount}, sections=${sections}`);
   }
 
   for (const result of checks) {

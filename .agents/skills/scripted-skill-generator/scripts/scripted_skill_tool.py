@@ -468,6 +468,60 @@ def format_triggers(triggers_arg: str | None, title: str) -> str:
     return f"「{title}」「{todo_marker}」"
 
 
+def pattern_details(pattern: str, inspect_only: bool) -> dict[str, str]:
+    meta = PATTERN_META[pattern]
+    if not inspect_only:
+        return meta
+    return dict(meta, overview_suffix="入力検査と計測", var_boundary="対象、単位、範囲、判定規則",
+                script_role="対象の検査、計測、結果の構造化",
+                step1="対象と計測範囲、単位、例外を定め、入力を変更しないことを確認する。")
+
+
+def inspection_template(runtime: str) -> str:
+    """Read-only template. Fail closed until the domain measurement is implemented."""
+    token = TEMPLATE_LEFTOVER_TOKENS[0]
+    if runtime == "python":
+        return """import argparse
+import json
+from pathlib import Path
+
+
+def measure(path):
+    raise NotImplementedError("REPLACE_TOKEN")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Read-only inspection")
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if not args.input.exists():
+        parser.error("missing input")
+    result = {"dry_run": True} if args.dry_run else measure(args.input)
+    print(json.dumps(result, sort_keys=True, allow_nan=False))
+""".replace("REPLACE_TOKEN", token)
+    return """import { stat } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
+
+async function measure(path) {
+  throw new Error('REPLACE_TOKEN');
+}
+
+const { values } = parseArgs({ options: {
+  help: { type: 'boolean', short: 'h' },
+  input: { type: 'string' },
+  'dry-run': { type: 'boolean' },
+}});
+if (values.help) {
+  console.log('Read-only inspection --input PATH [--dry-run]');
+} else {
+  if (!values.input) throw new Error('missing --input');
+  await stat(values.input);
+  console.log(JSON.stringify(values['dry-run'] ? { dry_run: true } : await measure(values.input)));
+}
+""".replace("REPLACE_TOKEN", token)
+
+
 def skill_template(
     skill_name: str,
     title: str,
@@ -477,11 +531,12 @@ def skill_template(
     pattern: str,
     skill_path_hint: str,
     triggers_arg: str | None,
+    inspect_only: bool = False,
 ) -> str:
     """生成スキルの SKILL.md を組み立てる。"""
 
     clean_purpose = clean_single_line(purpose)
-    meta = PATTERN_META[pattern]
+    meta = pattern_details(pattern, inspect_only)
     triggers_text = format_triggers(triggers_arg, title)
     runtime_check = (
         "# Windows\npython --version\npy -3 --version\n\n# Linux (Ubuntu)\npython3 --version"
@@ -494,6 +549,9 @@ def skill_template(
         else f"node {skill_path_hint}/scripts/{script_name}"
     )
 
+    call = runner + (" --input sample.json" if inspect_only else " --input sample.json --output result.json")
+    failure = ("検査対象が0件なら、空が正当な結果か対象指定の誤りかを契約で区別する" if inspect_only else
+               "既存出力を保護する。上書きが必要な場合のみ --force を使う")
     return f"""---
 name: {skill_name}
 description: {clean_purpose}。定型的な{meta["overview_suffix"]}を scripts/{script_name} へ委譲し、AI は条件設計・結果解釈・例外対応を行う Agent Skill。{triggers_text}などで発火。
@@ -520,6 +578,10 @@ description: {clean_purpose}。定型的な{meta["overview_suffix"]}を scripts/
 | 層2: 可変境界（引数・中間データ） | CLI引数 / 中間ファイル | {meta["var_boundary"]} |
 | 層1: 決定論コア（固定） | `scripts/{script_name}` | {meta["script_role"]} |
 
+## 適用範囲と見直し
+
+事例に固有の値、単位、由来、適用範囲を契約に残す。別の対象で同じ値が成り立つか反例を試す。確定した条件は機械検査し、根拠が不足する数値は観測だけに留める。美観や意図は比較資料で判断する。
+
 ## 実行環境
 
 実行前にランタイムを確認します：
@@ -532,7 +594,7 @@ description: {clean_purpose}。定型的な{meta["overview_suffix"]}を scripts/
 
 1. ランタイムをインストールしてから実行する
 2. 今回は実行を見送り、環境準備後に再実行する
-3. 小規模な対象であれば、AI による代替手順（正確性・件数制約の注意付き）で進める
+3. 代替の目視確認は未検証の機械検査と分けて記録する
 
 ## 手順
 
@@ -543,13 +605,13 @@ description: {clean_purpose}。定型的な{meta["overview_suffix"]}を scripts/
 ### Step 2: ドライランで事前確認する
 
 ```bash
-{runner} --dry-run --input <input> --output <output>
+{call} --dry-run
 ```
 
 ### Step 3: 本実行する
 
 ```bash
-{runner} --input <input> --output <output>
+{call}
 ```
 
 ### Step 4: 出力と警告を解釈する
@@ -559,13 +621,13 @@ description: {clean_purpose}。定型的な{meta["overview_suffix"]}を scripts/
 ## 失敗時の確認ポイント
 
 - 終了コードが `0` 以外の場合は標準エラー出力（stderr）の原因と対象パスを確認する
-- 既存の出力ファイル保護で停止した場合は、別名出力するかユーザー確認のうえ `--force` を付ける
+- {failure}
 - 想定外の入力形式や警告が出た場合は、スクリプトで推測補正せず状況に応じて判断・相談する
 
 ## スクリプト更新・見直し条件
 
 - 入力形式、出力列、集計軸、対象 API やプロジェクト構造が変わったとき
-- 同じ手作業や例外対応を2回以上繰り返したとき（スクリプトへ追加・昇格）
+- 同じ手作業や例外対応を2回以上繰り返したとき（計測を自動化できるか検討し、合否判定は根拠を別途確認する）
 - 実行のたびにスクリプト本体を書き換えているとき（固定しすぎのサイン → 引数化または AI 判断層へ戻す）
 
 ## 参照
@@ -581,18 +643,19 @@ def contract_template(
     runtime: str,
     pattern: str,
     skill_path_hint: str,
+    inspect_only: bool = False,
 ) -> str:
     """生成スキル用の入出力契約ドキュメント（日本語）を組み立てる。"""
 
     clean_purpose = clean_single_line(purpose)
-    meta = PATTERN_META[pattern]
+    meta = pattern_details(pattern, inspect_only)
     runner = (
         f"python {skill_path_hint}/scripts/{script_name}"
         if runtime == "python"
         else f"node {skill_path_hint}/scripts/{script_name}"
     )
 
-    return f"""# スクリプト入出力契約
+    header = f"""# スクリプト入出力契約
 
 ## 目的
 
@@ -609,7 +672,13 @@ def contract_template(
 
 `scripts/{script_name}`
 
-## 入力（CLI 引数）
+"""
+    if inspect_only:
+        return header + """## 読み取り専用検査
+
+--input で対象を指定する。--dry-run は入力の存在のみを検査する。本実行は計測結果を JSON で標準出力に返し、エラーは非ゼロ終了とする。組み込み環境では起動コマンドと入力形式を実環境に合わせる。
+"""
+    return header + f"""## 入力（CLI 引数）
 
 - `--input`: 入力ファイルまたはディレクトリ
 - `--output`: 出力先ファイルパス（省略時は標準出力へ JSON を出力）
@@ -635,14 +704,14 @@ def contract_template(
 
 - 入力形式、出力列、JSON スキーマが変わったとき
 - 対象 API やプロジェクト構造が変わったとき
-- 同じ手作業の例外対応を2回以上繰り返したとき（スクリプトへ昇格）
+- 同じ手作業の例外対応を2回以上繰り返したとき（自動化できる部分と判断を再検討）
 - 毎回スクリプト本体を書き換える状態になったとき（可変条件を引数・設定へ外出し、または AI 判断へ戻す）
 
 ## 検証コマンド
 
 ```bash
 {runner} --help
-{runner} --dry-run --input <input> --output <output>
+{runner} --dry-run --input sample.json --output result.json
 ```
 """
 
@@ -661,6 +730,7 @@ def scaffold(args: argparse.Namespace) -> int:
         raise SystemExit(f"Target already exists: {target}. Use --force to overwrite files.")
 
     script_body = (
+        inspection_template(runtime) if args.interface == "inspect" else
         python_script_template(script_name, args.purpose)
         if runtime == "python"
         else node_script_template(script_name, args.purpose)
@@ -675,6 +745,7 @@ def scaffold(args: argparse.Namespace) -> int:
             pattern=args.pattern,
             skill_path_hint=skill_path_hint,
             triggers_arg=args.triggers,
+            inspect_only=args.interface == "inspect",
         ),
         target / "scripts" / script_name: script_body,
         target / "references" / "script-contract.md": contract_template(
@@ -683,9 +754,33 @@ def scaffold(args: argparse.Namespace) -> int:
             runtime=runtime,
             pattern=args.pattern,
             skill_path_hint=skill_path_hint,
+            inspect_only=args.interface == "inspect",
         ),
     }
 
+    contract_path = target / "references" / "script-contract.md"
+    files[contract_path] += """
+## 判断の根拠と回帰テスト
+
+条件ごとに適用範囲、根拠、計測元、単位、欠測・0件の扱い、見直しの契機を記録する。同じ対象での成功例、境界値、意図的な失敗例、適用外の反例を保存する。実測値・機械判定・要レビューを区別し、テストを実行できなかった場合は未検証とする。
+"""
+    if args.guards:
+        relative = Path("references") / "guard-modes.md"
+        files[target / relative] = (Path(__file__).resolve().parents[1] / relative).read_text(encoding="utf-8")
+        if script_name.lower() == "guard_check.py":
+            raise SystemExit("guard_check.py is reserved when using --guards")
+        files[target / "scripts" / "guard_check.py"] = Path(__file__).with_name("guard_check.py").read_text(encoding="utf-8")
+        files[target / "references" / "guards.json"] = json.dumps(
+            {"profile": skill_name, "revision": 1, "rules": []}, indent=2) + "\n"
+        files[target / "SKILL.md"] += f"""
+## ガード条件の確認
+
+[条件](references/guards.json) と計測元が出力した facts.json を [判定器](scripts/guard_check.py) に渡す。Python 標準ライブラリを使う。終了コード 0 は機械条件の違反なし、1 は違反、2 は入力不備。needs_review は別途確認する。
+
+```text
+python {skill_path_hint}/scripts/guard_check.py --rules {skill_path_hint}/references/guards.json --facts facts.json
+```
+"""
     for path, content in files.items():
         if path.exists() and not args.force:
             raise SystemExit(f"File already exists: {path}. Use --force to overwrite files.")
@@ -780,7 +875,7 @@ def check_relative_links(skill_dir: Path, body: str) -> list[CheckResult]:
     return results
 
 
-def validate_script(path: Path) -> list[CheckResult]:
+def validate_script(path: Path, strict: bool = False) -> list[CheckResult]:
     """補助スクリプトの構文・安全性・互換性・テンプレート残骸を検証する（副作用なし）。"""
 
     results: list[CheckResult] = []
@@ -795,7 +890,7 @@ def validate_script(path: Path) -> list[CheckResult]:
         results.append(CheckResult("warning", f"{path}: contains hardcoded machine-specific path"))
     for token in TEMPLATE_LEFTOVER_TOKENS:
         if token in text:
-            results.append(CheckResult("warning", f"{path}: contains unreplaced template placeholder {token!r}"))
+            results.append(CheckResult("error" if strict else "warning", f"{path}: contains unreplaced template placeholder {token!r}"))
 
     if "--help" not in text and "argparse" not in text:
         results.append(CheckResult("warning", f"{path}: no visible --help or argparse support"))
@@ -891,21 +986,40 @@ def validate(args: argparse.Namespace) -> int:
             and "__pycache__" not in p.parts
             and p.suffix in {".py", ".mjs", ".ps1", ".sh"}
         )
-        if not script_files:
+        if not script_files or (not is_self_skill and script_files == [scripts_dir / "guard_check.py"]):
             level = "info" if args.allow_no_scripts else "error"
             results.append(CheckResult(level, "scripts directory has no executable script files"))
         for script_file in script_files:
-            results.extend(validate_script(script_file))
+            results.extend(validate_script(script_file, args.strict))
+
+    rules_path = skill_dir / "references" / "guards.json"
+    if not is_self_skill and (rules_path.exists() or (scripts_dir / "guard_check.py").exists()):
+        if not (scripts_dir / "guard_check.py").is_file():
+            results.append(CheckResult("error" if args.strict else "warning", "missing guard checker"))
+        # Only load the trusted generator module. Never import the inspected skill.
+        previous = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            import guard_check
+            guard_check.profile(rules_path)
+        except (OSError, ValueError, ImportError) as exc:
+            results.append(CheckResult("error" if args.strict else "warning", f"guards.json: {exc}"))
+        finally:
+            sys.dont_write_bytecode = previous
+    if args.strict:
+        for doc in (skill_md, skill_dir / "references" / "script-contract.md"):
+            if doc.is_file() and any(t in doc.read_text(encoding="utf-8-sig") for t in ("<"+"input>", "<"+"output>", "<"+"skill-dir>")):
+                results.append(CheckResult("error", f"{doc.name}: unresolved command placeholder"))
 
     counts = {"error": 0, "warning": 0, "info": 0}
     for result in results:
         counts[result.level] = counts.get(result.level, 0) + 1
 
     if args.json:
-        print(json.dumps({"counts": counts, "results": [r.__dict__ for r in results]}, ensure_ascii=False, indent=2))
+        print(json.dumps({"validation": "static", "counts": counts, "results": [r.__dict__ for r in results]}, ensure_ascii=False, indent=2))
     else:
         if not results:
-            print("PASS: no issues found")
+            print("PASS: static checks only; behavior and judgment not verified")
         for result in results:
             print(f"{result.level.upper()}: {result.message}")
         print(f"Summary: {counts}")
@@ -930,6 +1044,9 @@ def build_parser() -> argparse.ArgumentParser:
         default="pipeline",
         help="Skill boundary pattern: pipeline (A), ai-to-script (B), script-to-ai (C)",
     )
+    scaffold_parser.add_argument("--interface", choices=["export", "inspect"], default="export",
+                                 help="Choose file export or read-only measurement")
+    scaffold_parser.add_argument("--guards", action="store_true", help="Include versioned rules and a Python facts checker")
     scaffold_parser.add_argument("--triggers", help="Comma-separated domain-specific trigger keywords")
     scaffold_parser.add_argument("--title", help="Human-readable skill title")
     scaffold_parser.add_argument("--skill-path", help="Skill path prefix shown in generated SKILL.md commands")
@@ -944,6 +1061,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow natural-language-first skills without a scripts/ directory",
     )
+    validate_parser.add_argument("--strict", action="store_true", help="Require finished implementation and valid optional rules")
     validate_parser.add_argument("--json", action="store_true", help="Print JSON results")
     validate_parser.set_defaults(func=validate)
     return parser

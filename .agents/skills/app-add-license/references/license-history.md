@@ -29,6 +29,14 @@
 
 当初提案された `license-checker-rseidelsohn --files ... --out ...` の例は、個別ライセンスファイルのコピーとレポート出力を組み合わせたもので、単一の原文告知ファイルをそのまま作るものではなかった。`--production` だけでは PWA 生成物も見落とし得る。今回の自動生成方式も全件・全権利を保証しない。
 
+## 2026-12-16 BGM 除去（onnxruntime-web・DeepFilterNet3）の追加
+
+- 直接依存に `onnxruntime-web`（MIT・Microsoft）を追加。ロックファイルは 677 → 695 エントリ（onnxruntime-web・onnxruntime-common・flatbuffers・long・guid-typescript・platform・protobufjs と @protobufjs/*）。増えたのは MIT +5、BSD-3-Clause +10、Apache-2.0 +2、ISC +1 で、いずれも GPLv3 と両立する許諾型。ヘルプの直接依存一覧と集計を更新した。
+- 配布されるのは Worker に束ねた onnxruntime-web の JS と WASM（`ort-wasm-simd-threaded.wasm`）。npm パッケージには LICENSE が同梱されていないため、上流 microsoft/onnxruntime v1.31.1 の `LICENSE` と `ThirdPartyNotices.txt`（WASM に含まれる上流の第三者ライブラリの告知）を `scripts/third-party-notices/onnxruntime/` に保存し、告知生成で使う（onnxruntime-web / -common）。
+- npm 以外の同梱物として DeepFilterNet3 の公式モデル（`public/models/deepfilternet3/`、MIT OR Apache-2.0、Copyright (c) 2021 Hendrik Schröter）と、libDF から移植した信号処理（`src/flavors/standard/voiceIsolation/dfnDsp.ts`）を告知へ追加。告知ファイルに `Other bundled components: N` を出し、監査スクリプトの節数の照合に含めた。モデルの出典と SHA-256 は同フォルダの README。
+- 告知生成は 18 パッケージ＋1 同梱物。`license_audit.mjs` は 11/11 合格。
+- 未確認: WASM の第三者ライブラリの各条件は上流の ThirdPartyNotices に依拠しており、個別には読み込んでいない。モデルの学習データの権利は上流の公開条件（MIT OR Apache-2.0）に依拠している。
+
 ## 次回の確認と相談
 
 - 依存・素材・配布形態を変えたら、原文条件、告知、対応するソースコードの提供方法、公開先での到達性を再確認する。

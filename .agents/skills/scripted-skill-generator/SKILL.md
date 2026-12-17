@@ -74,6 +74,14 @@ description: AI が自律的に「自然言語で確率論的に扱う処理」�
 - AI が **パターンD（自然言語先行型）** が最適と判断した場合: 無理に `scripts/` を作らず、自然言語の `SKILL.md` を作成し、「同じ定型処理が2回以上発生したらスクリプトへ昇格させる」見直し条件を明記します（検証時は `--allow-no-scripts` を使用）。
 - **パターンA〜C** と判断した場合: 確認待ちせずそのまま Step 3 へ進みます。
 
+### 条件を固定する前の確認
+
+- 失敗した事例と、似ているが許容する反例を対にする。今回の値を別の環境・対象・単位に当てはめても正しいか検討する。
+- 同じ入力から再現できる計測・整合性・件数・境界値はコードにする。仕様上必須で見落としの影響が大きい検査は初回から実装する。作業の頻度だけで自動判定へ移さない。
+- 仕様と根拠がある条件は require、数値だけ再現できるものは observe、意図や品質は review に分ける。一つの工程にも複数の担当があり得る。例えば画像の向きや撮影位置は固定できても、美しさは写真との比較を要する。
+- 共有する手順と対象別の設定を分ける。新規環境では旧環境名・固定座標・ファイル名・起動方法・単位を再確認する。例外を吸収するために全体の閾値を緩めない。
+- 実測不能、計測対象なし、正当に0件、違反、要レビューを混同しない。自動検査が動かなかった部分は未検証と報告する。
+
 ### Step 3: 実行環境を確認する
 
 Windows と Linux（Ubuntu）の両方で動く構成を優先します。迷ったら Python 標準ライブラリ、Node.js プロジェクトでは `.mjs` を自動選定します。
@@ -127,6 +135,18 @@ python <generator-dir>/scripts/scripted_skill_tool.py scaffold \
 
 生成されるスキルの基本形は [assets/scripted-skill-template.md](assets/scripted-skill-template.md) を参照します。
 
+**入出力と判定の選択**
+
+通常のファイル出力は既定の `--interface export` を使う。読み取り専用の収集・検査には `--interface inspect` を指定する。組み込み Python 等では実際の起動方法、引数、出力を対象ホストに合わせ、汎用の CSV やファイル出力を強制しない。
+
+再利用する数値条件、レビュー条件、条件の改訂履歴を管理したいときは `--guards` を追加する。これらのオプションはパターン A〜C と独立。小規模なスキルや既存テストで十分なら追加不要。Node.js 生成時にも付属の判定器は Python 標準ライブラリを使う。
+
+~~~text
+python .agents/skills/scripted-skill-generator/scripts/scripted_skill_tool.py scaffold --name example-inspector --purpose "計測結果の検査" --output .agents/skills --pattern script-to-ai --interface inspect --guards
+~~~
+
+生成直後の rules は空なので [判定方法](references/guard-modes.md) に従って具体化する。計測スクリプトから同じ profile・revision・単位で facts を出力する。生成先の scripts/guard_check.py は条件と実測結果の比較専用。条件ファイル内の記述は実行しない。手動で追加したルールを維持するため、改訂時は既存スキルに雛形を強制上書きしない。
+
 ### Step 5: スクリプトを実装する
 
 生成された `scripts/{script-name}.py` または `.mjs` の仮実装を、対象業務の実処理へ置き換えます。
@@ -167,6 +187,14 @@ python <generator-dir>/scripts/scripted_skill_tool.py validate --skill .agents/s
 
 パターンD（自然言語先行型）の場合は `--allow-no-scripts` を付けて検証します。
 
+**完成時は追加で厳格な静的検査を実行する。** 例えば以下のように実行する。
+
+~~~text
+python .agents/skills/scripted-skill-generator/scripts/scripted_skill_tool.py validate --skill .agents/skills/example-inspector --strict --json
+~~~
+
+仮実装、未解決のコマンド引数、条件定義の不備は修正する。静的検査は実行結果を保証しない。付属判定器を使う場合は生成先で --rules と --facts を指定し、終了コード・failed・needs_review を分けて記録する。検証を省略した場合は理由を明示する。数値には境界一致・範囲外・欠測・単位違い・旧版、定性的な判断には比較資料と反例を含める。読み取り専用なら上書き試験の代わりに入力が変化しないことを確認する。
+
 さらに、生成した業務スクリプト自体を次のケースで実動作テストします：
 
 1. `--help` の表示確認
@@ -199,11 +227,12 @@ python <generator-dir>/scripts/scripted_skill_tool.py validate --skill .agents/s
 このメタスキル自身や生成したスキルは、次のタイミングで境界と実装を見直します：
 
 - 入力形式、対象 API、プロジェクト構造、出力契約が変わったとき
-- 同じ例外対応や手作業を2回以上繰り返したとき（自然言語 → スクリプトへの昇格サイン）
+- 同じ例外対応や手作業を繰り返したときは、計測の自動化と判定の固定化を個別に再検討する
 - 実行のたびにスクリプト本体を書き換えているとき（固定しすぎ → 引数化・自然言語への差し戻しサイン）
 
 ## 参照ドキュメント
 
+- [references/guard-modes.md](references/guard-modes.md) — 条件の版管理と実測結果の判定
 - [references/script-first-design.md](references/script-first-design.md) — 3層分離モデル、確率論 vs 決定論の判定軸、固定しすぎ／柔軟すぎ防止ガイド
 - [references/runtime-policy.md](references/runtime-policy.md) — Windows/Linux のランタイム確認、文字コード対策、インストール確認方針
 - [references/script-quality-checklist.md](references/script-quality-checklist.md) — 境界設計・実装品質・安全性・テストのチェックリスト

@@ -19,7 +19,7 @@ Turtle Video の依存追加・更新、素材追加、README/ヘルプのライ
 
 - 本体の選択は `GPL-3.0-or-later`。ルート `LICENSE` が正本で、`package.json` / `package-lock.json` / README / ヘルプ / ソースヘッダーの表記を揃える。
 - `src/constants/sectionHelp.ts` の直接依存・開発依存一覧とロックファイル全体の集計は、**配布物の内訳ではない**。2026-09-27 の 677 エントリは当時の記録。
-- `npm run build` の最後に `scripts/generate-third-party-licenses.mjs` を実行する。配布ソースマップから検出したパッケージと、生成コードに関係する `vite`、`vite-plugin-pwa`、`tailwindcss` の原文告知を `dist/THIRD_PARTY_LICENSES.txt` に集め、ルート `LICENSE` を `dist/LICENSE.txt` にコピーする。アプリ内ヘルプから両方を開ける。2026-09-27 の 17 パッケージは当時の記録。
+- `npm run build` の最後に `scripts/generate-third-party-licenses.mjs` を実行する。配布ソースマップから検出したパッケージと、生成コードに関係する `vite`、`vite-plugin-pwa`、`tailwindcss` の原文告知を `dist/THIRD_PARTY_LICENSES.txt` に集め、ルート `LICENSE` を `dist/LICENSE.txt` にコピーする。アプリ内ヘルプから両方を開ける。2026-09-27 の 17 パッケージは当時の記録（2026-12-16 は 18 パッケージ＋npm 以外の同梱物 1 件。ライセンスファイルを同梱しないパッケージは `scripts/third-party-notices/` の上流の原文を使う）。
 - `vite.config.ts` の `sourcemap: true` が告知生成の前提。GitHub Pages のワークフローは `npm run build` 後の `dist/` を配布する。
 
 ## AI とスクリプトの役割

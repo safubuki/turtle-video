@@ -13,7 +13,7 @@
 2. `package.json` のビルドスクリプトによる第三者告知生成、`vite.config.ts` のソースマップ設定。
 3. ロックファイルのルートを除く `packages` 件数・ライセンス別件数と、`src/constants/sectionHelp.ts` の集計表示の一致。直接依存・開発依存のパッケージ名と指定範囲の存在。
 4. ヘルプに `LICENSE.txt` と `THIRD_PARTY_LICENSES.txt` への参照があること。
-5. 通常実行では `dist/LICENSE.txt` とルート `LICENSE` の完全一致、第三者告知の `Packages:` 件数と `Declared license:` 節の件数一致を確認する。
+5. 通常実行では `dist/LICENSE.txt` とルート `LICENSE` の完全一致、第三者告知の `Packages:` 件数＋`Other bundled components:` 件数（npm 以外の同梱物。無ければ 0）と `Declared license:` 節の件数一致を確認する。
 
 ## 出力と失敗
 
