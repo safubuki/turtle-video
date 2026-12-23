@@ -665,6 +665,52 @@ export function captureCaptionFreeSnapshot(
 }
 
 /**
+ * プレビュー canvas とは別の寸法で 1 フレームを描き、その canvas を返す。
+ *
+ * プレビューの canvas は描画負荷を抑えるため上限 1280×720 で、書き出し（上限 1920×1080）とは
+ * 解像度も、偶数丸めの分だけ縦横比も異なる。表示中の canvas をそのまま保存すると
+ * 「書き出した動画と寸法の違う静止画」になるため、保存用は書き出し寸法で描き直す。
+ *
+ * 描画エンジンは `canvasRef.current` へ描くので、同期処理の間だけ参照を差し替える。
+ * 表示中の canvas は寸法も画素も変えない（チラつかない）。
+ *
+ * @param canvasRef - 描画エンジンと共有しているプレビュー canvas の参照
+ * @param size - 出力寸法（書き出し寸法を渡す）
+ * @param render - `canvasRef.current` へ同期で描く処理。null なら表示中の絵を拡大縮小するだけ
+ * @returns 描画済みの canvas。確保できなければ null
+ */
+export function renderFrameToSizedCanvas(
+  canvasRef: { current: HTMLCanvasElement | null },
+  size: { width: number; height: number },
+  render: (() => void) | null,
+): HTMLCanvasElement | null {
+  const displayCanvas = canvasRef.current;
+  if (!displayCanvas) return null;
+
+  const output = document.createElement('canvas');
+  output.width = size.width;
+  output.height = size.height;
+  const ctx = output.getContext('2d');
+  if (!ctx) return null;
+
+  // 書き出しと同じ補間品質にする
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  // 動画のシーク中などエンジンが「前フレーム保持」で描かない場合に、黒い画像を保存しないための下敷き
+  ctx.drawImage(displayCanvas, 0, 0, output.width, output.height);
+
+  if (render) {
+    canvasRef.current = output;
+    try {
+      render();
+    } finally {
+      canvasRef.current = displayCanvas;
+    }
+  }
+  return output;
+}
+
+/**
  * Canvasの現在の内容をキャプチャしてPNG画像としてダウンロードする
  * @param canvas - キャプチャ対象のCanvas要素
  * @param filename - 保存ファイル名（拡張子なし）。未指定時はタイムスタンプベースの名前を生成

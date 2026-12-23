@@ -50,6 +50,7 @@ import { useProjectStore } from '../stores/projectStore';
 // Utils
 import {
   captureCanvasAsImage,
+  renderFrameToSizedCanvas,
   copyCanvasIntoSnapshot,
   createCaptionFreeSnapshot,
   waitForPreviewFrameSettled,
@@ -4836,7 +4837,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   }, []);
 
   // --- キャプチャハンドラ ---
-  // 目的: プレビューの現在のフレームをPNG画像として保存
+  // 目的: プレビューの現在のフレームを、書き出す動画と同じ寸法のPNG画像として保存
   // 再生中の場合は一時停止してからキャプチャする
   const handleCapture = useCallback(async () => {
     // メディアがない場合は何もしない
@@ -4902,14 +4903,33 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
     const timestamp = formatTime(currentTimeRef.current).replace(':', 'm') + 's';
     const filename = `turtle_capture_${timestamp}_${Date.now()}`;
-    const success = await captureCanvasAsImage(canvas, filename);
+
+    // 保存画像は「書き出す動画」と同じ寸法で描き直す。プレビュー canvas は上限 1280×720 のため、
+    // そのまま保存すると書き出し（上限 1920×1080）と解像度・縦横比がずれる。
+    // 待ちの間に再生・書き出しが始まっていたら、停止描画で動画を止めないよう描き直さず表示中の絵を使う。
+    const { exportWidth, exportHeight } = useCanvasStore.getState();
+    const canRenderStoppedFrame = !isPlayingRef.current && !useUIStore.getState().isProcessing;
+    const output = renderFrameToSizedCanvas(
+      canvasRef,
+      { width: exportWidth, height: exportHeight },
+      canRenderStoppedFrame ? () => { renderFrame(captureTarget.renderTime, false); } : null,
+    );
+    // エンジンが控えるキャプション抜きフレーム等を、表示用の寸法へ戻しておく
+    if (canRenderStoppedFrame) renderFrame(captureTarget.renderTime, false);
+
+    const success = output ? await captureCanvasAsImage(output, filename) : false;
+    if (output) {
+      // 大きな canvas のメモリをすぐ手放す（iOS Safari は canvas の総量に上限がある）
+      output.width = 0;
+      output.height = 0;
+    }
 
     if (success) {
       showToast('キャプチャを保存しました');
     } else {
       showToast('キャプチャに失敗しました');
     }
-  }, [mediaItems, isProcessing, stopAll, pause, showToast, formatTime]);
+  }, [mediaItems, isProcessing, stopAll, pause, renderFrame, showToast, formatTime]);
 
   const openSectionHelp = useCallback((section: SectionHelpKey, initialCategory?: string) => {
     setActiveHelpInitialCategory(initialCategory);

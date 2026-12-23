@@ -378,8 +378,9 @@ const ClipItem: React.FC<ClipItemProps> = ({
   const [isVolumeSpeedOpen, setIsVolumeSpeedOpen] = useState(false);
   const [isColorOpen, setIsColorOpen] = useState(false);
   const noopColor = useCallback(() => {}, []);
-  const canvasWidth = useCanvasStore((s) => s.width);
-  const canvasHeight = useCanvasStore((s) => s.height);
+  // 位置の px ⇔ % はプレビュー寸法が基準（書き出し中も表示の % を変えない）
+  const canvasWidth = useCanvasStore((s) => s.previewWidth);
+  const canvasHeight = useCanvasStore((s) => s.previewHeight);
   const isDisabled = isClipsLocked || v.isLocked;
   const playbackSpeed = normalizeVideoPlaybackSpeed(v.playbackSpeed);
   const speedBadgeLabelStyle = normalizeSpeedBadgeLabelStyle(v.speedBadgeLabelStyle);

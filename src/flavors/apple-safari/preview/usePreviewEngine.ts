@@ -14,9 +14,9 @@ import {
   FPS,
 } from '../../../constants';
 import { captureCaptionFreeSnapshot, createCaptionGlyphCanvas, type CaptionFreeSnapshot } from '../../../utils/canvas';
-import { resolveMediaBaseScale } from '../../../stores/canvasStore';
+import { resolveMediaBaseScale, useCanvasStore } from '../../../stores/canvasStore';
 import { resolveMediaScaleFactor, resolveMediaZoomEndpointPreview, type MediaZoomEndpointPreview } from '../../../utils/mediaZoom';
-import { resolveMediaPosition } from '../../../utils/mediaPan';
+import { resolveMediaPosition, scaleMediaPositionToCanvas } from '../../../utils/mediaPan';
 import { resolveMediaStretchFactor } from '../../../utils/mediaStretch';
 import {
   normalizeRotation,
@@ -1052,7 +1052,13 @@ export function usePreviewEngine({
               if (elemW && elemH) {
                 const scaleFactor = resolveMediaScaleFactor(conf, zoomPreview?.scaleTime ?? localTime);
                 // 位置の移動（パン）もズームと同じ時刻・同じ進み方で補間する
-                const userPosition = resolveMediaPosition(conf, zoomPreview?.scaleTime ?? localTime);
+                // 位置はプレビュー寸法基準の px なので、描く先（書き出し・キャプチャ）の寸法へ換算する
+                const { previewWidth, previewHeight } = useCanvasStore.getState();
+                const userPosition = scaleMediaPositionToCanvas(
+                  resolveMediaPosition(conf, zoomPreview?.scaleTime ?? localTime),
+                  ctx.canvas,
+                  { width: previewWidth, height: previewHeight },
+                );
                 const userX = userPosition.x;
                 const userY = userPosition.y;
                 // 縦横個別のサイズ（画面の横・縦に掛ける。縦横比そのままなら 1・1）

@@ -154,9 +154,13 @@ function createPreviewMedia(type: MediaItem['type']): HTMLImageElement | HTMLVid
 }
 
 function setOutput(portrait: boolean) {
+  const width = portrait ? 720 : 1280;
+  const height = portrait ? 1280 : 720;
   useCanvasStore.setState({
-    width: portrait ? 720 : 1280,
-    height: portrait ? 1280 : 720,
+    width,
+    height,
+    previewWidth: width,
+    previewHeight: height,
     aspectRatio: portrait ? 'portrait' : 'landscape',
   });
 }

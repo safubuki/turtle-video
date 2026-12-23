@@ -194,8 +194,9 @@ const ClipThumbnail: React.FC<ClipThumbnailProps> = ({
     sourceWidth: number;
     sourceHeight: number;
   } | null>(null);
-  const projectCanvasWidth = useCanvasStore((state) => state.width);
-  const projectCanvasHeight = useCanvasStore((state) => state.height);
+  // 位置（px）の基準はプレビュー寸法。書き出し中に width/height が変わっても構図を変えない
+  const projectCanvasWidth = useCanvasStore((state) => state.previewWidth);
+  const projectCanvasHeight = useCanvasStore((state) => state.previewHeight);
   const projectAspectRatio = useCanvasStore((state) => state.aspectRatio);
   const hoverPreviewSize = resolveHoverPreviewBoxSize(
     resolveThumbnailAspectRatio(projectCanvasWidth, projectCanvasHeight),

@@ -756,8 +756,9 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   const hasOverallSettings = Boolean(titleSettingsNode || watermarkNode || audioSettingsNode || colorSettingsNode);
   // 出力の向き（16:9 横 / 9:16 縦 / 素材に合わせる）。プロジェクトごとに保持され、プレビュー/カード/エクスポートに反映される。
   const aspectRatio = useCanvasStore((s) => s.aspectRatio);
-  const canvasWidth = useCanvasStore((s) => s.width);
-  const canvasHeight = useCanvasStore((s) => s.height);
+  // 横位置の自動調整（px）はプレビュー寸法が基準
+  const canvasWidth = useCanvasStore((s) => s.previewWidth);
+  const canvasHeight = useCanvasStore((s) => s.previewHeight);
   const isCanvasPortrait = canvasHeight > canvasWidth;
   const showToast = useUIStore((s) => s.showToast);
   /** 素材の幅・高さ（動画は保存値、画像は読み込み済み要素から）。不明なら null */

@@ -1605,7 +1605,7 @@ export function getSectionHelpContent(
       {
         "title": "停止・再生・キャプチャ",
         "category": "プレビュー・確認",
-        "description": "停止と再生でプレビュー操作ができ、キャプチャは現在の表示内容を画像として保存できます。",
+        "description": "停止と再生でプレビュー操作ができ、キャプチャは現在のフレームを、書き出す動画と同じサイズの画像として保存できます。",
         "visuals": [],
         "bullets": [
           {
@@ -1621,7 +1621,7 @@ export function getSectionHelpContent(
             ]
           },
           {
-            "text": "サムネイル撮影（キャプチャ）: 現在の再生フレームをプロジェクトのサムネイル画像として保存します。",
+            "text": "キャプチャ: 現在のフレームを画像（PNG）として保存します。画像のサイズは、そのときの出力品質・画面の形で書き出す動画と同じです。",
             "visuals": [
               "capture_button"
             ]

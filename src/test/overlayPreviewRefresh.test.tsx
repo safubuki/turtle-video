@@ -1093,3 +1093,99 @@ describe.each([
     expect(useUIStore.getState().isPlaying).toBe(false);
   });
 });
+
+describe.each([
+  ['standard', usePreviewEngine, usePreviewSeekController, false],
+  ['apple-safari', useAppleSafariPreviewEngine, useAppleSafariPreviewSeekController, true],
+] as const)('%s: 書き出し寸法で描いたキャプチャは、寸法も構図も書き出す動画・プレビューと揃う', (_flavor, useEngine, useSeek, isIosSafari) => {
+  it.each([
+    // [出力の形, 出力品質, 素材, プレビュー, 書き出し（＝保存画像）]
+    ['landscape', 'auto', [1920, 1080], [1280, 720], [1920, 1080]],
+    ['landscape', 'hd', [1920, 1080], [1280, 720], [1280, 720]],
+    ['portrait', 'fhd', [1080, 1920], [720, 1280], [1080, 1920]],
+    // 21:9 は偶数丸めでプレビューと書き出しの縦横比もわずかに違う（1280×550 と 1920×824）
+    ['auto', 'fhd', [2560, 1080], [1280, 550], [1920, 824]],
+  ] as const)('%s / %s / 素材 %j', async (aspectRatio, quality, sourceSize, previewSize, exportSize) => {
+    const image = document.createElement('img');
+    Object.defineProperties(image, {
+      naturalWidth: { value: sourceSize[0] }, naturalHeight: { value: sourceSize[1] }, complete: { value: true },
+    });
+    const contexts = new Map<HTMLCanvasElement, CanvasRenderingContext2D>();
+    const baseContext = document.createElement('canvas').getContext('2d')!;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      if (!contexts.has(this)) {
+        contexts.set(this, {
+          ...baseContext, canvas: this, drawImage: vi.fn(), translate: vi.fn(),
+          getImageData: () => ({ data: new Uint8ClampedArray([255, 255, 255, 255]) }),
+        } as unknown as CanvasRenderingContext2D);
+      }
+      return contexts.get(this)!;
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,existing');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const saved: Array<{ size: number[]; drewSource: boolean; center: number[] }> = [];
+    /** 素材の中心を置いた位置（画面に対する割合） */
+    const mediaCenter = (target: HTMLCanvasElement) => {
+      const calls = vi.mocked(contexts.get(target)!.translate).mock.calls;
+      const [x, y] = calls[calls.length - 1];
+      return [x / target.width, y / target.height];
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, callback) {
+      saved.push({
+        size: [this.width, this.height],
+        // 表示中の絵の引き伸ばしだけでなく、素材をこの寸法で描き直していること
+        drewSource: vi.mocked(contexts.get(this)!.drawImage).mock.calls.some((call) => call[0] === image),
+        center: mediaCenter(this),
+      });
+      callback(new Blob(['png'], { type: 'image/png' }));
+    });
+    const source: MediaItem = {
+      id: 'capture-source', type: 'image', file: new File(['x'], 'image.png'), url: 'blob:capture-source',
+      sourceWidth: sourceSize[0], sourceHeight: sourceSize[1],
+      duration: 5, originalDuration: 5, trimStart: 0, trimEnd: 5, scale: 1,
+      // プレビューで右へ 10%・上へ 20% 動かしたカード
+      positionX: previewSize[0] * 0.1, positionY: previewSize[1] * -0.2,
+      volume: 1, isMuted: false, fadeIn: false, fadeOut: false,
+      fadeInDuration: 1, fadeOutDuration: 1, isLocked: false, isTransformOpen: false,
+    };
+    useMediaStore.setState({
+      mediaItems: [source], totalDuration: 5, isClipsLocked: false,
+      projectPosterMode: 'manual', projectPosterDataUrl: 'data:image/jpeg;base64,existing',
+    });
+    useUIStore.setState({ currentTime: 2 });
+    useCanvasStore.getState().setExportQuality(quality);
+    useCanvasStore.getState().setAspectRatio(aspectRatio);
+    try {
+      const runtime = createPreviewRuntime({ ...createCapabilities(), isAndroid: !isIosSafari, isIosSafari });
+      let getMainCanvas = (): HTMLCanvasElement | null => null;
+      runtime.usePreviewEngine = (params) => {
+        params.mediaElementsRef.current[source.id] = image;
+        getMainCanvas = () => params.canvasRef.current;
+        return useEngine(params);
+      };
+      runtime.usePreviewSeekController = useSeek;
+      renderApp(runtime);
+      const canvas = getMainCanvas()!;
+      await waitFor(() => expect([canvas.width, canvas.height]).toEqual(previewSize));
+
+      fireEvent.click(screen.getByRole('button', { name: 'プレビューをキャプチャ' }));
+      await waitFor(() => expect(saved).toHaveLength(1), { timeout: 3000 });
+
+      const { exportWidth, exportHeight } = useCanvasStore.getState();
+      expect([exportWidth, exportHeight]).toEqual(exportSize);
+      expect(saved[0]).toMatchObject({ size: [exportWidth, exportHeight], drewSource: true });
+      for (const center of [saved[0].center, mediaCenter(canvas)]) {
+        expect(center[0]).toBeCloseTo(0.6);
+        expect(center[1]).toBeCloseTo(0.3);
+      }
+      // 表示中のプレビューは寸法も参照もそのまま
+      expect(getMainCanvas()).toBe(canvas);
+      expect([canvas.width, canvas.height]).toEqual(previewSize);
+    } finally {
+      act(() => {
+        useCanvasStore.getState().setExportQuality('auto');
+        useCanvasStore.getState().setAspectRatio('landscape');
+      });
+    }
+  });
+});

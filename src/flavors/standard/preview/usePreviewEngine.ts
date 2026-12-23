@@ -147,7 +147,7 @@ import { createRenderedFrameTracker } from '../../../utils/exportDiagnostics';
 import { createExportFrameProfiler } from '../../../utils/exportFrameProfiler';
 import { resolveMediaBaseScale, resolveMediaFitMode, useCanvasStore } from '../../../stores/canvasStore';
 import { resolveMediaScaleFactor, resolveMediaZoomEndpointPreview, type MediaZoomEndpointPreview } from '../../../utils/mediaZoom';
-import { resolveMediaPosition } from '../../../utils/mediaPan';
+import { resolveMediaPosition, scaleMediaPositionToCanvas } from '../../../utils/mediaPan';
 import { resolveMediaStretchFactor } from '../../../utils/mediaStretch';
 import { isBgmRemovalActive } from '../../../utils/voiceIsolationMix';
 import { peekMixedVoiceAudio } from '../../../utils/voiceIsolationService';
@@ -2240,7 +2240,13 @@ export function usePreviewEngine({
     if (!(elemW > 0 && elemH > 0 && sourceWidth > 0 && sourceHeight > 0)) return false;
     const scaleFactor = resolveMediaScaleFactor(conf, scaleTime);
     // 位置の移動（パン）もズームと同じ時刻・同じ進み方で補間する
-    const userPosition = resolveMediaPosition(conf, scaleTime);
+    // 位置はプレビュー寸法基準の px なので、描く先（書き出し・キャプチャ）の寸法へ換算する
+    const { previewWidth, previewHeight } = useCanvasStore.getState();
+    const userPosition = scaleMediaPositionToCanvas(
+      resolveMediaPosition(conf, scaleTime),
+      ctx.canvas,
+      { width: previewWidth, height: previewHeight },
+    );
     // 縦横個別のサイズ（画面の横・縦に掛ける。縦横比そのままなら 1・1）
     const stretch = resolveMediaStretchFactor(conf, scaleTime);
     const rotationDeg = normalizeRotation(conf.rotation);

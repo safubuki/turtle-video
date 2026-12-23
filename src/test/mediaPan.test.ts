@@ -13,6 +13,7 @@ import {
   isMediaPanMoving,
   resolveMediaPanRange,
   resolveMediaPosition,
+  scaleMediaPositionToCanvas,
 } from '../utils/mediaPan';
 import { createMediaZoomRangePatch, resolveMediaScaleFactor } from '../utils/mediaZoom';
 import { resolveSplitCompareAutoOffsetPatch } from '../utils/splitCompare';
@@ -28,6 +29,26 @@ function item(overrides: Partial<MediaItem> = {}): MediaItem {
 }
 
 beforeEach(() => useMediaStore.setState({ mediaItems: [], totalDuration: 0, isClipsLocked: false }));
+
+describe('位置を描く先の寸法へ換算する', () => {
+  it.each([
+    ['フルHD', { width: 1920, height: 1080 }, { width: 1280, height: 720 }],
+    ['縦フルHD', { width: 1080, height: 1920 }, { width: 720, height: 1280 }],
+    ['21:9（偶数丸めで縦横の比率が少し違う）', { width: 1920, height: 824 }, { width: 1280, height: 550 }],
+    ['小さい素材をフルHDで書き出し', { width: 1920, height: 1080 }, { width: 854, height: 480 }],
+  ])('%s: 画面に対する移動の割合がプレビューと同じになる', (_label, output, preview) => {
+    const position = { x: preview.width * 0.1, y: preview.height * -0.2 };
+    const scaled = scaleMediaPositionToCanvas(position, output, preview);
+    expect(scaled.x / output.width).toBeCloseTo(0.1);
+    expect(scaled.y / output.height).toBeCloseTo(-0.2);
+  });
+
+  it('プレビュー寸法へ描くとき・基準が無いときは値を変えない', () => {
+    const position = { x: 123, y: -45 };
+    expect(scaleMediaPositionToCanvas(position, { width: 1280, height: 720 }, { width: 1280, height: 720 })).toEqual(position);
+    expect(scaleMediaPositionToCanvas(position, { width: 1920, height: 1080 }, { width: 0, height: 0 })).toEqual(position);
+  });
+});
 
 describe('位置の移動（パン）の補間', () => {
   it('終了位置が無ければ開始位置で固定（旧データと同じ）', () => {

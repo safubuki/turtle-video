@@ -72,6 +72,26 @@ export function resolveMediaPosition(source: MediaPanSource, localTimeSec: numbe
   };
 }
 
+/**
+ * 保存座標（px）の位置を、描く先の canvas の px へ換算する。
+ *
+ * 位置は**プレビュー寸法**（`canvasStore.previewWidth/Height`）基準の px で保存し、設定欄の % も
+ * 同じ基準で表示している。書き出し・キャプチャの canvas はプレビューより大きいことがあるため、
+ * px のまま足すと画面に対する移動量が小さくなる（1280 幅の 10% が 1920 幅では約 6.7%）。
+ * プレビュー canvas へ描くときは倍率がちょうど 1 で、値は変わらない。
+ */
+export function scaleMediaPositionToCanvas(
+  position: MediaPanPoint,
+  canvas: { width: number; height: number },
+  previewSize: { width: number; height: number },
+): MediaPanPoint {
+  const ratio = (size: number, base: number) => (size > 0 && base > 0 ? size / base : 1);
+  return {
+    x: position.x * ratio(canvas.width, previewSize.width),
+    y: position.y * ratio(canvas.height, previewSize.height),
+  };
+}
+
 type MediaPanPatch = Pick<MediaItem, 'positionX' | 'positionY'> & {
   panEndPositionX: number | undefined;
   panEndPositionY: number | undefined;

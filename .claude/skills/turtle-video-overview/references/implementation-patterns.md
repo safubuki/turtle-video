@@ -608,6 +608,17 @@
 - **UI**: PreviewSectionの再生コントロール横にCameraアイコンボタンを配置する。停止とキャプチャの通常配色は既存のグレー系を維持し、キャプチャだけ押下後 0.42 秒のエメラルド系フラッシュ + 外側ハローで反応感を返す
 - **注意**: エクスポート中（`isProcessing`）はキャプチャ不可。メディアがない場合も無効
 
+### 9.5-2. キャプチャ画像は書き出す動画と同じ寸法で描き直す（プレビュー canvas をそのまま保存しない）
+
+- **ファイル**: `src/utils/canvas.ts`（`renderFrameToSizedCanvas`）, `src/components/TurtleVideo.tsx`（`handleCapture`）, `src/constants/sectionHelp.ts`, `src/test/captureOutputSize.test.ts`, `src/test/overlayPreviewRefresh.test.tsx`
+- **問題**: 9.5-1 はプレビュー canvas（上限 1280×720）を保存していたため、書き出し（上限 1920×1080）と解像度が違った。「素材に合わせる」の 21:9 では偶数丸めで比率もずれ（1280×550 と 1920×824）、キャプチャ画像から作り直した動画が 1920×826 になっていた。
+- **対策**: 保存時だけ `exportWidth` / `exportHeight` の裏 canvas を作り、同期処理の間 `canvasRef.current` を差し替えて `renderFrame` に描かせる。表示中の canvas は寸法も画素も変えない。撮影後に表示用の寸法で 1 回描き直し、エンジンが控える `captionFreeSnapshot` 等の寸法を戻す。
+- **注意**:
+  - 差し替え中に `await` を挟まない（別の描画が裏 canvas へ流れる）。`finally` で必ず戻す。
+  - 動画がシーク中などでエンジンが「前フレーム保持」にすると何も描かれない。先に表示中の絵を全面へ敷き、黒い画像を保存しない。
+  - 待ちの間に再生・書き出しが始まっていたら `renderFrame(..., false)` を呼ばない（停止描画が動画を `pause()` する）。敷いた絵だけを保存する。
+  - 素材の位置は 13-349 の換算を通すので、キャプチャの構図もプレビュー・書き出しと揃う。
+
 ## 10. 状態管理パターン
 
 ### 10-1. ストアの責務分離
@@ -5109,7 +5120,7 @@ export 終了（成功/失敗/中断）
 - **ファイル**: `src/utils/splitCompare.ts`（`isSplitCompareDiagonalOffsetWanted` / `resolveSplitCompareAutoOffsetPatch`）, `src/components/sections/ClipsSection.tsx`（`handleChangeSplitCompare`）, `src/test/splitCompare.test.ts`, `src/test/splitCompareConnector.ui.test.tsx`
 - **仕様**: 比較設定が「左右・ななめ」になった瞬間（ななめに変更・左右に変更・ななめのまま比較 ON）に、左（head）を −5%、右（partner）を ＋5% にする。「左右・ななめ」でなくなった瞬間（まっすぐ・上下・比較 OFF）に、自動の ±5% のままなら 0 に戻す。
 - **対象条件**: 横長素材（回転後の幅 > 高さ。動画は `sourceWidth/Height`、画像は読み込み済み要素の natural サイズ。不明なら対象外）で、拡大 1・縦位置 0・ズームなし・ロックなし。適用は横位置 0 のときだけ、復元は自動値（±0.2% 許容）のときだけ。ユーザーが動かした位置・拡大は変えない。
-- **注意**: 位置は px（`useCanvasStore().width` 基準）で保存しているため、% はキャンバス幅から換算する。縦長素材の並べ方（拡大の自動調整）は未対応。
+- **注意**: 位置は px（プレビュー寸法 `useCanvasStore().previewWidth` 基準。13-349）で保存しているため、% はキャンバス幅から換算する。縦長素材の並べ方（拡大の自動調整）は未対応。
 
 ### 13-289. キャプションの字体ボタン（丸ゴシック等）の文字がはみ出しそうになる
 
@@ -5819,3 +5830,13 @@ export 終了（成功/失敗/中断）
   - Node 環境のテスト（`dfnStreaming.test.ts`、`@vitest-environment node`）で実際のモデルを動かし、区切りの長さ（37 / 120 フレーム）によらず通しの計算と一致することを確かめている。`src/test/setup.ts` の jsdom 向けの置き換えは window があるときだけ行う。アプリの型設定は Node の型を含めないので、テストのファイル読み込みは動的 import と `import.meta.url` で行う。
   - **時間で変える（2026-12-17 追加）**: 「声のある所は弱め、声のない後半に向けて徐々に強めたい。急に変えると違和感が残るので緩やかなカーブで」という要望で、カードの中で強さを変えられるようにした（利用者が「点を置いて S 字カーブ」を選択。声に合わせた自動配置・2 本のスライダー案は不採用）。保存は任意の `bgmKeepCurve`（`BgmKeepPoint { sec, keepRatio }[]`。型は `types/index.ts`）で、あれば `bgmKeepRatio` より優先。時刻は**素材の秒**（トリム・速度・分割で動かない。分割すると両方が同じ点を持つ）。`normalizeBgmKeepCurve` で 0.01 秒・1% に丸め（`Math.round(x * 100) / 100`。`/ 0.01 * 0.01` だと 2.0300000000000002 になる）、時刻順・0.05 秒未満の近い点は後ろに書かれたほうを残す（追加・移動した点が勝つ）・最大 24 点。点と点の間は余弦の S 字（`createBgmKeepRatioSampler`。点の上で傾き 0・行き過ぎなし）、端の外は端の値。判定・キー・混ぜ直しは `resolveBgmKeepProfile`（一定／点）を通す: `isBgmRemovalActive` はどこかで 1 未満、キーは一定なら従来どおり `30`、点なら `c0-100_387-0_…`、`remixVoiceWithBackground` は 4096 標本ずつ k を求めて掛ける。`getMixedVoiceAudio` / `peekMixedVoiceAudio` / `getMixedAudioKey` は数か**カード（item）そのもの**を受け取る（書き出し・プレビュー・先読みは `item` を渡す。`item.bgmKeepRatio` だけを渡すと点が無視される）。グラフの声・背景音の段は 0.05 秒の区間の中央の時刻の強さで計算し（`createLevelBucketKeepRatioSampler`）、「除去の強さ」の段（分離前でも出す）を足した。欄は一定／時間で変える、「再生位置に点を追加」（その位置のカーブの値で置くので音は変わらない）、点ごとのスライダー・再生位置へ移す・消す（1 点は残す）。一定へ戻すと点を消し（一定の値は切り替え前のまま）、同じ画面のうちに戻すと点を戻す（押し間違い対策・保存しない）。`profile` は `useMemo` で作る（ClipItem は再生中に毎フレーム描き直すので、グラフの集計を毎回やり直さない）。実アプリ（ヘッドレス Chrome）で、点 0%→100%→50% の混ぜ直した音と書き出した音の、窓ごとの残す割合が S 字のカーブと一致（差の中央値 0.002・最大 0.03）、プレビューの追従 `<audio>` がその音を映像と同じ位置で鳴らすことを確認。
   - **スマホでの操作（2026-12-17 追加）**: PC は点ごとにスライダーを並べた形で好評だったが、スマホでは点 1 つが約 85px で縦に長くなり、上のプレビューまで戻って位置を合わせる必要があった。(1) グラフのタップ（click。touchstart で処理するとスクロールの指と衝突する）で `onSeekToTime`（TurtleVideo の `handleSeekFromClipCard` → 波形タップと同じ `handleSeekToTime`。書き出し中は無視）。素材の秒 → タイムラインの時刻は ClipItem で `resolveVideoLocalTimeAtSourceOffset`（速度・なめらか接続・トリム）、末尾は 0.02 秒手前に止める（ちょうど末尾は次のカードの先頭になる）。点の 12px 以内なら点の位置へ動かして選ぶ。`handleSeekFromClipCard` は `handleSeekToTime` の定義より後ろに置くこと（前に置くと依存配列の評価で未初期化の参照になる）。(2) スマホ幅（`matchMedia('(max-width: 767px)')`。ClipsSection のスマホ判定と同じ。テストの既定の matchMedia は false なので PC 表示）では点をボタンで 1 行に並べ、選んだ点 1 つだけを編集する。選択は時刻で覚える（追加・移動・削除で番号が変わるため）。実アプリ（390px・タッチ操作）で、タップで位置が動き画面が飛ばない、点のボタン・グラフの点の近くのタップで選べる、欄の高さは点 3 つで 431px・横のはみ出しなしを確認。PC 幅の表示と書き出しの音（カードどおり）は変わらないことも再確認。
+
+### 13-349. 素材の位置（横・縦・移動）をプレビュー寸法基準の px とし、書き出しでも画面に対する割合を揃える
+
+- **ファイル**: `src/utils/mediaPan.ts`（`scaleMediaPositionToCanvas`）, 両flavorの `preview/usePreviewEngine.ts`, `src/components/common/MiniPreview.tsx`, `src/components/common/ClipThumbnail.tsx`, `src/components/media/ClipItem.tsx`, `src/components/sections/ClipsSection.tsx`, テスト `mediaPan` / `overlayPreviewRefresh` / `clipThumbnail` / `clipThumbnailComposition`
+- **問題**: 位置は px 保存で、設定欄の % もプレビュー幅（上限 1280）基準なのに、書き出し（上限 1920）でも px のまま足していた。「横 10%」がプレビューでは 10%、フルHDの動画では約 6.7% になり、出力品質を変えるだけで構図も変わった。並べて比較の自動 ±5% も同じ。
+- **対策**: `resolveMediaPosition` の結果を `scaleMediaPositionToCanvas`（描く先の寸法 ÷ `previewWidth/Height`）に通して描く。プレビューでは倍率 1 で見た目は不変、書き出しとキャプチャだけがプレビューに揃う。保存データは変更なし。
+- **互換**: ユーザー確認済みで「動画をプレビューに合わせる」を採用。位置を動かした過去のプロジェクトを 1280×720 より大きく書き出し直すと、以前の動画とは位置が変わる。
+- **注意**:
+  - 位置の px ⇔ % やミニ表示の基準には `width/height` でなく `previewWidth/previewHeight` を使う（`width/height` は書き出し中だけ書き出し寸法へ変わり、表示の % と構図が動く）。
+  - 新しい描画経路を足すときは `resolveMediaPosition` だけで描かず、必ずこの換算を通す。

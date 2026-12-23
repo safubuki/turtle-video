@@ -459,7 +459,7 @@ describe('ClipThumbnail', () => {
   ])('PC ホバー拡大枠は出力比率（$label）に合わせた寸法で表示する', async ({ width, height, aspectRatio, expectedW, expectedH }) => {
     installMatchMediaMock(true);
     installVideoElementMock();
-    useCanvasStore.setState({ width, height, aspectRatio });
+    useCanvasStore.setState({ width, height, previewWidth: width, previewHeight: height, aspectRatio });
 
     const file = new File(['video'], 'aspect.mp4', { type: 'video/mp4' });
     render(<ClipThumbnail file={file} type="video" displaySize="card" />);

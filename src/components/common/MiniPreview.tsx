@@ -37,8 +37,9 @@ const MINI_CANVAS_LONG = 96;
  * トランスフォームパネル内に埋め込み表示
  */
 const MiniPreview: React.FC<MiniPreviewProps> = ({ item, mediaElement, localTime = 0 }) => {
-  const projectCanvasWidth = useCanvasStore((s) => s.width);
-  const projectCanvasHeight = useCanvasStore((s) => s.height);
+  // 位置（px）の基準はプレビュー寸法。書き出し中に width/height が変わっても構図を変えない
+  const projectCanvasWidth = useCanvasStore((s) => s.previewWidth);
+  const projectCanvasHeight = useCanvasStore((s) => s.previewHeight);
   const aspectRatio = useCanvasStore((s) => s.aspectRatio);
   const bulkColorEnabled = useMediaStore((s) => s.bulkColorEnabled);
   const bulkColorAdjust = useMediaStore((s) => s.bulkColorAdjust);
