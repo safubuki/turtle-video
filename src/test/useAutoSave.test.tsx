@@ -680,6 +680,9 @@ describe('useAutoSave', () => {
       { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2, keepRatio: 0.1 }] },
       { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2, keepRatio: 0.2 }] },
       { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2.5, keepRatio: 0.2 }] },
+      // 人の声の除去（点の声の強さ・一定の強さ）だけの変更も保存する
+      { bgmKeepCurve: [{ sec: 0, keepRatio: 0.5 }, { sec: 2.5, keepRatio: 0.2, voiceKeepRatio: 0.4 }] },
+      { voiceKeepRatio: 0.6 },
     ];
     for (const change of zoomChanges) {
       act(() => useMediaStore.getState().updateMediaItem('video-1', change));

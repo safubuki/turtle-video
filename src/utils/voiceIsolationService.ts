@@ -3,7 +3,7 @@
  * @author Turtle Village
  * @copyright Copyright (C) 2026 safubuki (Turtle Village)
  * @license GPL-3.0-or-later
- * @description 動画カードの「背景音の除去」の裏側。素材ファイルごとに 1 回だけ声を分離し、
+ * @description 動画カードの「背景音の除去」「人の声の除去」の裏側。素材ファイルごとに 1 回だけ声を分離し、
  * 残す割合ごとの混ぜ直した音（WAV・ObjectURL）を作って、プレビューと書き出しに渡す。
  *
  * - 分離は素材ファイル単位（名前・大きさ・更新時刻）。分割・コピーしたカードも同じ結果を使う。
@@ -11,6 +11,7 @@
  *   元の音と同じ時間軸なので、書き出しの速度・トリム処理やプレビューの追従はそのまま使える。
  * - 分離の実体（ニューラルネット）は `VoiceSeparationEngine` として差し替えられる。standard（Android/PC）だけが
  *   起動時に DeepFilterNet3 のエンジンを登録する（flavors/standard/voiceIsolation）。テストは偽物を使う。
+ * - 人の声を減らすカードがあるときだけ、分けた声を使って「声を消した音」も 1 回作る（AI は使わない。声の分離のやり直しは不要）。
  * - 1 本ずつ順番に処理する（端末を重くしない）。失敗したら状態を error にし、元の音のまま扱う。
  * - 作った ObjectURL は `releaseUnusedMixedAudio` で、使わなくなったものから解放する。
  */
@@ -18,9 +19,11 @@ import {
   computeVoiceIsolationLevels,
   encodeWav16,
   isBgmKeepProfileReducing,
+  isKeepTargetReducing,
   mixDownToMono,
   remixVoiceWithBackground,
   resolveBgmKeepProfile,
+  subtractVoiceFromChannels,
   toBgmKeepProfileKey,
   type BgmKeepSettings,
   type VoiceIsolationLevels,
@@ -39,6 +42,8 @@ export type VoiceIsolationStatus =
 export interface VoiceSeparationEngine {
   /** 48kHz モノラルの音から、声だけの音（同じ長さ）を作る */
   separate(mono48k: Float32Array, onProgress: (ratio: number) => void): Promise<Float32Array>;
+  /** 元の音の各チャンネルから、分けた声を取り除いた音を作る（渡した配列は書き換えない）。無ければ単純な引き算で代用する */
+  removeVoice?(channels: readonly Float32Array[], voice: Float32Array): Promise<Float32Array[]>;
 }
 
 export interface MixedVoiceAudio {
@@ -55,6 +60,8 @@ export type VoiceIsolationAudioDecoder = (file: File) => Promise<Float32Array[]>
 interface SourceTrack {
   channels: Float32Array[];
   voice: Float32Array;
+  /** 声を消した音（人の声を減らすカードがあるときだけ作る） */
+  voiceFree?: Promise<Float32Array[]>;
 }
 
 const IDLE: VoiceIsolationStatus = { state: 'idle' };
@@ -103,8 +110,12 @@ export function getVoiceIsolationVersion(): number {
   return version;
 }
 
+function getStatusByKey(key: string): VoiceIsolationStatus {
+  return statuses.get(key) ?? IDLE;
+}
+
 export function getVoiceIsolationStatus(file: File): VoiceIsolationStatus {
-  return statuses.get(getVoiceIsolationFileKey(file)) ?? IDLE;
+  return getStatusByKey(getVoiceIsolationFileKey(file));
 }
 
 /** 分離エンジンの作り方を指定する（アプリ起動時に既定のエンジン、テストでは偽物） */
@@ -136,6 +147,8 @@ function getEngine(): Promise<VoiceSeparationEngine> {
 }
 
 function describeError(error: unknown): string {
+  // 音の入っていない動画はブラウザの読み込みが EncodingError になる（英語の文のまま出さない）
+  if (error instanceof Error && error.name === 'EncodingError') return '音声を読み取れませんでした（音の入っていない動画かもしれません）';
   if (error instanceof Error && error.message) return error.message;
   return '声と BGM を分けられませんでした';
 }
@@ -174,12 +187,33 @@ function ensureSourceTrack(file: File): Promise<SourceTrack> {
   return task;
 }
 
+/** 声を消した音を作る（済んでいればその結果）。エンジンが作れなければ、単純な引き算（声が少し残る）で代用する */
+function ensureVoiceFreeChannels(track: SourceTrack): Promise<Float32Array[]> {
+  if (!track.voiceFree) {
+    const task = queue.then(async () => {
+      try {
+        const engine = await getEngine();
+        if (engine.removeVoice) return await engine.removeVoice(track.channels, track.voice);
+      } catch (error) {
+        console.warn('[voiceIsolation] 声を消した音を作れなかったため、単純な引き算で代用します', error);
+      }
+      return subtractVoiceFromChannels(track.channels, track.voice);
+    });
+    queue = task.catch(() => undefined);
+    track.voiceFree = task;
+    task.catch(() => {
+      track.voiceFree = undefined;
+    });
+  }
+  return track.voiceFree;
+}
+
 /** 分離し終えた素材の、音の大きさの見える化用データ（まだなら null） */
 export function getVoiceIsolationLevels(file: File): VoiceIsolationLevels | null {
   return levelsByKey.get(getVoiceIsolationFileKey(file)) ?? null;
 }
 
-/** 分離を始めておく（カードで背景音の除去を使ったとき・読み込み直後）。結果は待たない */
+/** 分離を始めておく（カードで背景音・人の声の除去を使ったとき・読み込み直後）。結果は待たない */
 export function requestVoiceIsolation(file: File): void {
   ensureSourceTrack(file).catch(() => undefined);
 }
@@ -199,8 +233,9 @@ export function getMixedVoiceAudio(file: File, keep: number | BgmKeepSettings): 
   const pending = mixPromises.get(key);
   if (pending) return pending;
   const promise = ensureSourceTrack(file)
-    .then((track) => {
-      const mixed = remixVoiceWithBackground(track.channels, track.voice, profile, VOICE_ISOLATION_SAMPLE_RATE);
+    .then(async (track) => {
+      const voiceFree = isKeepTargetReducing(profile, 'voice') ? await ensureVoiceFreeChannels(track) : undefined;
+      const mixed = remixVoiceWithBackground(track.channels, track.voice, profile, VOICE_ISOLATION_SAMPLE_RATE, voiceFree);
       const wav = encodeWav16(mixed, VOICE_ISOLATION_SAMPLE_RATE);
       const baseName = file.name.replace(/\.[^.]+$/, '');
       const suffix = profile.kind === 'constant' ? profileKey : '_curve';
@@ -240,9 +275,21 @@ export function releaseUnusedMixedAudio(activeKeys: ReadonlySet<string>): void {
 /**
  * プロジェクトから消えた素材の分離結果（元の音と声）を捨ててメモリを空ける。
  * 処理中の素材は捨てない（終わったあとに状態だけ残る）。
+ * voiceRemovalFileKeys（人の声を減らすカードの素材）を渡すと、使わなくなった「声を消した音」も捨てる（必要になれば作り直す）。
  */
-export function releaseUnusedVoiceTracks(activeFileKeys: ReadonlySet<string>): void {
+export function releaseUnusedVoiceTracks(
+  activeFileKeys: ReadonlySet<string>,
+  voiceRemovalFileKeys?: ReadonlySet<string>,
+): void {
   let changed = false;
+  if (voiceRemovalFileKeys) {
+    for (const [key, trackPromise] of tracks) {
+      if (voiceRemovalFileKeys.has(key) || getStatusByKey(key).state !== 'ready') continue;
+      void trackPromise.then((track) => {
+        track.voiceFree = undefined;
+      });
+    }
+  }
   for (const key of [...tracks.keys()]) {
     if (activeFileKeys.has(key)) continue;
     const status = statuses.get(key);

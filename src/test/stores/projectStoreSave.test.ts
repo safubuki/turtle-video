@@ -307,6 +307,34 @@ describe('projectStore save behavior', () => {
     }
   });
 
+  it('人の声の除去（一定・時間で変える点）を保存して復元し、使っていないカード・画像は保存しない', async () => {
+    const points = [{ sec: 1.5, keepRatio: 0 }, { sec: 4, keepRatio: 1, voiceKeepRatio: 0.1 }];
+    const items = [
+      { ...createMediaItem('talk.mp4'), voiceKeepRatio: 0.3, bgmKeepCurve: points },
+      { ...createMediaItem('mute-voice.mp4'), bgmKeepRatio: 0.5, voiceKeepRatio: 0 },
+      { ...createMediaItem('plain.mp4'), voiceKeepRatio: 1 },
+      { ...createMediaItem('photo.png', 'image'), voiceKeepRatio: 0.2 },
+    ];
+    for (const mode of ['manual', 'auto'] as const) {
+      const save = mode === 'manual' ? useProjectStore.getState().saveProjectManual : useProjectStore.getState().saveProjectAuto;
+      await save(items, false, null, false, [], false, [], defaultCaptionSettings, false);
+      const saved = mocks.saveProject.mock.calls[mocks.saveProject.mock.calls.length - 1][0] as ProjectData;
+      expect(saved.mediaItems.map((m) => m.voiceKeepRatio)).toEqual([0.3, 0, undefined, undefined]);
+      expect('voiceKeepRatio' in saved.mediaItems[2]).toBe(false);
+      expect(saved.mediaItems[0].bgmKeepCurve).toEqual(points);
+      // 壊れた値（範囲外・数値でない）は 0〜1 に収めるか、声をそのまま残す
+      const broken = {
+        ...saved,
+        mediaItems: saved.mediaItems.map((m, i) => (i === 0 ? { ...m, voiceKeepRatio: -5 } : i === 1 ? { ...m, voiceKeepRatio: 'x' } : m)),
+      } as unknown as ProjectData;
+      mocks.loadProject.mockResolvedValueOnce(broken);
+      const loaded = await useProjectStore.getState().loadProjectFromSlot(mode);
+      expect(loaded!.mediaItems.map((m) => m.voiceKeepRatio)).toEqual([0, undefined, undefined, undefined]);
+      expect(loaded!.mediaItems[0].bgmKeepCurve).toEqual(points);
+      expect(loaded!.mediaItems[1].bgmKeepRatio).toBe(0.5);
+    }
+  });
+
   it('縦横個別のサイズを手動保存/自動保存して復元し、縦横比そのまま・壊れた値は何も保存しない', async () => {
     const items = [
       { ...createMediaItem('stretch.mp4'), ...createMediaZoomRangePatch(1.2, 1.2), stretchX: 1.5, stretchY: 0.8 },

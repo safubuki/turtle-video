@@ -11,7 +11,7 @@ import {
 import { standardSaveRuntime } from './standardSaveRuntime';
 import { setVoiceSeparationEngineFactory } from '../../utils/voiceIsolationService';
 
-// 動画カードの「背景音の除去」: 声の分離エンジン（DeepFilterNet3）を登録する。
+// 動画カードの「背景音の除去」「人の声の除去」: 声の分離エンジン（DeepFilterNet3）を登録する。
 // 実体（onnxruntime-web・モデル）は初めて使うときにだけ読み込む。
 setVoiceSeparationEngineFactory(() => (
   import('./voiceIsolation/dfnWorkerEngine').then((module) => module.createDfnWorkerEngine())

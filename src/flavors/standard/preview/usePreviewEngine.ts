@@ -3997,7 +3997,7 @@ export function usePreviewEngine({
           }
         }
 
-        // 背景音の除去: 混ぜ直した音（元の音と同じ時間軸の WAV）を、動画要素に追従する <audio> で鳴らし、
+        // 背景音・人の声の除去: 混ぜ直した音（元の音と同じ時間軸の WAV）を、動画要素に追従する <audio> で鳴らし、
         // 動画要素の音は 0 にする。混ぜ直しがまだ無い（分離中・失敗）ときは元の音のまま。
         // 書き出し中は事前レンダリング（OfflineAudioContext）が混ぜ直した音を使うので、ここでは使わない。
         const usedVoiceCompanionIds = new Set<string>();
@@ -4604,7 +4604,7 @@ export function usePreviewEngine({
                 if (overlapAudioCrossIn !== null) {
                   vol *= overlapAudioCrossIn;
                 }
-                // 背景音の除去: 混ぜ直した音を鳴らせるなら、動画要素の音は 0 にする
+                // 背景音・人の声の除去: 混ぜ直した音を鳴らせるなら、動画要素の音は 0 にする
                 if (applyVoiceCompanionAudio(conf, videoMediaEl as HTMLVideoElement, vol, true)) {
                   vol = 0;
                 }

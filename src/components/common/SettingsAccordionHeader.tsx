@@ -22,6 +22,8 @@ interface SettingsAccordionHeaderProps {
   icon?: React.ReactNode;
   /** 右端の開閉矢印の左隣に置く任意の補助表示（解像度バッジ等。アクセシブル名を変えないよう aria-hidden 扱い） */
   trailing?: React.ReactNode;
+  /** 閉じているときの「（開いて設定）」を出すか（既定は出す）。右の補助表示で中身が分かり、幅が足りないときに消す */
+  showHint?: boolean;
   /** セクション見出しと同じ黄色で強調する */
   highlighted?: boolean;
 }
@@ -38,6 +40,7 @@ const SettingsAccordionHeader = React.memo<SettingsAccordionHeaderProps>(({
   disabled = false,
   icon,
   trailing,
+  showHint = true,
   highlighted = false,
 }) => (
   <button
@@ -51,7 +54,7 @@ const SettingsAccordionHeader = React.memo<SettingsAccordionHeaderProps>(({
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
       {icon}
       <span className="whitespace-nowrap">{title}</span>
-      {!isOpen && (
+      {!isOpen && showHint && (
         <span
           aria-hidden="true"
           className="whitespace-nowrap text-[10px] font-normal text-gray-500 md:text-xs"

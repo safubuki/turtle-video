@@ -642,12 +642,14 @@ interface ClipsSectionProps {
   onUpdateMediaVolume: (id: string, value: number) => void;
   /** 背景音の除去（残す割合 0〜1。standard の動画のみ） */
   onUpdateMediaBgmKeepRatio?: (id: string, ratio: number) => void;
-  /** 背景音の除去を時間で変える点（undefined で一定へ） */
+  /** 人の声の除去（声を残す割合 0〜1。standard の動画のみ） */
+  onUpdateMediaVoiceKeepRatio?: (id: string, ratio: number) => void;
+  /** 背景音・人の声の除去を時間で変える点（undefined で一定へ） */
   onUpdateMediaBgmKeepCurve?: (id: string, curve: BgmKeepPoint[] | undefined) => void;
   /** プレビューをタイムラインの時刻へ動かす（背景音の除去のグラフのタップ） */
   onSeekToTime?: (time: number) => void;
-  /** 声の分離に失敗したときのやり直し */
-  onRetryMediaBgmRemoval?: (id: string) => void;
+  /** 声の分離（解析）を始める（除去の欄を開いたとき・失敗したあとのやり直し） */
+  onRequestMediaBgmAnalysis?: (id: string) => void;
   onToggleMediaMute: (id: string) => void;
   onBeforeTransitionEdit: () => void;
   onUpdateVideoPlaybackSpeed?: (id: string, speed: number) => void;
@@ -722,9 +724,10 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   onResetMediaSetting,
   onUpdateMediaVolume,
   onUpdateMediaBgmKeepRatio,
+  onUpdateMediaVoiceKeepRatio,
   onUpdateMediaBgmKeepCurve,
   onSeekToTime,
-  onRetryMediaBgmRemoval,
+  onRequestMediaBgmAnalysis,
   onToggleMediaMute,
   onBeforeTransitionEdit,
   onUpdateVideoPlaybackSpeed,
@@ -1299,6 +1302,9 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
             onUpdateBgmKeepRatio={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onUpdateMediaBgmKeepRatio
               ? (ratio) => onUpdateMediaBgmKeepRatio(v.id, ratio)
               : undefined}
+            onUpdateVoiceKeepRatio={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onUpdateMediaVoiceKeepRatio
+              ? (ratio) => onUpdateMediaVoiceKeepRatio(v.id, ratio)
+              : undefined}
             onUpdateBgmKeepCurve={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onUpdateMediaBgmKeepCurve
               ? (curve) => onUpdateMediaBgmKeepCurve(v.id, curve)
               : undefined}
@@ -1306,8 +1312,8 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
             bgmRemovalStatus={uiCapabilities.supportsBgmRemoval && v.type === 'video'
               ? getVoiceIsolationStatus(v.file)
               : undefined}
-            onRetryBgmRemoval={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onRetryMediaBgmRemoval
-              ? () => onRetryMediaBgmRemoval(v.id)
+            onRequestBgmAnalysis={uiCapabilities.supportsBgmRemoval && v.type === 'video' && onRequestMediaBgmAnalysis
+              ? () => onRequestMediaBgmAnalysis(v.id)
               : undefined}
             bgmRemovalLevels={uiCapabilities.supportsBgmRemoval && v.type === 'video'
               ? getVoiceIsolationLevels(v.file)

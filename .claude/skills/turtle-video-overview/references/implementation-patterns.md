@@ -5840,3 +5840,20 @@ export 終了（成功/失敗/中断）
 - **注意**:
   - 位置の px ⇔ % やミニ表示の基準には `width/height` でなく `previewWidth/previewHeight` を使う（`width/height` は書き出し中だけ書き出し寸法へ変わり、表示の % と構図が動く）。
   - 新しい描画経路を足すときは `resolveMediaPosition` だけで描かず、必ずこの換算を通す。
+
+### 13-350. 動画カードの「人の声の除去」と「背景音・人の声の除去」の折りたたみ【standard 限定】
+
+- **ファイル**: `src/flavors/standard/voiceIsolation/voiceRemovalDsp.ts`（新規）/ `voiceIsolation.worker.ts` / `dfnWorkerEngine.ts`, `src/utils/voiceIsolationMix.ts` / `voiceIsolationService.ts`, `src/components/media/ClipBgmRemovalField.tsx` / `ClipBgmLevelChart.tsx` / `ClipItem.tsx`, `ClipsSection.tsx` / `TurtleVideo.tsx`, `mediaStore.ts`（`updateVoiceKeepRatio`）/ `projectStore.ts` / `indexedDB.ts` / `useAutoSave.ts`, テスト `voiceRemovalDsp` / `voiceRemoval`（ほか 13-348 のテスト）
+- **要望**: 背景音の除去と逆に、人の声だけを消したい。前半は背景音、後半は人の声、のような使い分けもしたい。欄が縦に長くなるのは避けたい。
+- **対策（画面）**: どちらかを選ぶ切り替えにせず、独立した 2 本のスライダーを 1 つの折りたたみ（既定は閉じる。`ClipItem` の `isSoundRemovalOpen`）に入れた。閉じていても、使っている強さ（見出しの右）と、分離の進み具合・失敗（見出しの下）は出す。「時間で変える」の点は 1 組のまま、点が任意の `voiceKeepRatio` を持つ（点の並びを 2 組にすると、欄も操作も倍になる）。色は背景音＝橙、人の声＝緑でスライダー・グラフ・カーブをそろえ、声のカーブは破線にした。
+- **対策（音）**: AI の分離は 13-348 と共通で 1 回だけ。`remixVoiceWithBackground` に「声を消した音」（`voiceFree`）を渡し、`vk ×（声 + k ×（元 − 声））+（1 − vk）× k × voiceFree` で混ぜる。vk = 1 のときは従来の式の分岐をそのまま通す（音もキャッシュのキーも変わらない。キーは声を減らすところだけ `v20` が付く）。
+- **「声を消した音」を単純な「元 − 声」にしない理由**: AI の声は本物より 0.4〜2.3dB 小さく（モノラルなので左右の差も合わない）、引き算だと話している所の声が −10〜−17dB 残って聞こえる。`voiceRemovalDsp.ts` は (1) 前後 4 フレーム・周波数 ±3% の相関で倍率 H を求めて引く（|H| ≤ 2）、(2) 引いた声と響きの尾が残っているとみなして強く抑える（倍率は全チャンネル共通＝左右の定位を保つ）。処理は 1 秒の音あたり約 30ms（PC・1 スレッド）。
+- **抑えの強さ（「−20dB と出るのに声が聞こえる」への対応）**: 最初は引いた声のパワーの 0.3 倍だけを抑えていて、響きの無い声では −14〜−23dB だったが、**部屋の響きがある声では −12dB 前後**しか下がらなかった（AI は響きを声として拾わないので引けない）。いまは引いた声の 10 倍（`RESIDUAL_POWER_RATIO`）と、1 フレームごとに 0.85 倍で減る尾の 10 倍（`TAIL_DECAY` / `TAIL_POWER_RATIO`）を抑える。響きなし 4 例・あり 4 例で声の残り −20〜−35dB（平均 −16 → −29dB）。代わりに話している最中の BGM は平均 −0.7 → −4.8dB、声の無い所は −0.2 → −0.9dB、声の無い音楽だけなら −0.1 → −0.3dB。
+  - 試して採らなかった案: AI を 2〜3 回かける（1dB ほどしか変わらず時間が 2〜3 倍）、抑えた所を周りの背景音の大きさまで戻す（声の残りも −20dB まで戻る）、小さい漏れを無視するしきい値（声の無い所の改善が 0.1dB 未満）。
+- **注意**:
+  - 声を減らすカードの判定は `isVoiceRemovalActive`（点があれば点を優先）、混ぜ直した音を使うかは従来どおり `isBgmRemovalActive`（名前は背景音のままだが、人の声も含む）。
+  - 「声を消した音」は元の音と同じ大きさのメモリを使うので、声を減らすカードがあるときだけ作り、無くなったら `releaseUnusedVoiceTracks` の 2 つ目の引数で捨てる。Worker へは移さずコピーで渡す（元の音と声は混ぜ直しにも使う）。
+  - グラフの声の段は、消し切っても −28dB（`VOICE_REMOVAL_RESIDUAL_RATIO`。上の測定の平均）を目安に出す。抑えの強さを変えたら測り直して合わせる。相関で引いた残りは声と無相関になるので、消え残りを直接は測れない。
+  - 「声も大きく下がった所」の注意は、わざと人の声を減らしている所を数えない。
+  - 欄を開いた時点で解析を始める（`SoundRemovalPanel` の `useEffect` → `onAnalyze` → `requestVoiceIsolation`）。状態が未開始のときだけ頼む。失敗（error）で自動のやり直しをすると、音の無い動画で失敗を繰り返すので、やり直しはボタンだけにする。
+  - グラフ（`ClipBgmLevelChart`）はどちらの決め方でもスライダーより上。解析中・失敗は `placeholder` で同じ場所に出す。操作の途中で出入りする文をスライダーより上へ置かない（スライダーが動いて押し間違える）。

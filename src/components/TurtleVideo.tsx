@@ -97,7 +97,7 @@ import { computeClipColorMatchToNeighbor, type ColorMatchDirection } from '../ut
 import type { ColorSnapshot } from './media/ClipColorPanel';
 import type { MediaComposition, MediaMotionPoint } from '../utils/mediaMotion';
 import { buildMediaStretchKey, type MediaStretch } from '../utils/mediaStretch';
-import { isBgmRemovalActive } from '../utils/voiceIsolationMix';
+import { isBgmRemovalActive, isVoiceRemovalActive } from '../utils/voiceIsolationMix';
 import {
   getMixedAudioKey,
   getMixedVoiceAudio,
@@ -242,6 +242,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const updateScale = useMediaStore((s) => s.updateScale);
   const updateStretch = useMediaStore((s) => s.updateStretch);
   const updateBgmKeepRatio = useMediaStore((s) => s.updateBgmKeepRatio);
+  const updateVoiceKeepRatio = useMediaStore((s) => s.updateVoiceKeepRatio);
   const updateBgmKeepCurve = useMediaStore((s) => s.updateBgmKeepCurve);
   const updateMotionPoint = useMediaStore((s) => s.updateMotionPoint);
   const setMotionEnd = useMediaStore((s) => s.setMotionEnd);
@@ -3090,12 +3091,17 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     updateScale(id, val);
   }, [pausePreviewBeforeEdit, updateScale]);
 
-  // --- 背景音の除去（standard の動画カード。値は残す割合）---
+  // --- 背景音・人の声の除去（standard の動画カード。値は残す割合）---
   // 除去の強さごとに混ぜ直した音へ切り替えるので、再生中なら止めてから変える（音の差し替えで途切れないように）
   const handleUpdateMediaBgmKeepRatio = useCallback((id: string, ratio: number) => {
     pausePreviewBeforeEdit('update-media-bgm-keep-ratio');
     updateBgmKeepRatio(id, ratio);
   }, [pausePreviewBeforeEdit, updateBgmKeepRatio]);
+
+  const handleUpdateMediaVoiceKeepRatio = useCallback((id: string, ratio: number) => {
+    pausePreviewBeforeEdit('update-media-voice-keep-ratio');
+    updateVoiceKeepRatio(id, ratio);
+  }, [pausePreviewBeforeEdit, updateVoiceKeepRatio]);
 
   // 時間で変える点（undefined で「一定」へ）。一定の値と同じく、混ぜ直した音が変わるので編集前停止を通す
   const handleUpdateMediaBgmKeepCurve = useCallback((id: string, curve: BgmKeepPoint[] | undefined) => {
@@ -3103,27 +3109,32 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     updateBgmKeepCurve(id, curve);
   }, [pausePreviewBeforeEdit, updateBgmKeepCurve]);
 
-  const handleRetryMediaBgmRemoval = useCallback((id: string) => {
+  // 除去の欄を開いたとき（強さ 0% でもグラフを出す）と、失敗したあとのやり直し。書き出し中は重くしないよう始めない
+  const handleRequestMediaBgmAnalysis = useCallback((id: string) => {
+    if (useUIStore.getState().isProcessing) return;
     const item = useMediaStore.getState().mediaItems.find((candidate) => candidate.id === id);
     if (item?.file instanceof File) requestVoiceIsolation(item.file);
   }, []);
 
-  // 背景音の除去を使うカード（読み込み直後も含む）の分離・混ぜ直しを先に始め、使わなくなった音を解放する。
+  // 背景音・人の声の除去を使うカード（読み込み直後も含む）の分離・混ぜ直しを先に始め、使わなくなった音を解放する。
   // スライダーのドラッグ中は混ぜ直しを作らない（手を止めてから作る）。
   useEffect(() => {
     if (appFlavor !== 'standard') return undefined;
     const timer = window.setTimeout(() => {
       const activeMixKeys = new Set<string>();
       const activeFileKeys = new Set<string>();
+      const voiceRemovalFileKeys = new Set<string>();
       for (const item of mediaItems) {
         if (item.type !== 'video' || !(item.file instanceof File)) continue;
-        activeFileKeys.add(getVoiceIsolationFileKey(item.file));
+        const fileKey = getVoiceIsolationFileKey(item.file);
+        activeFileKeys.add(fileKey);
+        if (isVoiceRemovalActive(item)) voiceRemovalFileKeys.add(fileKey);
         if (!isBgmRemovalActive(item)) continue;
         activeMixKeys.add(getMixedAudioKey(item.file, item));
         void getMixedVoiceAudio(item.file, item);
       }
       releaseUnusedMixedAudio(activeMixKeys);
-      releaseUnusedVoiceTracks(activeFileKeys);
+      releaseUnusedVoiceTracks(activeFileKeys, voiceRemovalFileKeys);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [appFlavor, mediaItems]);
@@ -5206,9 +5217,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
               onUpdateMediaScale={handleUpdateMediaScale}
               onUpdateMediaStretch={handleUpdateMediaStretch}
               onUpdateMediaBgmKeepRatio={handleUpdateMediaBgmKeepRatio}
+              onUpdateMediaVoiceKeepRatio={handleUpdateMediaVoiceKeepRatio}
               onUpdateMediaBgmKeepCurve={handleUpdateMediaBgmKeepCurve}
               onSeekToTime={handleSeekFromClipCard}
-              onRetryMediaBgmRemoval={handleRetryMediaBgmRemoval}
+              onRequestMediaBgmAnalysis={handleRequestMediaBgmAnalysis}
               onPreviewMediaZoomEndpoint={handlePreviewMediaZoomEndpoint}
               onPreviewMediaScale={handlePreviewMediaScale}
               zoomEndpointPreview={zoomEndpointPreview}

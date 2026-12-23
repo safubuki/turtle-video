@@ -49,7 +49,7 @@ function createVideo(overrides: Partial<MediaItem> = {}): MediaItem {
   };
 }
 
-function renderItem(overrides: Partial<ComponentProps<typeof ClipItem>> = {}) {
+function renderItem(overrides: Partial<ComponentProps<typeof ClipItem>> = {}, open = true) {
   const props: ComponentProps<typeof ClipItem> = {
     item: createVideo(),
     timelineRange: { start: 0, end: 4 },
@@ -75,11 +75,14 @@ function renderItem(overrides: Partial<ComponentProps<typeof ClipItem>> = {}) {
     onUpdateFadeInDuration: vi.fn(),
     onUpdateFadeOutDuration: vi.fn(),
     onUpdateBgmKeepRatio: vi.fn(),
-    onRetryBgmRemoval: vi.fn(),
+    onRequestBgmAnalysis: vi.fn(),
     ...overrides,
   };
   const result = render(<ClipItem {...props} />);
   fireEvent.click(screen.getByRole('button', { name: /音量/ }));
+  // 「背景音・人の声の除去」はふだん閉じているので開く（欄の無い画面では何もしない）
+  const removal = screen.queryByRole('button', { name: /の除去$/ });
+  if (removal && open) fireEvent.click(removal);
   return { ...result, props };
 }
 
@@ -91,7 +94,7 @@ describe('カードの「背景音の除去」', () => {
   it('既定は 0%（除去しない＝元の音）で説明を出し、強さを上げると残す割合（1 − 強さ）で知らせる', () => {
     const { props } = renderItem();
     const field = screen.getByTestId('clip-bgm-removal-video-1');
-    expect(within(field).getByText('背景音の除去')).toBeInTheDocument();
+    expect(within(field).getAllByText('背景音の除去').length).toBeGreaterThan(0);
     expect(within(field).getByRole('spinbutton', { name: '背景音の除去（数値）' })).toHaveValue(0);
     expect(within(field).getByText(/声を残して BGM・雑音を消します/)).toBeInTheDocument();
     expect(within(field).getByRole('button', { name: '背景音の除去をリセット' })).toBeDisabled();
@@ -107,11 +110,11 @@ describe('カードの「背景音の除去」', () => {
     // 残す割合 0 ＝ 除去の強さ 100%
     expect(screen.getByRole('spinbutton', { name: '背景音の除去（数値）' })).toHaveValue(100);
     rerender(<ClipItem {...props} item={item} bgmRemovalStatus={{ state: 'ready' }} />);
-    expect(screen.getByTestId('clip-bgm-removal-status-video-1')).toHaveTextContent('背景音を減らしています');
+    expect(screen.queryByTestId('clip-bgm-removal-status-video-1')).not.toBeInTheDocument();
     rerender(<ClipItem {...props} item={item} bgmRemovalStatus={{ state: 'error', message: 'モデルを読み込めませんでした' }} />);
     expect(screen.getByTestId('clip-bgm-removal-status-video-1')).toHaveTextContent('失敗しました（元の音のまま）');
     fireEvent.click(screen.getByRole('button', { name: /もう一度試す/ }));
-    expect(props.onRetryBgmRemoval).toHaveBeenCalledTimes(1);
+    expect(props.onRequestBgmAnalysis).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: '背景音の除去をリセット' }));
     expect(props.onUpdateBgmKeepRatio).toHaveBeenLastCalledWith(1);
   });
@@ -132,7 +135,7 @@ describe('カードの「背景音の除去」', () => {
     expect(noiseLane()).toHaveTextContent('背景音');
     expect(noiseLane()).toHaveTextContent('ほぼ無音');
     expect(screen.getByText('灰＝処理前・色＝処理後（目安）')).toBeInTheDocument();
-    // グラフがあるときは「減らしています」の文は出さない。声が下がっていなければ注意も出さない
+    // グラフがあるときは状態の文を出さない。声が下がっていなければ注意も出さない
     expect(screen.queryByTestId('clip-bgm-removal-status-video-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('clip-bgm-level-warning-video-1')).not.toBeInTheDocument();
     // 強さ 50%: 背景音は 6dB 減（除去を強めるほど下がる）
@@ -142,12 +145,14 @@ describe('カードの「背景音の除去」', () => {
     const lossy = { bucketSec: 0.1, vv, bb: new Float32Array(40).fill(0.2), vb: new Float32Array(40).fill(0.12) };
     rerender(<ClipItem {...props} item={createVideo({ bgmKeepRatio: 0 })} bgmRemovalStatus={{ state: 'ready' }} bgmRemovalLevels={lossy} />);
     expect(voiceLane()).toHaveTextContent('変化 -6.8dB');
-    expect(screen.getByTestId('clip-bgm-level-warning-video-1')).toHaveTextContent('声も大きく下がった所 2.0 秒（除去を弱めると戻ります）');
-    // 分離中・100% のときはグラフを出さない
+    expect(screen.getByTestId('clip-bgm-level-warning-video-1')).toHaveTextContent('声も大きく下がった所 2.0 秒（背景音の除去を弱めに）');
+    // 分離中は、段の代わりに進み具合を出す。済んでいれば、強さが 0% でもグラフを出す
     rerender(<ClipItem {...props} item={createVideo({ bgmKeepRatio: 0.5 })} bgmRemovalStatus={{ state: 'processing', progress: 0.1 }} bgmRemovalLevels={levels} />);
-    expect(screen.queryByTestId('clip-bgm-level-chart-video-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('clip-bgm-noise-lane-video-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('clip-bgm-analysis-video-1')).toHaveTextContent('10%');
     rerender(<ClipItem {...props} item={createVideo()} bgmRemovalStatus={{ state: 'ready' }} bgmRemovalLevels={levels} />);
-    expect(screen.queryByTestId('clip-bgm-level-chart-video-1')).not.toBeInTheDocument();
+    expect(voiceLane()).toHaveTextContent('変化 ±0dB');
+    expect(noiseLane()).toHaveTextContent('変化 ±0dB');
   });
 
   it('プレビューの現在位置を縦線で出す（倍速・トリムを反映。カードの範囲外では出さない）', () => {

@@ -140,8 +140,10 @@ export interface SerializedMediaItem {
   audioNormalizeGain?: number;
   /** 背景音を残す割合（0〜1。UI の「背景音の除去」の強さは 1 − この値。任意・旧データは無し＝元の音） */
   bgmKeepRatio?: number;
-  /** 「背景音の除去」を時間で変える点（素材の秒と残す割合。任意・旧データは無し＝一定） */
-  bgmKeepCurve?: { sec: number; keepRatio: number }[];
+  /** 人の声を残す割合（0〜1。UI の「人の声の除去」の強さは 1 − この値。任意・旧データは無し＝声はそのまま） */
+  voiceKeepRatio?: number;
+  /** 「背景音の除去」「人の声の除去」を時間で変える点（素材の秒と残す割合。任意・旧データは無し＝一定） */
+  bgmKeepCurve?: { sec: number; keepRatio: number; voiceKeepRatio?: number }[];
   /** バッジ文言 ja | en（任意・旧データは ja） */
   speedBadgeLabelStyle?: 'ja' | 'en';
   /** バッジ位置 X%（任意） */

@@ -165,14 +165,16 @@ export interface ClipItemProps {
   onToggleMute: () => void;
   /** 背景音の除去（残す割合 0〜1 で受け渡す。standard の動画のみ。未指定なら欄を出さない） */
   onUpdateBgmKeepRatio?: (ratio: number) => void;
-  /** 背景音の除去を時間で変える点（undefined で一定へ） */
+  /** 人の声の除去（声を残す割合 0〜1 で受け渡す。未指定なら人の声の行を出さない） */
+  onUpdateVoiceKeepRatio?: (ratio: number) => void;
+  /** 背景音・人の声の除去を時間で変える点（undefined で一定へ） */
   onUpdateBgmKeepCurve?: (curve: BgmKeepPoint[] | undefined) => void;
   /** プレビューをタイムラインの時刻へ動かす（背景音の除去のグラフのタップ。シークバーと同じ経路） */
   onSeekToTime?: (time: number) => void;
   /** 声の分離の状態（背景音の除去を使っているとき） */
   bgmRemovalStatus?: VoiceIsolationStatus;
-  /** 分離に失敗したときのやり直し */
-  onRetryBgmRemoval?: () => void;
+  /** 声の分離（解析）を始める（除去の欄を開いたとき・失敗したあとのやり直し） */
+  onRequestBgmAnalysis?: () => void;
   /** 分離し終えた素材の音の大きさ（BGM の減り具合のグラフ用） */
   bgmRemovalLevels?: VoiceIsolationLevels | null;
   /** 一括音量が有効なときは個別スライダーを無効化する */
@@ -346,10 +348,11 @@ const ClipItem: React.FC<ClipItemProps> = ({
   onUpdateVolume,
   onToggleMute,
   onUpdateBgmKeepRatio,
+  onUpdateVoiceKeepRatio,
   onUpdateBgmKeepCurve,
   onSeekToTime,
   bgmRemovalStatus,
-  onRetryBgmRemoval,
+  onRequestBgmAnalysis,
   bgmRemovalLevels,
   bulkVolumeEnabled = false,
   onUpdatePlaybackSpeed,
@@ -376,6 +379,8 @@ const ClipItem: React.FC<ClipItemProps> = ({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   /** 動画の音量・再生速度（既定は閉じる。再生速度が無い画面は音量だけ） */
   const [isVolumeSpeedOpen, setIsVolumeSpeedOpen] = useState(false);
+  /** 「背景音・人の声の除去」はたまにしか使わないので、ふだんは閉じておく */
+  const [isSoundRemovalOpen, setIsSoundRemovalOpen] = useState(false);
   const [isColorOpen, setIsColorOpen] = useState(false);
   const noopColor = useCallback(() => {}, []);
   // 位置の px ⇔ % はプレビュー寸法が基準（書き出し中も表示の % を変えない）
@@ -1074,24 +1079,26 @@ const ClipItem: React.FC<ClipItemProps> = ({
             )}
             </div>
             {onUpdateBgmKeepRatio && (
-              <div className="border-t border-gray-700/50 pt-2">
-                <ClipBgmRemovalField
-                  itemId={v.id}
-                  bgmKeepRatio={v.bgmKeepRatio}
-                  bgmKeepCurve={v.bgmKeepCurve}
-                  status={bgmRemovalStatus}
-                  disabled={isDisabled || v.isMuted}
-                  onChange={onUpdateBgmKeepRatio}
-                  onChangeCurve={onUpdateBgmKeepCurve}
-                  onRetry={onRetryBgmRemoval}
-                  inputWidthChars={AUDIO_SPEED_INPUT_WIDTH_CHARS}
-                  levels={bgmRemovalLevels}
-                  rangeStartSec={v.trimStart || 0}
-                  rangeEndSec={v.trimEnd > v.trimStart ? v.trimEnd : v.originalDuration}
-                  currentSourceSec={bgmCursorSourceSec}
-                  onSeekSourceSec={handleBgmSeekSourceSec}
-                />
-              </div>
+              <ClipBgmRemovalField
+                itemId={v.id}
+                isOpen={isSoundRemovalOpen}
+                onToggleOpen={() => setIsSoundRemovalOpen(!isSoundRemovalOpen)}
+                bgmKeepRatio={v.bgmKeepRatio}
+                voiceKeepRatio={v.voiceKeepRatio}
+                bgmKeepCurve={v.bgmKeepCurve}
+                status={bgmRemovalStatus}
+                disabled={isDisabled || v.isMuted}
+                onChange={onUpdateBgmKeepRatio}
+                onChangeVoice={onUpdateVoiceKeepRatio}
+                onChangeCurve={onUpdateBgmKeepCurve}
+                onAnalyze={onRequestBgmAnalysis}
+                inputWidthChars={AUDIO_SPEED_INPUT_WIDTH_CHARS}
+                levels={bgmRemovalLevels}
+                rangeStartSec={v.trimStart || 0}
+                rangeEndSec={v.trimEnd > v.trimStart ? v.trimEnd : v.originalDuration}
+                currentSourceSec={bgmCursorSourceSec}
+                onSeekSourceSec={handleBgmSeekSourceSec}
+              />
             )}
             {onUpdatePlaybackSpeed && (
             <div className="space-y-2 border-t border-gray-700/50 pt-2">

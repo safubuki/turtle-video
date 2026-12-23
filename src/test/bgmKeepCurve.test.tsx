@@ -296,11 +296,12 @@ describe('カードの操作（時間で変える）', () => {
       onUpdateBgmKeepRatio: vi.fn(),
       onUpdateBgmKeepCurve: vi.fn(),
       onSeekToTime: vi.fn(),
-      onRetryBgmRemoval: vi.fn(),
+      onRequestBgmAnalysis: vi.fn(),
       ...overrides,
     };
     const result = render(<ClipItem {...props} />);
     fireEvent.click(screen.getByRole('button', { name: /音量/ }));
+    fireEvent.click(screen.getByRole('button', { name: /の除去$/ }));
     return { ...result, props };
   }
 
@@ -319,7 +320,7 @@ describe('カードの操作（時間で変える）', () => {
     expect(within(field()).getByRole('button', { name: '時間で変える' })).toHaveAttribute('aria-pressed', 'true');
     // 一定のスライダーは出さず、点ごとのスライダーを出す
     expect(within(field()).queryByRole('slider', { name: '背景音の除去' })).not.toBeInTheDocument();
-    const slider2 = within(field()).getByRole('slider', { name: '点 2（0:06.0）の除去の強さ' });
+    const slider2 = within(field()).getByRole('slider', { name: '点 2（0:06.0）の背景音の除去の強さ' });
     expect(slider2).toHaveValue('90');
     fireEvent.change(slider2, { target: { value: '60' } });
     expect(props.onUpdateBgmKeepCurve).toHaveBeenLastCalledWith([{ sec: 2, keepRatio: 0.7 }, { sec: 6, keepRatio: 0.4 }]);
@@ -355,7 +356,7 @@ describe('カードの操作（時間で変える）', () => {
     fireEvent.click(within(field()).getByRole('button', { name: '時間で変える' }));
     expect(props.onUpdateBgmKeepCurve).toHaveBeenLastCalledWith(points);
     rerender(<ClipItem {...props} item={createVideo({ bgmKeepRatio: 0.5, bgmKeepCurve: points })} />);
-    fireEvent.click(within(field()).getByRole('button', { name: '背景音の除去をリセット' }));
+    fireEvent.click(within(field()).getByRole('button', { name: '点ごとの除去の強さをリセット' }));
     expect(props.onUpdateBgmKeepCurve).toHaveBeenLastCalledWith(undefined);
     expect(props.onUpdateBgmKeepRatio).toHaveBeenLastCalledWith(1);
   });
@@ -421,11 +422,11 @@ describe('カードの操作（時間で変える）', () => {
       renderItem({ item: createVideo({ bgmKeepCurve: points }) });
       const chips = within(field()).getByRole('group', { name: '除去の強さの点（選んで編集）' });
       expect(within(chips).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-        '点 1（0:02.0）強さ 30%', '点 2（0:04.0）強さ 100%', '点 3（0:06.0）強さ 90%',
+        '点 1（0:02.0）背景音 30%', '点 2（0:04.0）背景音 100%', '点 3（0:06.0）背景音 90%',
       ]);
       expect(within(chips).getByRole('button', { name: /点 1/ })).toHaveAttribute('aria-pressed', 'true');
       expect(within(field()).getAllByRole('slider')).toHaveLength(1);
-      expect(within(field()).getByRole('slider', { name: '点 1（0:02.0）の除去の強さ' })).toBeInTheDocument();
+      expect(within(field()).getByRole('slider', { name: '点 1（0:02.0）の背景音の除去の強さ' })).toBeInTheDocument();
       expect(within(field()).getByRole('button', { name: '点 1（0:02.0）を消す' })).toHaveTextContent('この点を消す');
       // グラフでも選んだ点を大きく出す
       expect(screen.getByTestId('clip-bgm-strength-point-video-1-0')).toHaveAttribute('data-selected', 'true');
@@ -433,10 +434,10 @@ describe('カードの操作（時間で変える）', () => {
 
     it('点のボタンを押すとその点を選んでプレビューを点の位置へ動かし、その点の強さを変えられる', () => {
       const { props } = renderItem({ item: createVideo({ bgmKeepCurve: points }) });
-      fireEvent.click(within(field()).getByRole('button', { name: '点 3（0:06.0）強さ 90%' }));
+      fireEvent.click(within(field()).getByRole('button', { name: '点 3（0:06.0）背景音 90%' }));
       expect(props.onSeekToTime).toHaveBeenLastCalledWith(3.98);
       expect(within(field()).getAllByRole('slider')).toHaveLength(1);
-      fireEvent.change(within(field()).getByRole('slider', { name: '点 3（0:06.0）の除去の強さ' }), { target: { value: '40' } });
+      fireEvent.change(within(field()).getByRole('slider', { name: '点 3（0:06.0）の背景音の除去の強さ' }), { target: { value: '40' } });
       expect(props.onUpdateBgmKeepCurve).toHaveBeenLastCalledWith([points[0], points[1], { sec: 6, keepRatio: 0.6 }]);
       expect(screen.getByTestId('clip-bgm-strength-point-video-1-2')).toHaveAttribute('data-selected', 'true');
     });
@@ -444,7 +445,7 @@ describe('カードの操作（時間で変える）', () => {
     it('グラフの点の近くをタップしても、その点を選ぶ', () => {
       renderItem({ item: createVideo({ bgmKeepCurve: points }) });
       tapChart(205); // 点 2（素材 4 秒 = 200px）の近く
-      expect(within(field()).getByRole('slider', { name: '点 2（0:04.0）の除去の強さ' })).toBeInTheDocument();
+      expect(within(field()).getByRole('slider', { name: '点 2（0:04.0）の背景音の除去の強さ' })).toBeInTheDocument();
     });
 
     it('追加した点・移した点を選び、消したら隣の点を選ぶ', () => {
@@ -453,10 +454,10 @@ describe('カードの操作（時間で変える）', () => {
       const added = [...points, { sec: 3, keepRatio: 0.35 }];
       expect(props.onUpdateBgmKeepCurve).toHaveBeenLastCalledWith(added);
       rerender(<ClipItem {...props} item={createVideo({ bgmKeepCurve: added })} />);
-      expect(within(field()).getByRole('slider', { name: '点 2（0:03.0）の除去の強さ' })).toBeInTheDocument();
+      expect(within(field()).getByRole('slider', { name: '点 2（0:03.0）の背景音の除去の強さ' })).toBeInTheDocument();
       fireEvent.click(within(field()).getByRole('button', { name: '点 2（0:03.0）を消す' }));
       rerender(<ClipItem {...props} item={createVideo({ bgmKeepCurve: points })} />);
-      expect(within(field()).getByRole('slider', { name: '点 1（0:02.0）の除去の強さ' })).toBeInTheDocument();
+      expect(within(field()).getByRole('slider', { name: '点 1（0:02.0）の背景音の除去の強さ' })).toBeInTheDocument();
     });
   });
 });

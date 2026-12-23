@@ -200,8 +200,9 @@ export function useAutoSave() {
         m.speedBadgePositionY ?? '',
         m.audioNormalizeEnabled === false ? 0 : 1,
         m.audioNormalizeGain ?? 1,
-        // 背景音の除去（残す割合と、時間で変える点）
+        // 背景音・人の声の除去（残す割合と、時間で変える点）
         m.bgmKeepRatio ?? 1,
+        m.voiceKeepRatio ?? 1,
         m.bgmKeepCurve ? toBgmKeepProfileKey({ kind: 'curve', points: m.bgmKeepCurve }) : '',
       ].join(':')).join(','),
       projectPosterMode,
