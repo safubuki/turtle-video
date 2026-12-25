@@ -5874,7 +5874,7 @@ export 終了（成功/失敗/中断）
   - テーマは 1 行のまま、複数行の「書いてほしいこと（任意）」を追加。片方だけでも作成できる。改行はそのまま送る。テーマだけのときの指示文は以前と同じ。
   - `GEMINI_SCRIPT_MODEL` を `gemini-helium`（無料枠あり）に更新。使えないときの予備への切り替えと通知は従来どおり（13-5）。
 - **注意**:
-  - モデルの選択欄は置かない。一度 Flash-Lite / Helium / Neon の選択式を作ったが、`gemini-4-neon` / `gemini-4-carbon` は有料プラン専用で無料では使えないため、利用者の判断で Helium だけにした（2026-12-25）。
+  - （→ 13-355 で選択式に戻し、既定を 3.8 Flash にした）モデルの選択欄は置かない。一度 Flash-Lite / Helium / Neon の選択式を作ったが、`gemini-4-neon` / `gemini-4-carbon` は有料プラン専用で無料では使えないため、利用者の判断で Helium だけにした（2026-12-25）。
   - Helium は既定の考える深さが HIGH なので `thinkingLevel: 'LOW'` を付ける。Gemini 4 系・Helium では `MINIMAL` や `thinkingBudget` は 400 になる。`temperature` / `topP` / `topK` も付けない。予備モデルには何も付けない。
   - TTS は `gemini-3.8-flash-tts` / `-lite-tts` が最新のため据え置き（2026-12-25 確認）。
   - 新規作成・既存ナレーションの再編集を開くときは、テーマと一緒に `aiPromptDetail` も空にする。
@@ -5919,3 +5919,24 @@ export 終了（成功/失敗/中断）
   - `aiSecondVoice` を扱う所は `aiVoice` と同じ並び（保存・自動保存のハッシュ・再編集・候補の採用）。足し忘れると、掛け合いが 1 人読みで開く。
   - 2 人読み上げでは「話す人が変わる所で声が入れ替わる」という利用者報告が Google のフォーラムに複数ある（2026-11〜12。Google は解消済みと回答、その後の報告もあり）。画面で聞き比べを案内する。1 セリフずつ別に送ると声は安定するが、会話の流れが途切れるため採らない。
   - 実際の API での聴き比べは未実施（2026-12-25 時点）。
+
+### 13-355. AI原稿の作成が返事を待ち続ける・エラーが見えない不具合の修正と、原稿を作る AI の選択
+
+- **ファイル**: `src/utils/geminiErrors.ts`（新規）, `src/utils/narrationScriptGeneration.ts`（新規）, `src/components/modals/AiRequestStatus.tsx`（新規）, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/index.ts`, テスト `aiNarrationScriptErrors.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。プロジェクトの保存形式は変更なし。
+- **問題**（利用者報告「原稿作成で応答が返ってこずに待たされる」）:
+  - `fetch` に時間の上限が無く、返事が来ないと待ち続けた。
+  - `setError` の表示先（`ErrorMessage`）はページ側にあり、全面を覆うスタジオ（`z-100`・黒 80%）の**裏に隠れて見えなかった**。原稿・音声の両方。
+  - 通信エラー（`fetch` の `TypeError`）は、何も表示せずに終わっていた。
+  - 予備の AI へ切り替えるのは「モデルが見つからない」と空の返事のときだけで、混雑（503）や上限（429）では止まっていた。
+- **対策**:
+  - 1 つの AI につき 25 秒（`SCRIPT_TIMEOUT_MS`。本文を読み終わるまで）で打ち切り、`canTryAnotherModel` の失敗なら次の AI へ進む。
+  - `describeGeminiHttpError` / `describeGeminiException` で種類に分け、日本語の見出しと対処を出す。原文は折りたたみに入れる。
+  - 原稿は `aiScriptStatus`、音声は `aiSpeechError` で、スタジオの中に表示する。
+- **注意**:
+  - **スタジオを開いている間の失敗を `setError` で出さない**（見えない）。
+  - 429 は `details[].violations[]` の `quotaId`（PerDay / PerMinute）と `quotaValue` で見分ける。`0` は「無料枠なし」で、待っても使えない。新しい API の `quota_exceeded`（1 日）/ `rate_limit_exceeded`（短時間）にも対応する。
+  - 選択肢の並び順が、そのまま切り替えの順番になる。Helium は利用者の環境で「返ってくるときと来ないときがある」ため最後に置く（原因は未特定）。
+  - 3.8 Flash は既定の考える深さが MEDIUM なので、Helium と同じく `thinkingLevel: 'LOW'` を付ける（`minimal` は非対応）。3.5 Flash-Lite は既定が minimal なので付けない。
+  - 中止・画面を閉じた後に結果が届いても反映しない（`aiScriptAbortRef` が自分のものかを確かめる）。スタジオを開くときは `cancelAiScript` で前回の表示も消す。
+  - 実際の API でのエラー再現は未実施（2026-12-25 時点。公式の説明と SDK の型から分類）。

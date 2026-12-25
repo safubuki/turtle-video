@@ -2,7 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AiModal from '../components/modals/AiModal';
-import { GEMINI_SCRIPT_FALLBACK_MODELS, GEMINI_SCRIPT_MODEL, VOICE_OPTIONS } from '../constants';
+import { GEMINI_SCRIPT_MODEL, VOICE_OPTIONS } from '../constants';
 import { buildNarrationScriptRequest } from '../utils/narrationScript';
 
 const systemText = (request: ReturnType<typeof buildNarrationScriptRequest>) => request.systemInstruction.parts[0].text;
@@ -36,13 +36,15 @@ describe('AI原稿の作成で送る内容', () => {
     expect(systemText(request)).toContain('「書いてほしいこと」に沿って');
   });
 
-  it('既定の Helium だけ考える深さを LOW にし、予備のモデルには付けない', () => {
+  it('既定で深く考える Helium と 3.8 Flash は LOW にし、Flash-Lite には付けない', () => {
     const configOf = (model: string) => buildNarrationScriptRequest({
       model, theme: '京都旅行', detail: '', length: 'short',
     }).generationConfig;
-    expect(GEMINI_SCRIPT_MODEL).toBe('gemini-helium');
-    expect(configOf(GEMINI_SCRIPT_MODEL)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
-    for (const model of GEMINI_SCRIPT_FALLBACK_MODELS) expect(configOf(model)).toBeUndefined();
+    expect(GEMINI_SCRIPT_MODEL).toBe('gemini-3.8-flash');
+    for (const model of ['gemini-helium', 'gemini-3.8-flash']) {
+      expect(configOf(model)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
+    }
+    expect(configOf('gemini-3.5-flash-lite')).toBeUndefined();
   });
 });
 
