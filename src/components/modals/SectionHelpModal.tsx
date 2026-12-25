@@ -1794,20 +1794,18 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             key={`${token}-${index}`}
             className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-950/20 p-2 text-[10px] md:text-xs text-gray-300"
           >
-            <span className="text-gray-400 font-semibold">長さ:</span>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-gray-300">
-                <span className="h-2.5 w-2.5 rounded-full border border-gray-600 bg-gray-800" />
-                短め
-              </span>
-              <span className="inline-flex items-center gap-1 font-semibold text-purple-200">
-                <span className="h-2.5 w-2.5 rounded-full border border-purple-400 bg-purple-500" />
-                中くらい
-              </span>
-              <span className="inline-flex items-center gap-1 text-gray-300">
-                <span className="h-2.5 w-2.5 rounded-full border border-gray-600 bg-gray-800" />
-                長め
-              </span>
+            <div className="grid grid-cols-4 gap-1">
+              {[['短め', '約5秒'], ['中くらい', '約10秒'], ['長め', '約20秒'], ['さらに長め', '約45秒']].map(([label, seconds], i) => (
+                <span
+                  key={label}
+                  className={`flex flex-col items-center rounded-md border px-1.5 py-0.5 leading-tight whitespace-nowrap ${
+                    i === 1 ? 'border-purple-400 bg-purple-600 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'
+                  }`}
+                >
+                  <span className="font-semibold">{label}</span>
+                  <span className="text-[9px]">{seconds}</span>
+                </span>
+              ))}
             </div>
             <span className="inline-flex items-center gap-1 rounded-md bg-purple-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs">
               <FileText className="w-3.5 h-3.5" /> AI原稿を作成

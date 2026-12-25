@@ -83,6 +83,9 @@ const BREAK_COST = {
   forbidden: 1000,
 } as const;
 
+/** この文字の前後は、短くても 1 枚のカードにまとめない（掛け合いで話す人が変わる所など） */
+export const CAPTION_HARD_BREAK = '\u2028';
+
 const toGraphemes = (value: string): string[] => Array.from(value);
 
 export function normalizeNarrationCaptionText(text: string): string {
@@ -378,6 +381,9 @@ export function splitNarrationCaptionText(
   text: string,
   maxGraphemes: number = DEFAULT_MAX_GRAPHEMES
 ): string[] {
+  if (text.includes(CAPTION_HARD_BREAK)) {
+    return text.split(CAPTION_HARD_BREAK).flatMap((part) => splitNarrationCaptionText(part, maxGraphemes));
+  }
   const normalized = normalizeNarrationCaptionText(text);
   if (!normalized) return [];
 

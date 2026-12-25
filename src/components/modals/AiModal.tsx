@@ -30,6 +30,7 @@ import {
   Square,
   Download,
   Trash2,
+  Shuffle,
 } from 'lucide-react';
 import type {
   VoiceOption,
@@ -47,6 +48,7 @@ import {
   isVoiceId,
   resolveVoiceSelectOptions,
 } from '../../constants';
+import NarrationReadingPanel from './NarrationReadingPanel';
 import { getStoredApiKey } from './SettingsModal';
 import { listGemini38Voices, type Gemini38Voice } from '../../utils/gemini38Voices';
 import {
@@ -70,13 +72,19 @@ import {
   NARRATION_EXTRA_INLINE_EVENT_PRESETS,
   NARRATION_INLINE_EVENT_PRESETS,
   NARRATION_TONE_PRESETS,
+  alternateLineSpeakers,
   clearAllDeliveryMarkers,
+  hasBothSpeakers,
   insertInlineEventMarker,
   listAppliedInlineEventLabels,
   listAppliedToneLabels,
+  normalizeSpeakerMarkers,
+  setLineSpeaker,
   stripDeliveryMarkers,
+  stripSpeakerMarkers,
   unwrapRangeTone,
   wrapRangeWithTone,
+  type NarrationSpeaker,
 } from '../../utils/narrationDelivery';
 import {
   GEMINI_38_ATMOSPHERE_PRESETS,
@@ -109,6 +117,8 @@ interface AiModalProps {
   aiScript: string;
   aiScriptLength: NarrationScriptLength;
   aiVoice: string;
+  /** 掛け合いの 2 人目（B）の声。空なら 1 人読み */
+  aiSecondVoice?: string;
   aiVoiceStyle: string;
   aiNarrationScene: string;
   aiTtsEngine: NarrationTtsEngine;
@@ -127,6 +137,7 @@ interface AiModalProps {
   onScriptChange: (value: string) => void;
   onScriptLengthChange: (value: NarrationScriptLength) => void;
   onVoiceChange: (value: string) => void;
+  onSecondVoiceChange?: (value: string) => void;
   onVoiceStyleChange: (value: string) => void;
   onNarrationSceneChange: (scene: string) => void;
   onTtsEngineChange: (engine: NarrationTtsEngine) => void;
@@ -142,8 +153,8 @@ interface AiModalProps {
   onOpenHelp?: () => void;
 }
 
-/** 「話す速さ」「声の高さ」「抑揚」の 1 行 3 択 */
-function VoiceArrangeRow<T extends string>({ label, options, value, onChange }: {
+/** 見出し付きの 1 行の切り替え（「話す速さ」「声の高さ」「抑揚」「読み手」） */
+function SegmentedRow<T extends string>({ label, options, value, onChange }: {
   label: string;
   options: ReadonlyArray<{ value: T; label: string }>;
   value: T;
@@ -155,7 +166,7 @@ function VoiceArrangeRow<T extends string>({ label, options, value, onChange }: 
       <div
         role="group"
         aria-label={label}
-        className="grid grid-cols-3 gap-1 flex-1 p-0.5 rounded-lg bg-gray-900/90 border border-gray-700"
+        className="grid grid-flow-col auto-cols-fr gap-1 flex-1 p-0.5 rounded-lg bg-gray-900/90 border border-gray-700"
       >
         {options.map((opt) => {
           const active = value === opt.value;
@@ -225,11 +236,39 @@ function formatTakeGenerationProgress(
   return `案${progress.currentTake}/${progress.total}を${action}…`;
 }
 
-const SCRIPT_LENGTH_OPTIONS: ReadonlyArray<{ value: NarrationScriptLength; label: string }> = [
-  { value: 'short', label: '短め' },
-  { value: 'medium', label: '中くらい' },
-  { value: 'long', label: '長め' },
+const SCRIPT_LENGTH_OPTIONS: ReadonlyArray<{ value: NarrationScriptLength; label: string; seconds: string }> = [
+  { value: 'short', label: '短め', seconds: '約5秒' },
+  { value: 'medium', label: '中くらい', seconds: '約10秒' },
+  { value: 'long', label: '長め', seconds: '約20秒' },
+  { value: 'xlong', label: 'さらに長め', seconds: '約45秒' },
 ];
+
+const READER_OPTIONS: ReadonlyArray<{ value: 'single' | 'dialogue'; label: string }> = [
+  { value: 'single', label: '1人' },
+  { value: 'dialogue', label: '2人の掛け合い' },
+];
+
+/** 掛け合いの A / B を見分ける色（原稿欄のボタンと声の切り替えで共通） */
+const SPEAKER_STYLES: Record<NarrationSpeaker, { badge: string; active: string; idle: string }> = {
+  A: {
+    badge: 'bg-sky-500 text-white',
+    active: 'bg-sky-600/30 border-sky-400 text-white ring-1 ring-sky-400/70',
+    idle: 'bg-sky-950/40 border-sky-500/40 text-sky-100 hover:border-sky-400',
+  },
+  B: {
+    badge: 'bg-amber-500 text-gray-950',
+    active: 'bg-amber-500/25 border-amber-400 text-white ring-1 ring-amber-400/70',
+    idle: 'bg-amber-950/30 border-amber-500/40 text-amber-100 hover:border-amber-400',
+  },
+};
+
+function SpeakerBadge({ speaker }: { speaker: NarrationSpeaker }) {
+  return (
+    <span className={`w-5 h-5 rounded-full text-xs font-bold inline-flex items-center justify-center shrink-0 ${SPEAKER_STYLES[speaker].badge}`}>
+      {speaker}
+    </span>
+  );
+}
 
 /** 追加音声向けの簡潔な日本語用途チップ（ごちゃつきを抑えた6択） */
 const EXTRA_VOICE_PURPOSE_CHIPS: ReadonlyArray<{ id: VoicePurposeGroup; label: string }> = [
@@ -268,7 +307,8 @@ const AiModal: React.FC<AiModalProps> = ({
   aiPromptDetail,
   aiScript,
   aiScriptLength,
-  aiVoice,
+  aiVoice: primaryVoice,
+  aiSecondVoice = '',
   aiVoiceStyle: _aiVoiceStyle,
   aiNarrationScene: _aiNarrationScene,
   aiTtsEngine,
@@ -286,7 +326,8 @@ const AiModal: React.FC<AiModalProps> = ({
   onPromptDetailChange,
   onScriptChange,
   onScriptLengthChange,
-  onVoiceChange,
+  onVoiceChange: onPrimaryVoiceChange,
+  onSecondVoiceChange,
   onVoiceStyleChange: _onVoiceStyleChange,
   onNarrationSceneChange: _onNarrationSceneChange,
   onTtsEngineChange,
@@ -301,6 +342,20 @@ const AiModal: React.FC<AiModalProps> = ({
   onDiscardTakes,
 }) => {
   useDisableBodyScroll(isOpen);
+
+  /** 2 人の掛け合い。声の選択欄は、選んでいる人（A / B）の声だけを読み書きする */
+  const isDialogue = Boolean(aiSecondVoice);
+  const [voiceSlot, setVoiceSlot] = useState<NarrationSpeaker>('A');
+  const isEditingSecondVoice = isDialogue && voiceSlot === 'B';
+  const aiVoice = isEditingSecondVoice ? aiSecondVoice : primaryVoice;
+  const onVoiceChange = (value: string) => {
+    if (isEditingSecondVoice) onSecondVoiceChange?.(value);
+    else onPrimaryVoiceChange(value);
+  };
+  /** 1 人に戻したときの控え。すぐ 2 人へ戻せば、割り当てと B の声をそのまま復元する */
+  const lastDialogueRef = useRef<{ marked: string; plain: string; secondVoice: string } | null>(null);
+  /** 原稿欄で選択中の短い言葉（読み方の指定へ渡す） */
+  const [selectedWord, setSelectedWord] = useState('');
 
   const [apiKey, setApiKey] = useState(() => getStoredApiKey() || import.meta.env.VITE_GEMINI_API_KEY || '');
   const [activeMobileTab, setActiveMobileTab] = useState<'script' | 'voice'>('script');
@@ -378,6 +433,9 @@ const AiModal: React.FC<AiModalProps> = ({
       setIsVoiceExplorerOpen(false);
       setIsTakeCompareOpen(aiNarrationTakes.length > 0);
       setActiveMobileTab('script');
+      setVoiceSlot('A');
+      setSelectedWord('');
+      lastDialogueRef.current = null;
       setShowDetailedExtraFilters(false);
       setIsExtraInlineEventsOpen(false);
       // 既存原稿の再編集（テーマ空・原稿あり）は原稿欄を広く見せるため初期折りたたみ
@@ -390,6 +448,24 @@ const AiModal: React.FC<AiModalProps> = ({
       setSavingTakeId(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  /** 原稿欄で選んだ短い言葉を拾う（文を選んで部分アクセントを付ける操作は対象外） */
+  const updateSelectedWord = () => {
+    const el = scriptTextareaRef.current;
+    if (!el) return;
+    const selected = stripDeliveryMarkers(el.value.slice(el.selectionStart, el.selectionEnd)).trim();
+    setSelectedWord(selected.length <= 20 && !/[\n。、！？]/.test(selected) ? selected : '');
+  };
+
+  // スマホで選択の端をつまんで動かしたときは onSelect が呼ばれないことがあるため、選択の変化を直接受け取る
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleSelectionChange = () => {
+      if (scriptTextareaRef.current && document.activeElement === scriptTextareaRef.current) updateSelectedWord();
+    };
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => document.removeEventListener('selectionchange', handleSelectionChange);
   }, [isOpen]);
 
   const takeIdsKey = aiNarrationTakes.map((take) => take.id).join('|');
@@ -704,6 +780,13 @@ const AiModal: React.FC<AiModalProps> = ({
     const option = entry.options.find((candidate) => candidate.value === value);
     return option && value !== 'normal' ? ` · ${entry.shortLabel}:${option.label}` : '';
   }).join('');
+  /** 掛け合いなのに、A か B のどちらかのセリフがまだ無い */
+  const needsSpeakerAssignment = isDialogue && Boolean(aiScript.trim()) && !hasBothSpeakers(aiScript);
+  const describeVoice = (id: string) => resolveVoiceChipMeta(id, frequentVoices.find((entry) => entry.id === id));
+  /** 選択中の設定の表示に使う声の名前（掛け合いでは 2 人分） */
+  const voiceSummaryLabel = isDialogue
+    ? `A:${describeVoice(primaryVoice).label} · B:${describeVoice(aiSecondVoice).label}`
+    : selectedVoiceDisplayName;
   const activeEngineLabel = aiTtsEngine === 'gemini-3.8-flash-lite-tts' ? '高速 Lite' : '高音質 Flash';
 
   const selectVoiceWithTracking = (
@@ -763,7 +846,12 @@ const AiModal: React.FC<AiModalProps> = ({
           ? selectedExtraCompact.primaryTitle
           : selectedFrequentEntry?.shortLabel,
     });
-    setFrequentVoices(updated);
+    if (isDialogue) {
+      const other = describeVoice(isEditingSecondVoice ? primaryVoice : aiSecondVoice);
+      setFrequentVoices(recordAiVoiceUsage(other));
+    } else {
+      setFrequentVoices(updated);
+    }
     const countToUse = overrideTakeCount ?? effectiveTakeCount;
     if (countToUse > 1) {
       onGenerateSpeech(countToUse);
@@ -889,6 +977,37 @@ const AiModal: React.FC<AiModalProps> = ({
       return;
     }
     const { text, caret } = wrapRangeWithTone(aiScript, start, end, toneLabel);
+    onScriptChange(text);
+    setSelectionHint('');
+    restoreCaret(caret, savedScrollTop);
+  };
+
+  /** 「1人」「2人の掛け合い」の切り替え */
+  const handleReaderChange = (value: 'single' | 'dialogue') => {
+    if ((value === 'dialogue') === isDialogue) return;
+    setSelectionHint('');
+    if (value === 'single') {
+      const plain = stripSpeakerMarkers(normalizeSpeakerMarkers(aiScript));
+      lastDialogueRef.current = { marked: aiScript, plain, secondVoice: aiSecondVoice };
+      setVoiceSlot('A');
+      onSecondVoiceChange?.('');
+      if (plain !== aiScript) onScriptChange(plain);
+      return;
+    }
+    const last = lastDialogueRef.current;
+    // 聞き分けやすいよう、最初は A と性別の違う声にする
+    const fallback = describeVoice(primaryVoice).gender === 'male' ? 'Kore' : 'Puck';
+    onSecondVoiceChange?.(last?.secondVoice || fallback);
+    const next = last && last.plain === aiScript ? last.marked : normalizeSpeakerMarkers(aiScript);
+    if (next !== aiScript) onScriptChange(next);
+  };
+
+  const assignSpeakerToLines = (speaker: NarrationSpeaker) => {
+    const el = scriptTextareaRef.current;
+    const savedScrollTop = el?.scrollTop ?? 0;
+    const start = el?.selectionStart ?? aiScript.length;
+    const end = el?.selectionEnd ?? aiScript.length;
+    const { text, caret } = setLineSpeaker(aiScript, start, end, speaker);
     onScriptChange(text);
     setSelectionHint('');
     restoreCaret(caret, savedScrollTop);
@@ -1053,7 +1172,7 @@ const AiModal: React.FC<AiModalProps> = ({
                 <span>戻る</span>
               </button>
               <h3 className="font-bold text-sm md:text-lg text-white truncate">
-                もっと別の声を探す
+                もっと別の声を探す{isDialogue ? `（${voiceSlot}の声）` : ''}
               </h3>
             </div>
           ) : isTakeCompareVisible ? (
@@ -1224,7 +1343,7 @@ const AiModal: React.FC<AiModalProps> = ({
                     再生して聞き比べ、気に入った 1 つを採用してください
                   </p>
                   <span className="text-xs text-blue-200 font-semibold">
-                    {selectedVoiceDisplayName} · {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel}
+                    {voiceSummaryLabel} · {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel}
                   </span>
                 </div>
                 <p className="text-xs text-gray-300 leading-relaxed">
@@ -1381,6 +1500,16 @@ const AiModal: React.FC<AiModalProps> = ({
                   <span className="text-xs text-gray-400">まず文章を決めます</span>
                 </div>
 
+                {/* 読み手（1人 / 2人の掛け合い）。原稿の作り方と声の選び方の両方が変わるので最初に置く */}
+                <div className="rounded-xl border border-gray-700/80 bg-gray-900/65 px-2.5 py-2">
+                  <SegmentedRow
+                    label="読み手"
+                    options={READER_OPTIONS}
+                    value={isDialogue ? 'dialogue' : 'single'}
+                    onChange={handleReaderChange}
+                  />
+                </div>
+
                 {/* AI 原稿作成（コンパクト折りたたみパネル） */}
                 <div className="rounded-xl border border-purple-500/35 bg-purple-950/20 overflow-hidden">
                   <button
@@ -1428,42 +1557,43 @@ const AiModal: React.FC<AiModalProps> = ({
                           className="block w-full field-sizing-content min-h-24 max-h-60 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-purple-400 resize-none leading-relaxed"
                         />
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5" role="group" aria-label="文章の長さ">
-                          {SCRIPT_LENGTH_OPTIONS.map((opt) => {
-                            const active = aiScriptLength === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => onScriptLengthChange(opt.value)}
-                                className={`min-h-8 px-3 rounded-lg text-xs md:text-sm font-semibold border transition ${
-                                  active
-                                    ? 'bg-purple-600 border-purple-400 text-white'
-                                    : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-purple-500/60'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={onGenerateScript}
-                          disabled={!hasApiKey || isAiLoading || (!aiPrompt.trim() && !aiPromptDetail.trim())}
-                          className="min-h-8 bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-1 rounded-lg text-xs md:text-sm font-bold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                          title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
-                        >
-                          {isAiLoading ? (
-                            <Loader className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <FileText className="w-4 h-4" />
-                          )}
-                          <span>AI原稿を作成</span>
-                        </button>
+                      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="文章の長さ">
+                        {SCRIPT_LENGTH_OPTIONS.map((opt) => {
+                          const active = aiScriptLength === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => onScriptLengthChange(opt.value)}
+                              className={`min-h-10 px-1 py-1 rounded-lg border transition flex flex-col items-center justify-center leading-tight ${
+                                active
+                                  ? 'bg-purple-600 border-purple-400 text-white'
+                                  : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-purple-500/60'
+                              }`}
+                            >
+                              <span className="text-xs md:text-sm font-semibold whitespace-nowrap">{opt.label}</span>
+                              <span className={`text-[10px] md:text-[11px] ${active ? 'text-purple-100' : 'text-gray-400'}`}>
+                                {opt.seconds}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
+                      <button
+                        type="button"
+                        onClick={onGenerateScript}
+                        disabled={!hasApiKey || isAiLoading || (!aiPrompt.trim() && !aiPromptDetail.trim())}
+                        className="w-full min-h-9 bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-1 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                        title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
+                      >
+                        {isAiLoading ? (
+                          <Loader className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <FileText className="w-4 h-4" />
+                        )}
+                        <span>{isDialogue ? 'AIで掛け合い原稿を作成' : 'AI原稿を作成'}</span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1481,6 +1611,41 @@ const AiModal: React.FC<AiModalProps> = ({
                       {plainScriptLength > 0 ? `目安 約${estimatedSpeechSec}秒 · ${plainScriptLength}文字` : '文字を入力してください'}
                     </span>
                   </div>
+                  {isDialogue && (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="カーソルのある行を話す人">
+                        {(['A', 'B'] as const).map((speaker) => (
+                          <button
+                            key={speaker}
+                            type="button"
+                            onClick={() => assignSpeakerToLines(speaker)}
+                            className={`min-h-9 px-2 rounded-lg border text-xs md:text-sm font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition ${SPEAKER_STYLES[speaker].idle}`}
+                          >
+                            <SpeakerBadge speaker={speaker} />
+                            <span>{speaker}のセリフにする</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <p className="text-[11px] md:text-xs text-gray-400">
+                          1行に1人ずつ書き、行にカーソルを置いて押します。「A：」「B：」と書いてもOKです。
+                        </p>
+                        {needsSpeakerAssignment && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onScriptChange(alternateLineSpeakers(aiScript));
+                              setSelectionHint('');
+                            }}
+                            className="min-h-8 px-2.5 rounded-lg border border-emerald-500/50 bg-emerald-600/20 text-emerald-100 hover:bg-emerald-600/35 text-xs font-bold inline-flex items-center gap-1 transition"
+                          >
+                            <Shuffle className="w-3.5 h-3.5" />
+                            <span>AとBを交互に割り当てる</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <textarea
                     id="ai-narration-script"
                     ref={scriptTextareaRef}
@@ -1489,8 +1654,19 @@ const AiModal: React.FC<AiModalProps> = ({
                       onScriptChange(e.target.value);
                       if (selectionHint) setSelectionHint('');
                     }}
-                    placeholder="ここにナレーション原稿を入力・貼り付けできます"
+                    onSelect={updateSelectedWord}
+                    placeholder={isDialogue
+                      ? '【A】京都に行ってきました！\n【B】いいですね。どこがよかったですか？'
+                      : 'ここにナレーション原稿を入力・貼り付けできます'}
                     className="w-full h-32 md:h-36 md:min-h-36 md:max-h-[55vh] bg-gray-950/70 border border-gray-700 rounded-lg p-2.5 text-sm md:text-[15px] text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none md:resize-y leading-relaxed"
+                  />
+                  <NarrationReadingPanel
+                    script={aiScript}
+                    selectedWord={selectedWord}
+                    onScriptChange={(next) => {
+                      setSelectedWord('');
+                      onScriptChange(next);
+                    }}
                   />
                 </div>
 
@@ -1659,10 +1835,54 @@ const AiModal: React.FC<AiModalProps> = ({
 
                 {/* 声のクイック選択（男女の代表声 ＋ よく使う声 ＋ 別の声を探す） */}
                 <div className="rounded-xl border border-blue-500/35 bg-linear-to-br from-blue-950/35 via-gray-900/75 to-gray-900/85 p-2.5 space-y-2">
+                  {isDialogue && (
+                    <div className="space-y-1">
+                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="声を選ぶ人">
+                        {(['A', 'B'] as const).map((speaker) => {
+                          const meta = describeVoice(speaker === 'A' ? primaryVoice : aiSecondVoice);
+                          const active = voiceSlot === speaker;
+                          return (
+                            <button
+                              key={speaker}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setVoiceSlot(speaker)}
+                              className={`min-h-11 px-2.5 py-1 rounded-lg border text-left transition flex items-center gap-2 min-w-0 ${
+                                active ? SPEAKER_STYLES[speaker].active : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-gray-500'
+                              }`}
+                            >
+                              <SpeakerBadge speaker={speaker} />
+                              <span className="min-w-0 flex flex-col">
+                                <span className="text-xs md:text-sm font-bold leading-tight truncate">{speaker}の声</span>
+                                <span className="text-[11px] md:text-xs text-gray-300 leading-tight truncate">
+                                  {meta.shortLabel} · {meta.label}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] md:text-xs text-gray-400">
+                        A・Bを押してから、下で声を選びます。話し方は2人に共通です。
+                      </p>
+                      {primaryVoice === aiSecondVoice && (
+                        <p className="text-xs text-amber-300" role="status">
+                          AとBが同じ声です。どちらかを変えると聞き分けやすくなります。
+                        </p>
+                      )}
+                      {(!isVoiceId(primaryVoice) || !isVoiceId(aiSecondVoice)) && (
+                        <p className="text-xs text-amber-300" role="status">
+                          追加の声は掛け合いで使えないことがあります。うまく作れないときは基本の声を選んでください。
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <Volume2 className="w-4 h-4 text-blue-400 shrink-0" />
-                      <span className="text-xs md:text-sm font-bold text-gray-100">声</span>
+                      <span className="text-xs md:text-sm font-bold text-gray-100 whitespace-nowrap">
+                        {isDialogue ? `${voiceSlot}の声` : '声'}
+                      </span>
                       <span className="text-xs text-blue-100 bg-blue-500/20 border border-blue-400/40 px-2.5 py-0.5 rounded-full truncate max-w-[180px] font-medium">
                         {selectedVoiceDisplayName}
                         {selectedVoiceGender === 'female' ? ' · 女性' : selectedVoiceGender === 'male' ? ' · 男性' : ''}
@@ -1824,14 +2044,14 @@ const AiModal: React.FC<AiModalProps> = ({
                       <span className="text-xs font-semibold text-gray-300">声のアレンジ</span>
                       <span className="text-[10px] md:text-[11px] text-gray-400">選んだ声をもとに調整</span>
                     </div>
-                    <VoiceArrangeRow
+                    <SegmentedRow
                       label="話す速さ"
                       options={PACE_OPTIONS}
                       value={aiTtsPace}
                       onChange={onTtsPaceChange}
                     />
                     {GEMINI_38_VOICE_ADJUSTMENTS.map((entry) => (
-                      <VoiceArrangeRow
+                      <SegmentedRow
                         key={entry.id}
                         label={entry.label}
                         options={entry.options}
@@ -1937,6 +2157,7 @@ const AiModal: React.FC<AiModalProps> = ({
                     {effectiveTakeCount === 1
                       ? '1パターンを作成してそのままタイムラインに追加します。'
                       : `同じ条件で${effectiveTakeCount}パターンを時間差で順番に作成し、すべて揃ってから聞き比べて1つを採用できます（不採用分は自動破棄・個別保存も可）。`}
+                    {isDialogue ? '掛け合いでは、まれに2人の声が入れ替わることがあります。気になるときは作り直すか、2〜3パターンで聞き比べてください。' : ''}
                   </p>
                 </div>
               </div>
@@ -2540,7 +2761,7 @@ const AiModal: React.FC<AiModalProps> = ({
                     : (aiNarrationTakes.length >= 3 ? 3 : 2);
                   handleGenerateSpeechClick(retryCount);
                 }}
-                disabled={!hasApiKey || isAiLoading || !aiScript.trim()}
+                disabled={!hasApiKey || isAiLoading || !aiScript.trim() || needsSpeakerAssignment}
                 className="min-h-9 px-4 rounded-lg border border-indigo-400/50 bg-indigo-600 hover:bg-indigo-500 text-white text-xs md:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40"
               >
                 {isAiLoading ? (
@@ -2557,17 +2778,23 @@ const AiModal: React.FC<AiModalProps> = ({
             </div>
           ) : (
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-              <p className="text-xs md:text-sm text-gray-300 truncate">
-                <span className="text-blue-300 font-bold">{selectedVoiceDisplayName}</span>
-                <span>
-                  {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel} · {activeEngineLabel}
-                  {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
-                </span>
-              </p>
+              {needsSpeakerAssignment ? (
+                <p className="text-xs md:text-sm text-amber-300 font-semibold" role="status">
+                  「① 原稿」で、AとBの両方にセリフを付けると作成できます。
+                </p>
+              ) : (
+                <p className="text-xs md:text-sm text-gray-300 truncate">
+                  <span className="text-blue-300 font-bold">{voiceSummaryLabel}</span>
+                  <span>
+                    {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel} · {activeEngineLabel}
+                    {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
+                  </span>
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => handleGenerateSpeechClick()}
-                disabled={!hasApiKey || isAiLoading || !aiScript.trim()}
+                disabled={!hasApiKey || isAiLoading || !aiScript.trim() || needsSpeakerAssignment}
                 className="w-full md:w-auto md:min-w-[270px] bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white py-2 px-5 rounded-xl font-bold text-sm md:text-base flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                 title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
               >

@@ -6,9 +6,14 @@
 import type { NarrationTtsEngine, NarrationTtsPace, NarrationTtsTone } from '../types';
 import {
   convertInlineEventMarkersToTtsTags,
+  convertReadingMarkersToSpeech,
   isNarrationTonePresetLabel,
+  normalizeSpeakerMarkers,
   parseDeliveryMarkup,
+  splitTextBySpeaker,
   stripInlineEventMarkers,
+  stripSpeakerMarkers,
+  type NarrationSpeaker,
 } from './narrationDelivery';
 
 export const GEMINI_38_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -525,6 +530,8 @@ export function buildGemini38TtsRequest(input: {
   engine: NarrationTtsEngine;
   script: string;
   voice: string;
+  /** 掛け合いの 2 人目（B）の声。空なら 1 人で読む */
+  secondVoice?: string;
   tone: NarrationTtsTone;
   pace: NarrationTtsPace;
   styleDetail: string;
@@ -549,22 +556,13 @@ export function buildGemini38TtsRequest(input: {
     ? ''
     : INFLECTION_STYLES[detail.adjustments.inflection];
 
-  const content: Array<{
-    type: 'text';
-    text: string;
-    annotations?: Array<{ type: 'speech_metadata'; style: string }>;
-  }> = [];
+  const secondVoice = input.secondVoice?.trim() ?? '';
+  const script = secondVoice ? normalizeSpeakerMarkers(input.script) : stripSpeakerMarkers(input.script);
+  const turns: Array<{ text: string; style: string; speaker: NarrationSpeaker }> = [];
   let leadingText = '';
+  let speaker: NarrationSpeaker = 'A';
 
-  for (const segment of parseDeliveryMarkup(input.script)) {
-    const convertedText = convertInlineEventMarkersToTtsTags(segment.text);
-    // 空白や【少し間】だけの区間は、読む言葉のある前後の区間へつなげる（間だけを 1 区間として送らない）
-    if (!stripInlineEventMarkers(convertedText).trim()) {
-      if (content.length > 0) content[content.length - 1].text += convertedText;
-      else leadingText += convertedText;
-      continue;
-    }
-
+  for (const segment of parseDeliveryMarkup(script)) {
     // 全体設定と部分アクセントの矛盾を防ぐ：
     // - 部分アクセントが早口/ゆっくりのときは全体速度を外す
     // - 部分アクセントがささやき/叫びのときは全体トーンと補足を外す
@@ -586,25 +584,55 @@ export function buildGemini38TtsRequest(input: {
       ...accent.parts,
     ]);
 
-    content.push({
-      type: 'text',
-      text: leadingText + convertedText,
-      ...(style ? { annotations: [{ type: 'speech_metadata', style }] } : {}),
-    });
-    leadingText = '';
+    for (const piece of splitTextBySpeaker(segment.text, speaker)) {
+      speaker = piece.speaker;
+      const text = convertInlineEventMarkersToTtsTags(convertReadingMarkersToSpeech(piece.text));
+      const previous = turns[turns.length - 1];
+      // 空白や【少し間】だけの区間は、読む言葉のある前後の区間へつなげる（間だけを 1 区間として送らない）
+      if (!stripInlineEventMarkers(text).trim()) {
+        if (previous) previous.text += text;
+        else leadingText += text;
+        continue;
+      }
+      // 掛け合いで同じ人が同じ話し方で続くときは、1 つのセリフにまとめる
+      if (secondVoice && previous?.speaker === speaker && previous.style === style) {
+        previous.text += text;
+        continue;
+      }
+      turns.push({ text: leadingText + text, style, speaker });
+      leadingText = '';
+    }
   }
 
-  const hasSpokenText = content.some((part) => stripInlineEventMarkers(part.text).trim().length > 0);
-  if (content.length === 0 || !hasSpokenText) {
+  if (turns.length === 0) {
     throw new Error('読み上げる原稿が空です。');
   }
+
+  // 2 人分の声を指定できるのは、2 人とも話すときだけ（公式の条件）。片方だけならその人の声で 1 人読みにする
+  const isDialogue = new Set(turns.map((turn) => turn.speaker)).size === 2 && Boolean(secondVoice);
+  const content = turns.map((turn) => ({
+    type: 'text' as const,
+    text: isDialogue ? turn.text.trim() : turn.text,
+    ...(isDialogue || turn.style
+      ? {
+          annotations: [{
+            type: 'speech_metadata' as const,
+            ...(isDialogue ? { speaker: turn.speaker } : {}),
+            ...(turn.style ? { style: turn.style } : {}),
+          }],
+        }
+      : {}),
+  }));
+  const speechConfig = isDialogue
+    ? { speakers: [{ speaker: 'A', voice: input.voice }, { speaker: 'B', voice: secondVoice }] }
+    : [{ voice: turns[0].speaker === 'B' ? secondVoice : input.voice }];
 
   return {
     model: input.engine,
     store: false,
     input: [{ type: 'user_input' as const, content }],
     response_format: { type: 'audio' as const, mime_type: 'audio/wav' as const },
-    generation_config: { speech_config: [{ voice: input.voice }] },
+    generation_config: { speech_config: speechConfig },
   };
 }
 

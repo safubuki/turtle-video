@@ -5903,3 +5903,19 @@ export 終了（成功/失敗/中断）
 - **保存**: 新しい保存項目は増やさず、`aiTtsStyleDetail` の定型句「声の高さ：低め」「抑揚：豊か」として残す。読み取りは「、」区切りの 1 句が完全一致のときだけ。`composeAtmosphereStyleDetail` を呼ぶ所は、必ず `adjustments` も渡す（渡し忘れると選択が消える）。
 - **競合**: 補足 ＞ ボタン。部分アクセントの区間では、高さはそろえ、抑揚は外す（速さだけのアクセントは除く）。
 - **注意**: 定型句の文言を変えるときは旧文言も読めるようにする。年齢・性別・訛りは公式指針で style に書かないよう案内されているので、ボタンとして足さない。
+
+### 13-354. AIナレーションの「読み方の指定」「2人の掛け合い」「さらに長め」
+
+- **ファイル**: `src/utils/narrationDelivery.ts`, `src/utils/gemini38Tts.ts`, `src/utils/narrationScript.ts`, `src/utils/narrationReadings.ts`（新規）, `src/utils/narrationCaptionPlan.ts`（`CAPTION_HARD_BREAK`）, `src/components/modals/AiModal.tsx`, `src/components/modals/NarrationReadingPanel.tsx`（新規）, `src/components/TurtleVideo.tsx`, 保存まわり（`types` / `audioStore` / `uiStore` / `projectStore` / `indexedDB` / `useAutoSave`）, テスト `aiNarrationDialogueAndReadings.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **設計**: 原稿は 1 つの文字列のまま、印で表す（13-162 の方針）。
+  - 読み方 `［言葉｜読み］`: 音声へは読み、キャプションへは言葉。Gemini TTS に読み指定の公式機能が見つからないため、かなに置き換えて送る。
+  - 話者 `【A】` `【B】`: 行頭に置く。次の印まで同じ人が話す。
+- **送信**: 2 人とも話すときだけ `speech_config: { speakers: [{ speaker, voice }, …] }` とし、**すべての** content の `speech_metadata` に `speaker` を付ける（公式の条件。2 人ちょうど）。片方だけのときは、その人の声で 1 人用の形にする。1 人用の形は以前と同じ。
+- **注意**:
+  - 印を増やすときは `stripDeliveryMarkers`（表示・キャプション）、`buildCaptionSourceText`、`buildGemini38TtsRequest` の 3 つで扱いを決める。`clearAllDeliveryMarkers` と `wrapRangeWithTone` / `unwrapRangeTone` は語り口調と瞬間タグだけを外し、読み方と話者は残す。
+  - キャプションは短いカードを前へまとめる処理（`mergeSmallTail`）がある。句点を補うだけでは話者をまたいでまとまるので、`CAPTION_HARD_BREAK` で分ける。
+  - `AiModal` の `aiVoice` / `onVoiceChange` は「今選んでいる人（A / B）の声」。A の声そのものは `primaryVoice`。
+  - `aiSecondVoice` を扱う所は `aiVoice` と同じ並び（保存・自動保存のハッシュ・再編集・候補の採用）。足し忘れると、掛け合いが 1 人読みで開く。
+  - 2 人読み上げでは「話す人が変わる所で声が入れ替わる」という利用者報告が Google のフォーラムに複数ある（2026-11〜12。Google は解消済みと回答、その後の報告もあり）。画面で聞き比べを案内する。1 セリフずつ別に送ると声は安定するが、会話の流れが途切れるため採らない。
+  - 実際の API での聴き比べは未実施（2026-12-25 時点）。

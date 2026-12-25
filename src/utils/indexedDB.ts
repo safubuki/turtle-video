@@ -185,6 +185,8 @@ export interface SerializedNarrationClip {
   isAiEditable: boolean;
   aiScript?: string;
   aiVoice?: string;
+  /** 掛け合いの 2 人目（B）の声（任意・旧データには無い） */
+  aiSecondVoice?: string;
   aiVoiceStyle?: string;
   /** ナレーション全体の場面・状況（任意・旧データ互換） */
   aiNarrationScene?: string;

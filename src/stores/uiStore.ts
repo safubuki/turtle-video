@@ -40,6 +40,8 @@ interface UIState {
   aiPromptDetail: string;
   aiScript: string;
   aiVoice: string;
+  /** 掛け合いの 2 人目（B）の声。空なら 1 人読み */
+  aiSecondVoice: string;
   aiVoiceStyle: string;
   /** ナレーション全体の場面・状況指示 */
   aiNarrationScene: string;
@@ -77,6 +79,7 @@ interface UIState {
   setAiPromptDetail: (detail: string) => void;
   setAiScript: (script: string) => void;
   setAiVoice: (voice: string) => void;
+  setAiSecondVoice: (voice: string) => void;
   setAiVoiceStyle: (style: string) => void;
   setAiNarrationScene: (scene: string) => void;
   setAiTtsEngine: (engine: NarrationTtsEngine) => void;
@@ -116,6 +119,7 @@ export const useUIStore = create<UIState>()(
       aiPromptDetail: '',
       aiScript: '',
       aiVoice: 'Aoede' as const,
+      aiSecondVoice: '',
       aiVoiceStyle: '',
       aiNarrationScene: '',
       aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
@@ -260,6 +264,10 @@ export const useUIStore = create<UIState>()(
         set({ aiVoice: voice });
       },
 
+      setAiSecondVoice: (voice) => {
+        set({ aiSecondVoice: voice });
+      },
+
       setAiVoiceStyle: (style) => {
         set({ aiVoiceStyle: style });
       },
@@ -286,6 +294,7 @@ export const useUIStore = create<UIState>()(
           aiPromptDetail: '',
           aiScript: '',
           aiVoice: 'Aoede' as const,
+          aiSecondVoice: '',
           aiVoiceStyle: '',
           aiNarrationScene: '',
           aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
@@ -325,6 +334,7 @@ export const useUIStore = create<UIState>()(
           aiPromptDetail: '',
           aiScript: '',
           aiVoice: 'Aoede' as const,
+          aiSecondVoice: '',
           aiVoiceStyle: '',
           aiNarrationScene: '',
           aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
