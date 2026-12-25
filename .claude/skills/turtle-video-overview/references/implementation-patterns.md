@@ -5936,7 +5936,7 @@ export 終了（成功/失敗/中断）
 - **注意**:
   - **スタジオを開いている間の失敗を `setError` で出さない**（見えない）。
   - 429 は `details[].violations[]` の `quotaId`（PerDay / PerMinute）と `quotaValue` で見分ける。`0` は「無料枠なし」で、待っても使えない。新しい API の `quota_exceeded`（1 日）/ `rate_limit_exceeded`（短時間）にも対応する。
-  - 選択肢の並び順が、そのまま切り替えの順番になる。Helium は利用者の環境で「返ってくるときと来ないときがある」ため最後に置く（原因は未特定）。
+  - 選択肢の並び順（Helium → 3.8 Flash → 3.5 Flash-Lite。利用者の指定）が、そのまま切り替えの順番になる。既定は 3.8 Flash なので、失敗すると Helium → 3.5 Flash-Lite の順に試す。Helium は利用者の環境で「返ってくるときと来ないときがある」（原因は未特定）。
   - 3.8 Flash は既定の考える深さが MEDIUM なので、Helium と同じく `thinkingLevel: 'LOW'` を付ける（`minimal` は非対応）。3.5 Flash-Lite は既定が minimal なので付けない。
   - 中止・画面を閉じた後に結果が届いても反映しない（`aiScriptAbortRef` が自分のものかを確かめる）。スタジオを開くときは `cancelAiScript` で前回の表示も消す。
   - 実際の API でのエラー再現は未実施（2026-12-25 時点。公式の説明と SDK の型から分類）。

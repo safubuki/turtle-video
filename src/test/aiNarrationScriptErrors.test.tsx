@@ -109,8 +109,8 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     const result = await promise;
-    expect(result).toMatchObject({ status: 'done', model: 'gemini-3.5-flash-lite', failures: [{ error: { kind: 'timeout' } }] });
-    expect(onAttempt.mock.calls.map(([model]) => model)).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    expect(result).toMatchObject({ status: 'done', model: 'gemini-helium', failures: [{ error: { kind: 'timeout' } }] });
+    expect(onAttempt.mock.calls.map(([model]) => model)).toEqual(['gemini-3.8-flash', 'gemini-helium']);
   });
 
   it('混雑・上限・空の返事では切り替え、全部だめなら AI ごとの理由を返す', async () => {
@@ -119,9 +119,9 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
       .mockResolvedValueOnce(failed(429))
       .mockResolvedValueOnce(ok(''));
     const result = await run();
-    expect(modelsCalled()).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-helium']);
+    expect(modelsCalled()).toEqual(['gemini-3.8-flash', 'gemini-helium', 'gemini-3.5-flash-lite']);
     expect(result.status === 'failed' && result.failures.map(({ label, error }) => [label, error.kind])).toEqual([
-      ['3.8 Flash', 'busy'], ['3.5 Flash-Lite', 'quota'], ['Helium', 'empty'],
+      ['3.8 Flash', 'busy'], ['Helium', 'quota'], ['3.5 Flash-Lite', 'empty'],
     ]);
   });
 
@@ -189,7 +189,7 @@ describe('AIナレーションスタジオの表示', () => {
     const onScriptModelChange = vi.fn();
     renderModal({ onScriptModelChange });
     const group = within(screen.getByRole('group', { name: '作るAI' }));
-    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['3.8 Flash', '3.5 Flash-Lite', 'Helium']);
+    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['Helium', '3.8 Flash', '3.5 Flash-Lite']);
     expect(group.getByRole('button', { name: '3.8 Flash' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(group.getByRole('button', { name: 'Helium' }));
     expect(onScriptModelChange).toHaveBeenCalledWith('gemini-helium');

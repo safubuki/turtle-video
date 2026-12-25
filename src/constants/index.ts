@@ -68,11 +68,11 @@ export const SEEK_THROTTLE_MS = 50; // ミリ秒 - シーク操作のスロッ�
 export const GEMINI_SCRIPT_MODEL: NarrationScriptModel = 'gemini-3.8-flash';
 /** 原稿を作る AI の選択肢。選んだ AI が使えないときは、残りを上から順に試す */
 export const NARRATION_SCRIPT_MODEL_OPTIONS: ReadonlyArray<{ value: NarrationScriptModel; label: string }> = [
+  { value: 'gemini-helium', label: 'Helium' },
   { value: 'gemini-3.8-flash', label: '3.8 Flash' },
   { value: 'gemini-3.5-flash-lite', label: '3.5 Flash-Lite' },
-  { value: 'gemini-helium', label: 'Helium' },
 ];
-export const GEMINI_SCRIPT_FALLBACK_MODELS: readonly NarrationScriptModel[] = ['gemini-3.5-flash-lite', 'gemini-helium'];
+export const GEMINI_SCRIPT_FALLBACK_MODELS: readonly NarrationScriptModel[] = ['gemini-helium', 'gemini-3.5-flash-lite'];
 export const DEFAULT_NARRATION_TTS_ENGINE: NarrationTtsEngine = 'gemini-3.8-flash-tts';
 export const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const TTS_SAMPLE_RATE = 24000;
