@@ -1717,9 +1717,12 @@ const AiModal: React.FC<AiModalProps> = ({
                       </div>
                     </div>
                   )}
+                  {/* 7 行分から書いた量に合わせて伸び、上限からは欄の中でスクロールする（未対応ブラウザでは rows の高さ）。
+                      上限は、欄の外を触ってスタジオをスクロールできる余白が残る高さにする */}
                   <textarea
                     id="ai-narration-script"
                     ref={scriptTextareaRef}
+                    rows={7}
                     value={aiScript}
                     onChange={(e) => {
                       onScriptChange(e.target.value);
@@ -1729,7 +1732,7 @@ const AiModal: React.FC<AiModalProps> = ({
                     placeholder={isDialogue
                       ? '【A】京都に行ってきました！\n【B】いいですね。どこがよかったですか？'
                       : 'ここにナレーション原稿を入力・貼り付けできます'}
-                    className="w-full h-32 md:h-36 md:min-h-36 md:max-h-[55vh] bg-gray-950/70 border border-gray-700 rounded-lg p-2.5 text-sm md:text-[15px] text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none md:resize-y leading-relaxed"
+                    className="block w-full field-sizing-content min-h-44 max-h-[min(18rem,45dvh)] md:min-h-48 md:max-h-[55vh] bg-gray-950/70 border border-gray-700 rounded-lg p-2.5 text-sm md:text-[15px] text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none md:resize-y leading-relaxed"
                   />
                   <NarrationReadingPanel
                     script={aiScript}
