@@ -32,7 +32,7 @@ const PACE_STYLES: Record<NarrationTtsPace, string> = {
 };
 
 /**
- * UI 上で 1 つだけ選べる「全体の雰囲気」統合プリセット（9種）。
+ * UI で重ねて選べる「全体の雰囲気」統合プリセット（9種）。
  * 既存保存スキーマ（aiTtsTone + aiTtsStyleDetail）との完全互換を保ちつつ、
  * トーンと演出の重複設定を防ぎ、送信時は公式推奨の簡潔な英語 style へ変換する。
  */
@@ -42,6 +42,11 @@ export interface Gemini38AtmospherePreset {
   tone: NarrationTtsTone;
   /** 既定演出テキスト（tone のみで表す基本 5 種は空） */
   styleDetail: string;
+  /**
+   * 声の調子を 2 つ以上選んだとき、tone に入りきらない分を styleDetail へ残すための定型句。
+   * 保存データの読み戻しに使うので、変える場合は旧文言も読めるようにすること。
+   */
+  extraToneDetail?: string;
   /** Gemini 3.8 TTS の speech_metadata.style へ送る英語表現 */
   styleEn: string;
 }
@@ -58,10 +63,31 @@ export const TONE_FALLBACK_LABELS: Record<NarrationTtsTone, string> = {
 export const GEMINI_38_ATMOSPHERE_PRESETS: ReadonlyArray<Gemini38AtmospherePreset> = [
   // 1行目: 日常・実用ベース
   { id: 'natural', label: '自然（標準）', tone: 'natural', styleDetail: '', styleEn: '' },
-  { id: 'energetic', label: '明るく元気', tone: 'energetic', styleDetail: '', styleEn: 'cheerful and energetic' },
-  { id: 'warm', label: '温かく親しみ', tone: 'warm', styleDetail: '', styleEn: 'warm and friendly' },
+  {
+    id: 'energetic',
+    label: '明るく元気',
+    tone: 'energetic',
+    styleDetail: '',
+    extraToneDetail: '明るく元気な声の調子で',
+    styleEn: 'cheerful and energetic',
+  },
+  {
+    id: 'warm',
+    label: '温かく親しみ',
+    tone: 'warm',
+    styleDetail: '',
+    extraToneDetail: '温かく親しみのある声の調子で',
+    styleEn: 'warm and friendly',
+  },
   // 2行目: プロ・迫力・メリハリ系
-  { id: 'clear', label: 'ニュース・解説', tone: 'clear', styleDetail: '', styleEn: 'clear and articulate' },
+  {
+    id: 'clear',
+    label: 'ニュース・解説',
+    tone: 'clear',
+    styleDetail: '',
+    extraToneDetail: 'ニュース・解説のような声の調子で',
+    styleEn: 'clear and articulate',
+  },
   {
     id: 'excited',
     label: '熱血・盛り上げ',
@@ -113,74 +139,80 @@ export function resolveActiveAtmospherePresetId(
 }
 
 // ---- 雰囲気の組み合わせ（保存形式は従来どおり aiTtsTone + aiTtsStyleDetail の 2 項目） ----
-// - 「声の調子」プリセット（自然・明るく元気・温かく・ニュース解説）は tone の 1 値なので 1 つだけ。
-// - 「演出」プリセット（熱血・重厚・コミカル・切なく・ささやき）は styleDetail の定型句なので重ねられる。
-// - 利用者が書いた補足は、演出の定型句の後ろへ「、」でつないで同じ styleDetail に保存する。
-//   旧データ（定型句だけ／自由記述だけ）もそのまま読める。
+// - 「自然（標準）」以外の 8 種は、どれも重ねて選べる。
+// - 「声の調子」（明るく元気・温かく・ニュース解説）は、定義順で最初の 1 つを tone に、
+//   2 つ目以降を定型句（extraToneDetail）として styleDetail に保存する。
+// - 「演出」（熱血・重厚・コミカル・切なく・ささやき）は定型句を styleDetail に保存する。
+// - 利用者が書いた補足は、定型句の後ろへ「、」でつないで同じ styleDetail に保存する。
+//   旧データ（tone だけ／定型句だけ／自由記述だけ）もそのまま読める。
 
-/** 演出（重ねられる）プリセット */
-export const GEMINI_38_STYLE_PRESETS = GEMINI_38_ATMOSPHERE_PRESETS.filter((preset) => preset.styleDetail);
-/** 声の調子（1 つだけ）プリセット */
-export const GEMINI_38_TONE_PRESETS = GEMINI_38_ATMOSPHERE_PRESETS.filter((preset) => !preset.styleDetail);
+/** 声の調子プリセット（標準の「自然」を除く） */
+const TONE_PRESETS = GEMINI_38_ATMOSPHERE_PRESETS.filter((preset) => preset.tone !== 'natural');
+
+/** styleDetail に入る定型句（演出、または 2 つ目以降の声の調子）。「自然」は空 */
+function getPresetPhrase(preset: Gemini38AtmospherePreset): string {
+  return preset.styleDetail || preset.extraToneDetail || '';
+}
+
+/** styleDetail に定型句を持つプリセット（定義順 = 声の調子 → 演出） */
+const PHRASE_PRESETS = GEMINI_38_ATMOSPHERE_PRESETS.filter((preset) => getPresetPhrase(preset));
 
 const STYLE_JOINER = '、';
 const STYLE_EDGE_SEPARATORS = /^[、，,。\s]+|[、，,。\s]+$/gu;
 
 export interface ParsedAtmosphereStyle {
-  /** 選ばれている演出プリセットの ID（定義順） */
+  /** 定型句で入っているプリセットの ID（定義順。演出と、tone に入りきらない 2 つ目以降の声の調子） */
   stylePresetIds: string[];
   /** 利用者が書いた補足（定型句を除いた残り） */
   freeText: string;
 }
 
-/** styleDetail を「演出プリセット」と「自由な補足」に分ける */
+/** styleDetail を「プリセットの定型句」と「自由な補足」に分ける */
 export function parseAtmosphereStyleDetail(styleDetail: string): ParsedAtmosphereStyle {
   let rest = styleDetail.trim();
   const found = new Set<string>();
   // 長い定型句から順に取り除く（部分一致の取り違えを防ぐ）
-  const byLength = [...GEMINI_38_STYLE_PRESETS].sort((a, b) => b.styleDetail.length - a.styleDetail.length);
+  const byLength = [...PHRASE_PRESETS].sort((a, b) => getPresetPhrase(b).length - getPresetPhrase(a).length);
   for (const preset of byLength) {
-    const index = rest.indexOf(preset.styleDetail);
+    const phrase = getPresetPhrase(preset);
+    const index = rest.indexOf(phrase);
     if (index < 0) continue;
     found.add(preset.id);
-    rest = `${rest.slice(0, index)}${STYLE_JOINER}${rest.slice(index + preset.styleDetail.length)}`;
+    rest = `${rest.slice(0, index)}${STYLE_JOINER}${rest.slice(index + phrase.length)}`;
   }
   const freeText = rest
     .replace(/[、，,]{2,}/gu, STYLE_JOINER)
     .replace(STYLE_EDGE_SEPARATORS, '')
     .trim();
   return {
-    stylePresetIds: GEMINI_38_STYLE_PRESETS.filter((preset) => found.has(preset.id)).map((preset) => preset.id),
+    stylePresetIds: PHRASE_PRESETS.filter((preset) => found.has(preset.id)).map((preset) => preset.id),
     freeText,
   };
 }
 
-/** 演出プリセットと自由な補足から styleDetail を組み立てる */
+/** プリセットの定型句と自由な補足から styleDetail を組み立てる */
 export function composeAtmosphereStyleDetail(stylePresetIds: readonly string[], freeText: string): string {
   const selected = new Set(stylePresetIds);
-  const phrases = GEMINI_38_STYLE_PRESETS
+  const phrases = PHRASE_PRESETS
     .filter((preset) => selected.has(preset.id))
-    .map((preset) => preset.styleDetail);
+    .map(getPresetPhrase);
   const free = freeText.trim();
   return [...phrases, free].filter(Boolean).join(STYLE_JOINER);
 }
 
-/** 画面で「選択中」に見せるプリセット ID（声の調子 0〜1 個 ＋ 演出 0 個以上） */
+/** 画面で「選択中」に見せるプリセット ID（定義順。何も選んでいなければ「自然（標準）」） */
 export function resolveActiveAtmospherePresetIds(tone: NarrationTtsTone, styleDetail: string): string[] {
   const { stylePresetIds } = parseAtmosphereStyleDetail(styleDetail);
-  const tonePreset = GEMINI_38_TONE_PRESETS.find((preset) => preset.tone === tone);
-  const ids: string[] = [];
-  if (tonePreset && (tonePreset.id !== 'natural' || stylePresetIds.length === 0)) {
-    ids.push(tonePreset.id);
-  }
-  return [...ids, ...stylePresetIds];
+  const ids = PHRASE_PRESETS
+    .filter((preset) => stylePresetIds.includes(preset.id) || (tone !== 'natural' && preset.tone === tone))
+    .map((preset) => preset.id);
+  return ids.length === 0 && tone === 'natural' ? ['natural'] : ids;
 }
 
 /**
  * 雰囲気ボタンを押したときの次の tone / styleDetail。
  * - 「自然（標準）」: 声の調子と演出を標準へ戻す（自由な補足は残す）
- * - 声の調子: 選び替え。選択中をもう一度押すと標準へ戻す
- * - 演出: 付け外し（他の選択はそのまま）
+ * - それ以外: 付け外し（他の選択はそのまま）
  */
 export function toggleAtmospherePreset(
   current: { tone: NarrationTtsTone; styleDetail: string },
@@ -188,20 +220,21 @@ export function toggleAtmospherePreset(
 ): { tone: NarrationTtsTone; styleDetail: string } {
   const preset = GEMINI_38_ATMOSPHERE_PRESETS.find((entry) => entry.id === presetId);
   if (!preset) return current;
-  const parsed = parseAtmosphereStyleDetail(current.styleDetail);
+  const { freeText } = parseAtmosphereStyleDetail(current.styleDetail);
   if (preset.id === 'natural') {
-    return { tone: 'natural', styleDetail: composeAtmosphereStyleDetail([], parsed.freeText) };
+    return { tone: 'natural', styleDetail: composeAtmosphereStyleDetail([], freeText) };
   }
-  if (!preset.styleDetail) {
-    return {
-      tone: current.tone === preset.tone ? 'natural' : preset.tone,
-      styleDetail: current.styleDetail,
-    };
-  }
-  const nextIds = parsed.stylePresetIds.includes(preset.id)
-    ? parsed.stylePresetIds.filter((id) => id !== preset.id)
-    : [...parsed.stylePresetIds, preset.id];
-  return { tone: current.tone, styleDetail: composeAtmosphereStyleDetail(nextIds, parsed.freeText) };
+  const activeIds = resolveActiveAtmospherePresetIds(current.tone, current.styleDetail);
+  const nextIds = activeIds.includes(preset.id)
+    ? activeIds.filter((id) => id !== preset.id)
+    : [...activeIds, preset.id];
+  const primaryTone = TONE_PRESETS.find((entry) => nextIds.includes(entry.id));
+  // 旧データの calm はボタンに無い調子。演出の付け外しでは残し、声の調子を選んだら置き換える
+  const fallbackTone = current.tone === 'calm' ? 'calm' : 'natural';
+  return {
+    tone: primaryTone?.tone ?? fallbackTone,
+    styleDetail: composeAtmosphereStyleDetail(nextIds.filter((id) => id !== primaryTone?.id), freeText),
+  };
 }
 
 /**
@@ -242,14 +275,15 @@ function isMostlyAsciiText(value: string): boolean {
 export function normalizeGemini38StyleDetail(detail: string): string {
   const trimmed = detail.trim();
   if (!trimmed) return '';
-  if (isMostlyAsciiText(trimmed)) return trimmed;
 
-  // 演出プリセット（重ねがけ可）と自由な補足を分け、それぞれを英語 style にしてつなぐ。
+  // プリセットの定型句（重ねがけ可）と自由な補足を分け、それぞれを英語 style にしてつなぐ。
   // 以前は全体を 1 つの文として辞書照合していたため、プリセットと補足を併記すると補足が捨てられていた。
   const { stylePresetIds, freeText } = parseAtmosphereStyleDetail(trimmed);
+  // 英語の補足が長くても定型句を日本語のまま送らないよう、英語中心の判定は定型句が無いときだけ行う
+  if (stylePresetIds.length === 0 && isMostlyAsciiText(trimmed)) return trimmed;
   const parts: string[] = [];
   for (const id of stylePresetIds) {
-    const preset = GEMINI_38_STYLE_PRESETS.find((entry) => entry.id === id);
+    const preset = PHRASE_PRESETS.find((entry) => entry.id === id);
     if (preset?.styleEn) parts.push(preset.styleEn);
   }
   const freeEn = normalizeFreeStyleText(freeText);
