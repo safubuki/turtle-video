@@ -13,11 +13,25 @@ import {
   listAppliedToneLabels,
   parseDeliveryMarkup,
   resolveToneTagFromMarkerBody,
+  buildScriptReviewText,
   stripDeliveryMarkers,
   toEnglishAudioTag,
   unwrapRangeTone,
   wrapRangeWithTone,
 } from '../utils/narrationDelivery';
+
+describe('buildScriptReviewText（聞き比べ画面の原稿）', () => {
+  it('改行と読みを残し、演出の印は外す', () => {
+    expect(buildScriptReviewText('朝の［清水寺｜きよみずでら］。【少し間】\n《強調して》静かです《/》。', false))
+      .toBe('朝の清水寺（きよみずでら）。\n静かです。');
+  });
+
+  it('掛け合いのときだけ、話す人を「A：」で行ごとに見せる', () => {
+    const script = '【A】どうでした？【B】最高でした！';
+    expect(buildScriptReviewText(script, true)).toBe('A：どうでした？\nB：最高でした！');
+    expect(buildScriptReviewText(script, false)).toBe('どうでした？\n最高でした！');
+  });
+});
 
 describe('wrapRangeWithTone / stripDeliveryMarkers', () => {
   it('選択範囲を語り口調マーカーで包む', () => {

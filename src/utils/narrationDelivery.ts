@@ -14,6 +14,7 @@
  * @see https://aistudio.google.com/generate-speech
  */
 import { CAPTION_HARD_BREAK } from './narrationCaptionPlan';
+import { estimateMoraPerChar, type SpokenChar } from './narrationCaptionAlign';
 
 /**
  * ナレーション全体の場面プリセット。
@@ -549,10 +550,48 @@ export function stripDeliveryMarkers(script: string): string {
   return stripReadingMarkers(stripSpeakerMarkers(stripInlineEventMarkers(stripToneMarkers(script))));
 }
 
-/** キャプション作成用の平文。掛け合いで話す人が変わる所には、必ずカードを分ける印を入れる */
-export function buildCaptionSourceText(script: string): string {
+/** 聞き比べ画面で読む原稿。演出の印は外し、話す人は「A：」、指定した読みは（ ）で見せる */
+export function buildScriptReviewText(script: string, isDialogue: boolean): string {
   const withoutEvents = stripInlineEventMarkers(stripToneMarkers(script));
-  return stripReadingMarkers(withoutEvents.replace(SPEAKER_MARKER_RE, CAPTION_HARD_BREAK));
+  const withSpeakers = isDialogue
+    ? withoutEvents.replace(SPEAKER_MARKER_RE, (_match, speaker: string, offset: number, whole: string) => (
+      `${offset > 0 && whole[offset - 1] !== '\n' ? '\n' : ''}${speaker}：`
+    ))
+    : stripSpeakerMarkers(withoutEvents);
+  return withSpeakers.replace(READING_MARKER_RE, '$1（$2）').trim();
+}
+
+/** 笑い・ため息などの音が、読む長さの何拍ぶんに当たるか（間だけの印は 0） */
+const SOUND_EVENT_MORA = 3;
+
+/**
+ * キャプション作成用に、原稿を読み上げる順の文字と拍数へ直す。
+ * 話す人が変わる所と【少し間】などの印の所では、必ずカードを分ける。
+ * 読み方を指定した言葉は、文字は元のまま、長さは指定した読みで数える。
+ */
+export function buildSpokenChars(script: string): SpokenChar[] {
+  const source = stripToneMarkers(script ?? '').replace(SPEAKER_MARKER_RE, CAPTION_HARD_BREAK);
+  const markers = new RegExp(`${INLINE_EVENT_JA_RE.source}|${INLINE_EVENT_EN_RE.source}|${READING_MARKER_RE.source}`, 'gi');
+  const spoken: SpokenChar[] = [];
+  const pushText = (text: string) => {
+    const mora = estimateMoraPerChar(text);
+    Array.from(text).forEach((char, index) => spoken.push({ char, mora: mora[index] }));
+  };
+  let cursor = 0;
+  for (const match of source.matchAll(markers)) {
+    pushText(source.slice(cursor, match.index));
+    cursor = match.index + match[0].length;
+    const [, , word, reading] = match;
+    if (!word) {
+      spoken.push({ char: CAPTION_HARD_BREAK, mora: /間】|pause/i.test(match[0]) ? 0 : SOUND_EVENT_MORA });
+      continue;
+    }
+    const letters = Array.from(word);
+    const mora = estimateMoraPerChar(reading).reduce((sum, value) => sum + value, 0) / letters.length;
+    letters.forEach((char) => spoken.push({ char, mora }));
+  }
+  pushText(source.slice(cursor));
+  return spoken;
 }
 
 // ---- 読み方の指定 ［清水寺｜きよみずでら］ ----

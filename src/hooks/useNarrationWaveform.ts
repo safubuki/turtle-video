@@ -21,6 +21,7 @@ import {
   mixToMono,
   type SilenceSplitPoint,
 } from '../utils/audioWaveform';
+import { computeVoiceEnvelope, detectVoiceRuns, type VoiceRun } from '../utils/narrationCaptionAlign';
 import { useLogStore } from '../stores/logStore';
 
 export type NarrationWaveformStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -42,6 +43,8 @@ interface CachedWaveform {
   peaks: Float32Array;
   splitPoints: SilenceSplitPoint[];
   decodedDuration: number;
+  /** 声が出ている区間（キャプションを声に合わせるために使う） */
+  voiceRuns: VoiceRun[];
 }
 
 const waveformCache = new Map<string, CachedWaveform>();
@@ -94,7 +97,7 @@ function buildCacheKey(clip: NarrationClip): string {
  */
 export async function analyzeNarrationWaveform(
   clip: NarrationClip,
-): Promise<Omit<NarrationWaveformData, 'status'>> {
+): Promise<CachedWaveform> {
   const cacheKey = buildCacheKey(clip);
   const cached = waveformCache.get(cacheKey);
   if (cached) return cached;
@@ -120,6 +123,7 @@ export async function analyzeNarrationWaveform(
       peaks: computeWaveformPeaks(pcm, WAVEFORM_BUCKET_COUNT),
       splitPoints: detectSilenceSplitPoints(pcm),
       decodedDuration: audioBuffer.duration,
+      voiceRuns: detectVoiceRuns(computeVoiceEnvelope(pcm)),
     };
     waveformCache.set(cacheKey, result);
     return result;

@@ -114,13 +114,11 @@ import {
   requestVoiceIsolation,
 } from '../utils/voiceIsolationService';
 import { getEndrollDuration } from '../utils/endrollOverlay';
-import {
-  buildNarrationCaptionPlan,
-  mapNarrationSilencesToTimeline,
-  snapNarrationCaptionPlanToSilences,
-} from '../utils/narrationCaptionPlan';
+import { planNarrationCaptions, type VoiceRun } from '../utils/narrationCaptionAlign';
+import { DEFAULT_CAPTION_GRAPHEMES, estimateCaptionWidth } from '../utils/narrationCaptionPlan';
+import { CAPTION_FONT_SIZE_CUSTOM_MIN, resolveCaptionBaseFontSize, resolveCaptionLineCapacity } from '../utils/captionStyle';
+import { getSavedCaptionsWithNarration, saveCaptionsWithNarration } from '../utils/narrationCaptionPreference';
 import { analyzeNarrationWaveform } from '../hooks/useNarrationWaveform';
-import { resolveEffectiveAudioClipPlayback } from '../stores/audioStore';
 import { snapTimeToLimitEnd } from '../utils/timeStepperInput';
 import {
   computeVideoTrimFromPreviewPosition,
@@ -424,7 +422,6 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const captionSettings = useCaptionStore((s) => s.settings);
   const isCaptionLocked = useCaptionStore((s) => s.isLocked);
   const addCaption = useCaptionStore((s) => s.addCaption);
-  const addCaptions = useCaptionStore((s) => s.addCaptions);
   const replaceCaptions = useCaptionStore((s) => s.replaceCaptions);
   const shiftCaptions = useCaptionStore((s) => s.shiftCaptions);
   const updateCaption = useCaptionStore((s) => s.updateCaption);
@@ -523,6 +520,14 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [exportPreparationStep, setExportPreparationStep] = useState<ExportPreparationStep | null>(null);
   const [previewCacheStatus, setPreviewCacheStatus] = useState<PreviewCacheStatus>('idle');
   const [previewLoadingLabel, setPreviewLoadingLabel] = useState<string | undefined>(undefined);
+  // キャプションを付けられる flavor でだけ、ナレーションと一緒に付ける
+  const [captionsWithNarration, setCaptionsWithNarration] = useState(
+    () => uiCapabilities.supportsNarrationCaptionGeneration && getSavedCaptionsWithNarration(),
+  );
+  const handleCaptionsWithNarrationChange = useCallback((enabled: boolean) => {
+    setCaptionsWithNarration(enabled);
+    saveCaptionsWithNarration(enabled);
+  }, []);
   const [captionGeneratingNarrationId, setCaptionGeneratingNarrationId] = useState<string | null>(
     null,
   );
@@ -569,6 +574,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const previewCachePlaybackActiveRef = useRef(false);
   const previewCacheHasBuiltOnceRef = useRef(false);
   const captionGeneratingNarrationIdRef = useRef<string | null>(null);
+  const captionedNarrationIds = useMemo(
+    () => new Set(captions.flatMap((caption) => caption.narrationId ?? [])),
+    [captions],
+  );
 
   // Audio Nodes
   const sourceNodesRef = useRef<Record<string, MediaElementAudioSourceNode>>({});
@@ -688,145 +697,96 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     logInfo('SYSTEM', 'preview paused before edit', { reason });
   }, [clearGeneratedExport, isProcessing, pause, logInfo, setCurrentTime]);
 
-  const handleAddCaptionsFromNarration = useCallback(async (id: string) => {
+  /**
+   * ナレーションの声に合わせてキャプションを付ける（付け直しも同じ）。
+   * auto はナレーションの作成に続けて呼ぶとき。ほかのキャプションがある所には、確かめずに重ねない。
+   */
+  const addCaptionsFromNarration = useCallback(async (id: string, auto: boolean) => {
     if (captionGeneratingNarrationIdRef.current !== null) return;
-    if (isCaptionLocked) {
-      showToast('キャプションのロックを解除してから追加してください。');
+    const findClip = () => useAudioStore.getState().narrations.find((item) => item.id === id);
+    const clip = findClip();
+    if (!clip?.aiScript?.trim()) {
+      if (!auto) showToast('このナレーションにはキャプションに使える原稿がありません。');
       return;
     }
-    const clip = narrations.find((item) => item.id === id);
-    const { buildCaptionSourceText } = await import('../utils/narrationDelivery');
-    const script = buildCaptionSourceText(clip?.aiScript ?? '').trim();
-    if (!clip || !script) {
-      showToast('このナレーションにはキャプションに使える原稿がありません。');
-      return;
-    }
-
-    const playback = resolveEffectiveAudioClipPlayback(clip, totalDuration);
-    if (playback.isDisabled || playback.effectivePlayableDuration <= 0) {
-      showToast('ナレーションを動画の再生範囲内へ配置してから追加してください。');
-      return;
-    }
-
-    const initialPlan = buildNarrationCaptionPlan({
-      text: script,
-      startTime: playback.startTime,
-      endTime: playback.effectiveTimelineEnd,
-    });
-    if (initialPlan.length === 0) {
-      showToast('キャプションカードを作成できませんでした。');
+    if (useCaptionStore.getState().isLocked) {
+      showToast(auto
+        ? 'キャプションがロックされているため、キャプションは付けませんでした。'
+        : 'キャプションのロックを解除してから付けてください。');
       return;
     }
 
     captionGeneratingNarrationIdRef.current = id;
     setCaptionGeneratingNarrationId(id);
-
-    let waveformAnalysis: Awaited<ReturnType<typeof analyzeNarrationWaveform>> | null = null;
-    let analysisFailed = false;
     try {
-      if (appFlavor === 'standard' && initialPlan.length > 1) {
-        try {
-          waveformAnalysis = await analyzeNarrationWaveform(clip);
-        } catch (error) {
-          analysisFailed = true;
-          logWarn('AUDIO', 'キャプション生成用のナレーション無音解析に失敗', {
-            clipId: clip.id,
-            error: error instanceof Error ? error.message : String(error),
-          });
+      const { buildSpokenChars } = await import('../utils/narrationDelivery');
+      let runs: VoiceRun[] | null = null;
+      try {
+        runs = (await analyzeNarrationWaveform(clip)).voiceRuns;
+      } catch (error) {
+        logWarn('AUDIO', 'キャプション作成用のナレーション解析に失敗', {
+          clipId: clip.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+
+      // 解析中に削除・作り直し・トリムされたときは、いまの状態に合わせる
+      const current = findClip();
+      if (!current || current.url !== clip.url || current.aiScript !== clip.aiScript) return;
+      const captionState = useCaptionStore.getState();
+      if (captionState.isLocked) return;
+      // 縦の動画や大きい文字では 1 行に入る文字が少ないので、画面に収まる長さで分ける
+      const canvas = useCanvasStore.getState();
+      const fontSize = resolveCaptionBaseFontSize({}, captionState.settings);
+      const lineCapacity = resolveCaptionLineCapacity(canvas.width, canvas.height, fontSize);
+      const items = planNarrationCaptions({
+        spoken: buildSpokenChars(current.aiScript ?? ''),
+        runs,
+        startTime: current.startTime,
+        duration: current.duration,
+        trimStart: current.trimStart,
+        trimEnd: current.trimEnd,
+        limits: { comfortable: Math.min(DEFAULT_CAPTION_GRAPHEMES, lineCapacity), fit: lineCapacity },
+      }).map((item) => {
+        // 言葉の途中で切らないと収まらない 1 枚は、文字を小さくして収める
+        const width = estimateCaptionWidth(item.text);
+        if (width <= lineCapacity) return item;
+        return { ...item, overrideFontSizeCustom: Math.max(CAPTION_FONT_SIZE_CUSTOM_MIN, Math.floor((fontSize * lineCapacity) / width)) };
+      });
+      if (items.length === 0) {
+        if (!auto) showToast('キャプションを作れませんでした。');
+        return;
+      }
+
+      const rangeStart = items[0].startTime;
+      const rangeEnd = items[items.length - 1].endTime;
+      const others = captionState.captions.filter((caption) => (
+        caption.narrationId !== id && caption.startTime < rangeEnd && caption.endTime > rangeStart
+      ));
+      if (others.length > 0) {
+        if (auto) {
+          showToast('同じ所にほかのキャプションがあるため、付けませんでした。ナレーションのカードから付けられます。', 6000);
+          return;
         }
+        if (!window.confirm(`同じ所にあるキャプション${others.length}枚を消して、声に合わせたキャプションに置き換えます。よろしいですか？`)) return;
       }
-
-      // 解析中に削除・再生成・トリミングされた場合は、現在のクリップ状態を基準に作り直す。
-      const currentClip = useAudioStore.getState().narrations.find((item) => item.id === id);
-      const currentScript = buildCaptionSourceText(currentClip?.aiScript ?? '').trim();
-      if (!currentClip || !currentScript) {
-        showToast('対象のナレーションが変更されたため、キャプションを追加しませんでした。');
-        return;
-      }
-      if (useCaptionStore.getState().isLocked) {
-        showToast('キャプションのロックを解除してから追加してください。');
-        return;
-      }
-      if (useAudioStore.getState().isNarrationLocked) {
-        showToast('ナレーションのロックを解除してから追加してください。');
-        return;
-      }
-
-      const currentPlayback = resolveEffectiveAudioClipPlayback(
-        currentClip,
-        useMediaStore.getState().totalDuration,
-      );
-      if (currentPlayback.isDisabled || currentPlayback.effectivePlayableDuration <= 0) {
-        showToast('ナレーションを動画の再生範囲内へ配置してから追加してください。');
-        return;
-      }
-
-      const basePlan = buildNarrationCaptionPlan({
-        text: currentScript,
-        startTime: currentPlayback.startTime,
-        endTime: currentPlayback.effectiveTimelineEnd,
-      });
-      if (basePlan.length === 0) {
-        showToast('キャプションカードを作成できませんでした。');
-        return;
-      }
-
-      const sourceUnchanged =
-        currentClip.file === clip.file &&
-        currentClip.url === clip.url &&
-        currentClip.blobUrl === clip.blobUrl &&
-        currentClip.duration === clip.duration;
-      const silenceCandidates =
-        waveformAnalysis && sourceUnchanged
-          ? mapNarrationSilencesToTimeline({
-              silenceCandidates: waveformAnalysis.splitPoints,
-              timelineStart: currentPlayback.startTime,
-              trimStart: currentPlayback.trimStart,
-              trimEnd: currentPlayback.effectiveTrimEnd,
-            })
-          : [];
-      const snapped = snapNarrationCaptionPlanToSilences({
-        plan: basePlan,
-        silenceCandidates,
-      });
 
       pausePreviewBeforeEdit('add-narration-captions');
-      addCaptions(snapped.plan);
-      if (snapped.silentGapCount > 0) {
-        showToast(
-          `キャプションカードを${snapped.plan.length}枚追加し、${snapped.snappedBoundaryCount}箇所を無音に合わせました。そのうち${snapped.silentGapCount}箇所は中央をキャプションなしにしています。`,
-          5000,
-        );
-      } else if (snapped.snappedBoundaryCount > 0) {
-        showToast(
-          `キャプションカードを${snapped.plan.length}枚追加し、${snapped.snappedBoundaryCount}箇所を短い無音の中央で切り替えました。`,
-          5000,
-        );
-      } else if (analysisFailed) {
-        showToast(
-          `波形を解析できなかったため、文字数比でキャプションカードを${snapped.plan.length}枚追加しました。各カードで微調整できます。`,
-          5000,
-        );
-      } else {
-        showToast(
-          `文字数比を基準にキャプションカードを${snapped.plan.length}枚追加しました。各カードで微調整できます。`,
-          5000,
-        );
-      }
+      captionState.replaceNarrationCaptions(id, items, others.map((caption) => caption.id));
+      const hiddenNote = captionState.settings.enabled ? '' : 'キャプションは今「非表示」になっています。';
+      showToast(runs
+        ? `声に合わせてキャプションを${items.length}枚付けました。${hiddenNote}`
+        : `キャプションを${items.length}枚付けました。声を解析できなかったため、タイミングは目安です。${hiddenNote}`, 5000);
     } finally {
       captionGeneratingNarrationIdRef.current = null;
       setCaptionGeneratingNarrationId(null);
     }
-  }, [
-    addCaptions,
-    appFlavor,
-    isCaptionLocked,
-    logWarn,
-    narrations,
-    pausePreviewBeforeEdit,
-    showToast,
-    totalDuration,
-  ]);
+  }, [logWarn, pausePreviewBeforeEdit, showToast]);
+
+  const handleAddCaptionsFromNarration = useCallback(
+    (id: string) => addCaptionsFromNarration(id, false),
+    [addCaptionsFromNarration],
+  );
 
   const withPreviewPause = useCallback(<T extends unknown[]>(reason: string, fn: (...args: T) => void) => {
     return (...args: T) => {
@@ -2242,7 +2202,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     saveScriptModel(model);
   }, []);
 
-  const commitAiNarrationTake = useCallback((take: AiNarrationTakeCandidate) => {
+  /** 採用した音声をタイムラインへ入れ、そのナレーションの ID を返す */
+  const commitAiNarrationTake = useCallback((take: AiNarrationTakeCandidate): string => {
     const narrationFile = new File([take.blob], take.baseFileName, { type: 'audio/wav' });
     if (editingNarrationId) {
       replaceNarrationAudio(editingNarrationId, {
@@ -2276,28 +2237,28 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiTtsStyleDetail: take.ttsStyleDetail,
       });
       setEditingNarrationId(null);
-    } else {
-      addNarration(
-        createNarrationClip({
-          file: narrationFile,
-          url: take.blobUrl,
-          blobUrl: take.blobUrl,
-          duration: take.duration,
-          startTime: currentTimeRef.current,
-          sourceType: 'ai',
-          aiScript: take.script,
-          aiScriptPrompt: take.scriptPrompt,
-          aiVoice: take.voice,
-          aiSecondVoice: take.secondVoice || undefined,
-          aiVoiceStyle: take.voiceStyle,
-          aiNarrationScene: take.narrationScene,
-          aiTtsEngine: take.ttsEngine,
-          aiTtsTone: take.ttsTone,
-          aiTtsPace: take.ttsPace,
-          aiTtsStyleDetail: take.ttsStyleDetail,
-        })
-      );
+      return editingNarrationId;
     }
+    const clip = createNarrationClip({
+      file: narrationFile,
+      url: take.blobUrl,
+      blobUrl: take.blobUrl,
+      duration: take.duration,
+      startTime: currentTimeRef.current,
+      sourceType: 'ai',
+      aiScript: take.script,
+      aiScriptPrompt: take.scriptPrompt,
+      aiVoice: take.voice,
+      aiSecondVoice: take.secondVoice || undefined,
+      aiVoiceStyle: take.voiceStyle,
+      aiNarrationScene: take.narrationScene,
+      aiTtsEngine: take.ttsEngine,
+      aiTtsTone: take.ttsTone,
+      aiTtsPace: take.ttsPace,
+      aiTtsStyleDetail: take.ttsStyleDetail,
+    });
+    addNarration(clip);
+    return clip.id;
   }, [editingNarrationId, replaceNarrationAudio, updateNarrationMeta, addNarration]);
 
   const generateSpeech = useCallback(async (requestedTakeCount?: AiNarrationTakeCount) => {
@@ -2474,9 +2435,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
           return;
         }
         createdUrls.length = 0;
-        commitAiNarrationTake(singleTake);
+        const narrationId = commitAiNarrationTake(singleTake);
         closeAiModal();
         clearError();
+        if (captionsWithNarration) void addCaptionsFromNarration(narrationId, true);
         return;
       }
 
@@ -2552,6 +2514,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     aiTtsPace,
     aiTtsStyleDetail,
     aiTakeCount,
+    captionsWithNarration,
+    addCaptionsFromNarration,
     editingNarrationId,
     commitAiNarrationTake,
     discardAiNarrationTakes,
@@ -2570,7 +2534,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     const target = currentTakes.find((item) => item.id === takeId);
     if (!target) return;
     const discardedCount = Math.max(0, currentTakes.length - 1);
-    commitAiNarrationTake(target);
+    const narrationId = commitAiNarrationTake(target);
     discardAiNarrationTakes(target.id);
     setAiTakePartialFailureNotice('');
     closeAiModal();
@@ -2580,7 +2544,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     } else {
       showToast(`案${target.takeNumber}を採用しました`);
     }
-  }, [commitAiNarrationTake, discardAiNarrationTakes, closeAiModal, clearError, showToast]);
+    if (captionsWithNarration) void addCaptionsFromNarration(narrationId, true);
+  }, [commitAiNarrationTake, discardAiNarrationTakes, closeAiModal, clearError, showToast, captionsWithNarration, addCaptionsFromNarration]);
 
   const handleDiscardAiTakes = useCallback(() => {
     discardAiNarrationTakes();
@@ -3545,18 +3510,28 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     updateBgmVolume(numVal);
   }, [clearGeneratedExport, updateBgmVolume]);
 
+  /** ナレーションの開始位置を変え、声に合わせて付けたキャプションも一緒に動かす */
+  const moveNarrationWithCaptions = useCallback((id: string, startTime: number) => {
+    const before = useAudioStore.getState().narrations.find((clip) => clip.id === id)?.startTime;
+    updateNarrationStartTime(id, startTime);
+    const after = useAudioStore.getState().narrations.find((clip) => clip.id === id)?.startTime;
+    const captionState = useCaptionStore.getState();
+    if (before === undefined || after === undefined || captionState.isLocked) return;
+    captionState.shiftNarrationCaptions(id, after - before);
+  }, [updateNarrationStartTime]);
+
   // 開始位置はドラッグ中に連続発火するため一時停止しない（withoutPreviewPause の説明を参照）
   const handleUpdateNarrationStart = useCallback((id: string, val: string) => {
     const numVal = parseFloat(val);
     if (isNaN(numVal)) return;
     clearGeneratedExport('edit:update-narration-start-time');
-    updateNarrationStartTime(id, numVal);
-  }, [clearGeneratedExport, updateNarrationStartTime]);
+    moveNarrationWithCaptions(id, numVal);
+  }, [clearGeneratedExport, moveNarrationWithCaptions]);
 
   const handleSetNarrationStartToCurrent = useCallback((id: string) => {
     pausePreviewBeforeEdit('set-narration-start-to-current');
-    updateNarrationStartTime(id, currentTimeRef.current);
-  }, [pausePreviewBeforeEdit, updateNarrationStartTime]);
+    moveNarrationWithCaptions(id, currentTimeRef.current);
+  }, [pausePreviewBeforeEdit, moveNarrationWithCaptions]);
 
   const handleSetNarrationEndToCurrent = useCallback((id: string) => {
     pausePreviewBeforeEdit('set-narration-end-to-current');
@@ -3565,8 +3540,23 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
   const handleSplitNarration = useCallback((id: string) => {
     pausePreviewBeforeEdit('split-narration');
+    const knownIds = new Set(useAudioStore.getState().narrations.map((clip) => clip.id));
     splitNarration(id, currentTimeRef.current);
+    const second = useAudioStore.getState().narrations.find((clip) => !knownIds.has(clip.id));
+    if (second) useCaptionStore.getState().relinkNarrationCaptions(id, second.id, second.startTime);
   }, [pausePreviewBeforeEdit, splitNarration]);
+
+  const handleRemoveNarration = useCallback((id: string) => {
+    const captionState = useCaptionStore.getState();
+    const linkedCount = captionState.captions.filter((caption) => caption.narrationId === id).length;
+    const removesCaptions = linkedCount > 0 && !captionState.isLocked;
+    if (removesCaptions && !window.confirm(
+      `ナレーションと、声に合わせて付けたキャプション${linkedCount}枚を削除します。よろしいですか？\n\nキャプションだけ残したいときは、ナレーションをミュートしてください。`,
+    )) return;
+    pausePreviewBeforeEdit('remove-narration');
+    removeNarration(id);
+    if (removesCaptions) captionState.removeNarrationCaptions(id);
+  }, [pausePreviewBeforeEdit, removeNarration]);
 
   // 音量はドラッグ中に連続発火するため一時停止しない（withoutPreviewPause の説明を参照）
   const handleUpdateNarrationVolume = useCallback((id: string, val: string) => {
@@ -5001,6 +4991,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiTtsPace={aiTtsPace}
         aiTtsStyleDetail={aiTtsStyleDetail}
         aiTakeCount={aiTakeCount}
+        captionsWithNarration={uiCapabilities.supportsNarrationCaptionGeneration ? captionsWithNarration : undefined}
+        onCaptionsWithNarrationChange={handleCaptionsWithNarrationChange}
         isEditingNarration={editingNarrationId !== null}
         aiNarrationTakes={aiNarrationTakes}
         aiTakeGenerationProgress={aiTakeGenerationProgress}
@@ -5310,11 +5302,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
               onEditAiNarration={handleEditAiNarration}
               onNarrationUpload={handleNarrationUpload}
               onDropNarrationFiles={addNarrationFiles}
-              onRemoveNarration={withPreviewPause('remove-narration', removeNarration)}
+              onRemoveNarration={handleRemoveNarration}
               onMoveNarration={withPreviewPause('move-narration', moveNarration)}
               onSaveNarration={handleSaveNarration}
               onAddCaptionsFromNarration={handleAddCaptionsFromNarration}
               captionGeneratingNarrationId={captionGeneratingNarrationId}
+              captionedNarrationIds={captionedNarrationIds}
               onUpdateStartTime={handleUpdateNarrationStart}
               onSetStartTimeToCurrent={handleSetNarrationStartToCurrent}
               onSetEndTimeToCurrent={handleSetNarrationEndToCurrent}

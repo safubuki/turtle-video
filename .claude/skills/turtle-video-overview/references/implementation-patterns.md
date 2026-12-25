@@ -3048,6 +3048,8 @@ export 終了（成功/失敗/中断）
 
 ### 13-157. AIナレーション原稿から個別編集可能な通常キャプションカードを生成（Issue #213）
 
+> **13-360・13-361 で置き換え済み**: 文字数比の配分と近くの無音への吸着（`buildNarrationCaptionPlan` / `snapNarrationCaptionPlanToSilences`）は廃止した。0.3 秒の基準・前後 0.1 秒の余韻・波形解析の共有は引き継いでいる。
+
 - **ファイル**: `src/utils/narrationCaptionPlan.ts`, `src/hooks/useNarrationWaveform.ts`, `src/utils/audioWaveform.ts`, `src/components/sections/NarrationSection.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, `src/components/modals/SectionHelpModal.tsx`, `src/test/narrationCaptionPlan.test.ts`, `src/test/useNarrationWaveform.test.tsx`, `src/test/narrationSectionOfflineMode.test.tsx`
 - **設計判断**:
   - 既存の時分割キャプションは、1カード内の改行行を文字数比で順次表示する方式で、各行の開始・終了を個別編集できない。Issue #213 は生成後の文字列と開始・終了を区間ごとに微調整するため、**通常キャプションカードを複数生成**する。
@@ -4444,6 +4446,8 @@ export 終了（成功/失敗/中断）
 - **回帰ガード**: 再現原稿が句点・読点どおり4カードになること、句点なし長文は上限分割、既存の文字数比被覆と無音吸着を `narrationCaptionPlan.test.ts` で固定する。
 
 ### 13-234. ナレーション→キャプションは画面に収まる長さにし、句読点は本文へ残さない
+
+> **13-361 で更新**: 1 枚の中に残る読点は、消さずに空白へ置き換える。短い末尾を前の文へまとめる処理はやめた。
 
 - **ファイル**: `src/utils/narrationCaptionPlan.ts`, `src/constants/sectionHelp.ts`, `src/test/narrationCaptionPlan.test.ts`
 - **対象 flavor**: **shared utility**。無音吸着・保存契約・描画エンジンは変更しない。
@@ -5966,3 +5970,50 @@ export 終了（成功/失敗/中断）
   - `replaceNarrationAudio` は項目を 1 つずつ写すので、クリップに新しい AI 項目を足すときはここにも足す。
   - 残すのは音声を作った時点の入力。原稿だけ作って閉じた場合は残らない。
   - 不具合解析用のデータ（`projectDiagnostics`）には利用者が書いた文章を出さない。
+
+### 13-358. AIナレーションの原稿欄を広げ、書いた量に合わせて伸ばす
+
+- **ファイル**: `src/components/modals/AiModal.tsx`（`#ai-narration-script`）
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **問題**: 原稿欄がスマホで 128px（約 5 行）固定だった。長さを 60 秒（約 350 文字・15 行前後）まで選べるようになり、小さな枠の中でのスクロールが増えて編集しづらかった。
+- **対策**: `rows={7}` ＋ `field-sizing-content` ＋ `min-h-44`。「書いてほしいこと」の欄（13-351）と同じ方式。
+- **注意**:
+  - 上限を外さない。欄が画面を埋めると、指が欄の中のスクロールに取られて、スタジオ全体を動かせなくなる。
+  - 高さを固定する `h-*` を付けない（`field-sizing` が効かなくなる）。
+
+### 13-359. 聞き比べ画面で原稿の全文を読めるようにする
+
+- **ファイル**: `src/components/modals/TakeScriptPanel.tsx`, `src/components/modals/AiModal.tsx`, `src/utils/narrationDelivery.ts`（`buildScriptReviewText`）
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **問題**: 原稿が 2 行で切れ、3 行目が半分だけ見えていた（`line-clamp` と縦の余白を同じ要素に付けると、余白の部分に次の行がのぞく）。続きを見る方法もなかった。小さい画面では、前の画面のスクロール位置のまま開いて、原稿が最初から隠れていた。
+- **対策**: 全文を欄の中でスクロールできるようにし、表示の切り替わりでシートを先頭へ戻す。
+- **注意**:
+  - シートの中にスクロールする欄を足すときは、`onTouchStart` を止める。止めないと、欄を上へ戻す動きが「下へスワイプで閉じる」と判定され、スタジオが閉じる（入力欄は `isEditableTouchTarget` で除外済み）。
+  - iOS はスクロールバーが普段見えないので、続きがあることを文字で示す。
+
+### 13-360. ナレーションのキャプションを、原稿と声の突き合わせで置く（AI・通信なし）
+
+- **ファイル**: `src/utils/narrationCaptionAlign.ts`, `src/utils/narrationDelivery.ts`（`buildSpokenChars`）, `src/hooks/useNarrationWaveform.ts`（`voiceRuns`）, `src/stores/captionStore.ts`, `src/components/TurtleVideo.tsx`, `src/components/modals/AiModal.tsx`, `src/components/sections/NarrationSection.tsx`, `src/utils/narrationCaptionPreference.ts`
+- **対象 flavor**: standard（Android / PC）。`supportsNarrationCaptionGeneration` で切り替え・ボタンを出し分ける。保存項目 `Caption.narrationId` は共通（任意）。
+- **問題**: 文字数比で置いてから近くの無音へ寄せる方式は、一度取り違えると後ろまでずれた（合成音声 84 本で、0.2 秒以内は 68%、最大 2.84 秒）。
+- **対策**: 原稿はわかっているので音声認識は使わない。音声を声の区間と間に分け、原稿の拍数の見積もりと句読点を、動的計画法で全体が最も自然になるよう対応づける（同じ条件で 98%）。
+- **注意**:
+  - 突き合わせは**音源全体**で行い、トリム範囲は後から切り出す。分割・トリムしたクリップも `aiScript` は全文のまま。
+  - 前から順に近い間へ寄せる処理へ戻さない。しきい値は、間が短い・余計な間がある・息が大きい音声でも確かめて変える。
+  - 読み方の指定は、文字は元の表記、長さは指定した読みで数える。`【少し間】` などの印では必ずカードを分ける。
+  - 自動で付けるときは、紐づかない既存のキャプションへ重ねない・消さない。
+  - ナレーションの開始位置・分割・削除を変える処理を足すときは、紐づくキャプションも動かす。
+  - 動画の長さで制限しない（動画を後から足す手順でも付ける）。動画の外のぶんは描画されないだけ。
+
+### 13-361. キャプションを、言葉の途中で次のカードへ送らない
+
+- **ファイル**: `src/utils/narrationCaptionPlan.ts`, `src/utils/captionStyle.ts`（`resolveCaptionLineCapacity`）, `src/components/TurtleVideo.tsx`
+- **対象 flavor**: standard（Android / PC）。
+- **問題**: 「最新型ワイヤレス｜イヤホンの」「耐熱ガラス製｜保存容器」「選ば｜れている」のように、名詞や動詞の途中で切れることがあった。描画は 1 枚 1 行で折り返さないので、縦の動画では 20 文字のカードの左右が画面からはみ出していた。
+- **対策**:
+  - 文節の境目以外は、実質禁止のコストにする。1 行に収まらないときも切らず、その 1 枚の `overrideFontSizeCustom` を小さくして収める。
+  - 1 枚の長さは、動画の向きと文字の大きさから求めた「1 行に入る文字数」にする。
+- **注意**:
+  - `Intl.Segmenter` はひらがなを細かく切りすぎる（「選｜ば｜れ｜て」「も｜ふ」）。短いひらがなの語の前や、1 文字のひらがなの後の「助詞」を信用しない。
+  - 漢字・カタカナ・英数字の語が続く所は、辞書では別の語でも 1 つの名詞として扱う。
+  - 直すときは、幅 20・15・12・9・6 文字で多めの文を通し、別の形態素解析で「名詞と名詞の間」「助詞の前」「語の途中」が出ないか確かめる。

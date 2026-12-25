@@ -1,41 +1,18 @@
 /**
- * AI ナレーションの保持原稿から、個別編集できる通常キャプションカードを作る。
+ * AI ナレーションの保持原稿を、個別編集できる通常キャプションカードの長さに分ける。
+ * 表示する時刻は narrationCaptionAlign が声と突き合わせて決める。
  *
  * 既存の「時分割キャプション」は 1 カード内の複数行を文字数比で表示するため、
  * 行ごとの開始・終了を編集できない。ナレーション連携では通常カードへ展開し、
  * 既存の個別編集・タイミング打ち・保存復元をそのまま利用する。
  */
 
-export interface NarrationCaptionPlanItem {
-  text: string;
-  startTime: number;
-  endTime: number;
-}
-
-export interface NarrationSilenceBoundaryCandidate {
-  /** タイムライン上の無音区間中央（秒） */
-  time: number;
-  /** 無音区間の開始（秒） */
-  start?: number;
-  /** 無音区間の終了（秒） */
-  end?: number;
-  /** 無音区間の長さ（秒）。同距離の候補では長い方を優先する */
-  duration?: number;
-}
-
-export interface SnappedNarrationCaptionPlan {
-  plan: NarrationCaptionPlanItem[];
-  snappedBoundaryCount: number;
-  silentGapCount: number;
-}
-
-const DEFAULT_MAX_GRAPHEMES = 20;
-const DEFAULT_MIN_SEGMENT_DURATION_SEC = 0.6;
-const DEFAULT_MAX_SNAP_DISTANCE_SEC = 1.25;
-const DEFAULT_MIN_SILENCE_FOR_GAP_SEC = 0.3;
-const DEFAULT_CAPTION_EDGE_PADDING_SEC = 0.1;
+/** 1 枚の長さの目安（全角の文字数） */
+export const DEFAULT_CAPTION_GRAPHEMES = 20;
 /** 読点などのよい区切りのためなら、上限をこの割合まで超えてよい */
 const SOFT_OVERFLOW_RATIO = 1.15;
+/** 切れ目が見つからない文字の並びでも、これより長い 1 枚は作らない */
+const MAX_UNBROKEN_GRAPHEMES = 30;
 const STRONG_BREAK = /[。！？!?]/u;
 const CAPTION_PUNCTUATION = /[。、，,！？!?]/gu;
 /** 表示文字数に数えない（キャプション本文から消える）文字 */
@@ -43,14 +20,18 @@ const INVISIBLE_IN_CAPTION = /[。、，,！？!?\s]/u;
 
 // ---- 区切り位置の評価（AI を使わない決定的なルール） ----
 // 1. ブラウザ標準の Intl.Segmenter（ICU の日本語辞書）で単語に分ける。
-// 2. 単語を「文節」（自立語＋後ろに付く助詞・助動詞）へまとめ、区切ってよいのは文節の境目だけにする。
-// 3. 境目ごとに読みやすさのコストを付け（読点の後が最良、「の」の後や単語の途中は悪い）、
+// 2. 区切ってよいのは「文節」（自立語＋後ろに付く助詞・助動詞）の境目だけにする。
+//    単語の途中と、続けて 1 つの名詞になる語の間（「ワイヤレス｜イヤホン」「保存｜容器」）は、
+//    1 行に収まらなくても区切らない（はみ出す 1 枚は、文字を小さくして収める）。
+// 3. 境目ごとに読みやすさのコストを付け（読点の後が最良、「の」の後は悪い）、
 //    1 文全体でコスト最小・長さが均等になる分け方を動的計画法で選ぶ。
 const HIRAGANA = /\p{Script=Hiragana}/u;
+const KANJI = /[\p{Script=Han}々〆]/u;
+const LATIN = /[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/u;
 const OPEN_BRACKET = /[「『（(【〔［[〈《“‘]/u;
 const CLOSE_BRACKET = /[」』）)】〕］\]〉》”’]/u;
 /** 行頭に来てはいけない文字（この直前では区切らない） */
-const NO_LINE_START = /[ー～々ゝゞぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ」』）)】〕］\]〉》”’、。，,．.！？!?：:；;・％%]/u;
+const NO_LINE_START = /[ー～々ゝゞぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ」』）)】〕］\]〉》”’、。，,．.！？!?・：:；;・％%]/u;
 const SOFT_PUNCTUATION = /[、，,：:；;]/u;
 const DIGIT = /[0-9０-９]/u;
 /** 文節の後ろに付き、そこで区切ると自然な語（語の後で区切る） */
@@ -61,25 +42,45 @@ const CLAUSE_ENDING_PARTICLES = new Set([
 const CASE_PARTICLES = new Set([
   'は', 'が', 'を', 'に', 'へ', 'と', 'も', 'や', 'で', 'て', 'まで', 'より', 'など', 'だけ', 'しか', 'には', 'では',
   'とは', 'にも', 'とも', 'へは', 'への', 'との', 'での', 'からは', 'までに', 'ばかり', 'ほど', 'くらい', 'ぐらい', 'こそ', 'さえ',
+  'によって', 'として', 'について', 'にとって', 'において', 'に対して', 'とともに',
 ]);
+/** 後ろの動詞と結びつきが強い助詞（「写真を｜撮る」は、ほかに候補が無いときだけ区切る） */
+const OBJECT_PARTICLES = new Set(['を', 'に', 'が', 'へ', 'と', 'で']);
 
 /** 前の語に付く助動詞・終助詞（この直前では区切らない） */
 const ATTACHING_AUXILIARIES = new Set([
   'だ', 'です', 'でした', 'でしょう', 'ます', 'ました', 'ません', 'ませ', 'まし', 'た', 'ない', 'なかった', 'な', 'ね', 'よ', 'か', 'わ', 'ぞ',
   'れる', 'られる', 'せる', 'させる', 'たい', 'らしい', 'そう', 'よう',
 ]);
+/** 前の語とひと続きに読む、補助の動詞・形容詞・名詞の書き出し（「撮って｜いただく」「見る｜ところ」） */
+const ATTACHING_HIRAGANA = /^(?:な[いくっけらるろ]|ませ|ます|まし|でし|です|でしょ|だっ|だろ|たら|たり|ござ|くださ|いただ|もら|くれ|しま|しょ|しよ|する|すれ|すぎ|して|した|しな|し$|でき|あげ|あり|ある|あっ|おり|おき|いま[すしせ]|いる|いな|いっ|いた|いき|いく|いけ|いう|いわ|きま|きた|くる|みま|みた|みる|ほし|やす|にく|づら|がた|らし|みたい|よう|そう|はず|べき|つも|ところ|とおり|もの|こと|ため|とき|かも|かし|よっ|よる|より|とっ|つい[てた]|おけ|おい[てた]|さん|さま|ちゃん|くん|たち|まま|さっ[たて]|さいま|さり|させ|され)/u;
+/** 上に当てはまるように見えても、独立した言葉として読むもの */
+const INDEPENDENT_HIRAGANA = /^(?:ありがと|いっぱい|いっしょ|いったん|なかなか|ようやく|ものすご|あるい|いくつ|いただきます)/u;
+/** 前の語とひと続きに読む、漢字の形式的な名詞など（「子どもの｜頃」「入っている｜所」「それ｜以降」） */
+const ATTACHING_KANJI = /^(?:[頃時事所物方為際上中下前後内外間側分点色]|以[降上下外内前来]|同士|自身|自体|向け|付き)$/u;
+/** 後ろの名詞とひと続きに読む語 */
+const DETERMINERS = new Set(['この', 'その', 'あの', 'どの', 'こんな', 'そんな', 'あんな', 'どんな', 'ある', 'いわゆる', 'あらゆる', 'ほんの', 'たった']);
 
 const BREAK_COST = {
   punctuation: 0,
   space: 1,
   clauseParticle: 1,
+  topicParticle: 1.5,
   caseParticle: 2,
-  afterQuote: 2,
   contentBoundary: 4,
+  afterQuote: 5,
   noParticle: 5,
   wordBoundary: 9,
-  insideWord: 16,
   insideQuotePenalty: 3,
+  /** 読点をまたいで 1 枚にする */
+  acrossComma: 4,
+  /** 目的語と動詞の間など、続けて読むほうが自然な所に足す */
+  tightPhrase: 2.5,
+  /** 「子どもの｜頃」のように、短い名詞だけが次へ落ちる所 */
+  beforeBoundNoun: 40,
+  /** 続けて 1 つの名詞になる語の間。1 枚に収めるほうを必ず選ぶ */
+  insideCompound: 300,
+  /** 単語の途中・行頭に来てはいけない文字 */
   forbidden: 1000,
 } as const;
 
@@ -88,12 +89,27 @@ export const CAPTION_HARD_BREAK = '\u2028';
 
 const toGraphemes = (value: string): string[] => Array.from(value);
 
+/** 1 文字の横幅の目安（全角を 1 とする） */
+const charWidth = (char: string): number => (
+  INVISIBLE_IN_CAPTION.test(char) ? 0 : /[\u0020-\u007e\uff61-\uff9f]/u.test(char) ? 0.6 : 1
+);
+
+/** キャプションの横幅の目安（全角の文字数） */
+export function estimateCaptionWidth(text: string): number {
+  return Array.from(text).reduce((sum, char) => sum + (char === ' ' ? 0.4 : charWidth(char)), 0);
+}
+
 export function normalizeNarrationCaptionText(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
+/** 句読点を除く。途中の読点は、前後の言葉がくっついて読みにくくならないよう空白にする */
 function stripCaptionPunctuation(text: string): string {
-  return text.replace(CAPTION_PUNCTUATION, '').replace(/\s+/gu, ' ').trim();
+  return text
+    .replace(/(?<!\d),|,(?!\d)|[、，]/gu, ' ')
+    .replace(CAPTION_PUNCTUATION, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
 }
 
 function splitByStrongBreaks(graphemes: string[]): string[] {
@@ -212,51 +228,117 @@ function trailingParticleOf(word: string): { particle: string; isClause: boolean
   return null;
 }
 
+/** 単語 prev と next の境目で区切ったときのコスト（句読点・空白・括弧の後は含まない） */
+function wordBoundaryCost(words: CaptionWord[], index: number): number {
+  const prev = words[index].text;
+  const next = words[index + 1].text;
+  const prevLast = Array.from(prev).pop() ?? '';
+  const nextFirst = Array.from(next)[0];
+  const isHiraganaWord = (word: string) => Array.from(word).every((char) => HIRAGANA.test(char));
+  const nextIsHiragana = isHiraganaWord(next);
+
+  // 次の語が助詞・助動詞なら前の語に付く（「だけ｜の」「省け｜て」「動画｜です」では区切らない）
+  if (trailingParticleOf(next) || ATTACHING_AUXILIARIES.has(next)) return BREAK_COST.forbidden;
+  const nextAttaches = nextIsHiragana && ATTACHING_HIRAGANA.test(next) && !INDEPENDENT_HIRAGANA.test(next);
+  const before = words[index - 1]?.text ?? '';
+  // 「ある日」の「ある」は後ろへ続くが、「京都にある｜お寺」の「ある」は動詞
+  if (DETERMINERS.has(prev) && !(prev === 'ある' && trailingParticleOf(before))) return BREAK_COST.forbidden;
+
+  const particle = trailingParticleOf(prev);
+  // 短いひらがなは、辞書が動詞の活用などを細かく切った続きであることが多い（「選｜ば｜れ｜て」）
+  const nextLength = Array.from(next).length;
+  if (nextIsHiragana && nextLength < 3 && !DETERMINERS.has(next) && !(particle && nextLength === 2)) {
+    return BREAK_COST.forbidden;
+  }
+  if (particle) {
+    // 助詞は、その前に言葉があるときだけ助詞とみなす（「も｜ふもふ」）
+    const isReal = before !== '' && !(isHiraganaWord(before) && Array.from(before).length === 1 && !trailingParticleOf(before)
+      && !ATTACHING_AUXILIARIES.has(before) && !/[いうくぐすつぬぶむるんっしりきちみびぎえけせてねべめれげば]/u.test(before));
+    if (!isReal) return nextIsHiragana ? BREAK_COST.forbidden : BREAK_COST.wordBoundary;
+    if (nextAttaches) {
+      // 「京都に｜ある」「動画と｜いう」は、ほかに切れ目が無いときだけ区切る
+      return particle.particle === 'は' ? BREAK_COST.wordBoundary
+        : OBJECT_PARTICLES.has(particle.particle) ? BREAK_COST.wordBoundary * 2 : BREAK_COST.forbidden;
+    }
+    if (nextIsHiragana && nextLength === 2 && !DETERMINERS.has(next)) {
+      return particle.particle === 'て' ? BREAK_COST.forbidden : BREAK_COST.wordBoundary;
+    }
+    if (particle.particle === 'の') return ATTACHING_KANJI.test(next) ? BREAK_COST.beforeBoundNoun : BREAK_COST.noParticle;
+    // 「〜して｜確認する」は区切れるが、「〜して｜いる」「〜して｜きました」は 1 つの述語
+    if (particle.particle === 'て') return nextIsHiragana ? BREAK_COST.wordBoundary : BREAK_COST.caseParticle;
+    if (particle.particle === 'は') return BREAK_COST.topicParticle;
+    // 「〜しか｜知らない」は、必ず後ろの打ち消しと組になる
+    if (particle.particle === 'しか') return BREAK_COST.wordBoundary;
+    // 「〜から」は、名詞の後（展望台から）なら動詞に続き、動詞の後（使えるから）なら文の切れ目
+    if (particle.isClause && !(particle.particle === 'から' && !HIRAGANA.test(Array.from(before).pop() ?? ''))) {
+      return BREAK_COST.clauseParticle;
+    }
+    if (!OBJECT_PARTICLES.has(particle.particle) && particle.particle !== 'から') return BREAK_COST.caseParticle;
+    // 「と言う・と思う」は引用なので、とくに切らない
+    if (particle.particle === 'と' && /^[言思考呼感]/u.test(next)) return BREAK_COST.wordBoundary;
+    const following = words[index + 2]?.text ?? '';
+    const nextIsPredicate = (KANJI.test(nextFirst) && HIRAGANA.test(Array.from(next).pop() ?? ''))
+      || (KANJI.test(Array.from(next).pop() ?? '') && isHiraganaWord(following) && !trailingParticleOf(following)
+        && !ATTACHING_AUXILIARIES.has(following));
+    if (!nextIsPredicate) return BREAK_COST.caseParticle;
+    // 「カフェで｜飲むコーヒー」は、動詞が後ろの名詞に掛かるので、いっそう切らない
+    const modifiesNoun = HIRAGANA.test(Array.from(next).pop() ?? '') && following !== '' && !HIRAGANA.test(following[0])
+      && !/[\s\p{P}]/u.test(following[0]);
+    return BREAK_COST.caseParticle + BREAK_COST.tightPhrase + (modifiesNoun ? 1.5 : 0);
+  }
+
+  if (!HIRAGANA.test(prevLast)) {
+    // 漢字・カタカナ・英数字の後: ひらがなが続けば送り仮名などの続き、それ以外は続けて 1 つの名詞
+    if (HIRAGANA.test(nextFirst)) return isHiraganaWord(next) ? BREAK_COST.forbidden : BREAK_COST.insideCompound;
+    return BREAK_COST.insideCompound;
+  }
+  const isWholeHiragana = isHiraganaWord(prev);
+  if (ATTACHING_KANJI.test(next)) {
+    // 「きつね｜色」は 1 語。「見る｜時」は、ほかに切れ目が無いときだけ区切る
+    return /[うくぐすつぬぶむるただいな]$/u.test(prev) ? BREAK_COST.beforeBoundNoun : BREAK_COST.forbidden;
+  }
+  if (nextIsHiragana) {
+    // ひらがなの自立語どうし（「おこしいただき｜ありがとう」）
+    return nextAttaches || (isWholeHiragana && Array.from(prev).length === 1) ? BREAK_COST.forbidden : BREAK_COST.wordBoundary;
+  }
+  if (prev === 'し' && !/^(?:続|直|始|終|過|合|出|切|得|尽|方|忘|慣|損)/u.test(next)) {
+    // 「速度が向上し｜待ち時間が」（「勉強し｜続ける」「申し｜上げる」は 1 語）
+    return /(?:\p{Script=Han}{2}|[\p{Script=Katakana}ー])$/u.test(before) ? BREAK_COST.contentBoundary : BREAK_COST.forbidden;
+  }
+  if (isWholeHiragana && Array.from(prev).length === 1) {
+    // 「撮った｜写真」「急速な｜発展」は区切れるが、「ご｜紹介」は 1 語
+    return /[ただなるいくうむすつぬぶぐん]/u.test(prev) ? BREAK_COST.contentBoundary + 1 : BREAK_COST.forbidden;
+  }
+  if (isWholeHiragana) return BREAK_COST.contentBoundary;
+  // 送り仮名で終わる語: 言い切りの形（食べる・新しい・大きく）なら区切れるが、
+  // 「振り｜返る」「手作り｜ケーキ」のような形は続けて 1 語
+  return /[うくぐすつぬぶむるたいな]/u.test(prevLast) ? BREAK_COST.contentBoundary + 1 : BREAK_COST.insideCompound;
+}
+
 /**
  * 各位置（graphemes[p] の直前）で区切ったときのコストを返す。index 0 と末尾は使わない。
  */
 function computeBreakCosts(graphemes: string[]): number[] {
-  const costs = new Array<number>(graphemes.length + 1).fill(BREAK_COST.insideWord);
+  const costs = new Array<number>(graphemes.length + 1).fill(BREAK_COST.forbidden);
   const words = splitIntoWords(graphemes);
 
-  // 単語の境目に、文節・助詞の種類に応じたコストを付ける
   for (let w = 0; w < words.length - 1; w++) {
-    const prev = words[w];
-    const next = words[w + 1];
-    const position = prev.end;
-    const prevLast = graphemes[prev.end - 1];
-    const nextFirst = graphemes[next.start];
-    const prevIsAllHiragana = Array.from(prev.text).every((char) => HIRAGANA.test(char));
-    const nextStartsHiragana = HIRAGANA.test(nextFirst);
-    const particle = trailingParticleOf(prev.text);
-
-    // 次の語が助詞・助動詞なら前の語に付く（「だけ｜の」「省け｜て」「動画｜です」では区切らない）
-    const nextAttachesToPrevious = trailingParticleOf(next.text) !== null
-      || ATTACHING_AUXILIARIES.has(next.text);
-
-    let cost: number = BREAK_COST.wordBoundary;
-    if (nextAttachesToPrevious && !SOFT_PUNCTUATION.test(prevLast) && !/\s/u.test(prevLast)) {
-      cost = BREAK_COST.insideWord;
-    } else if (SOFT_PUNCTUATION.test(prevLast)) {
-      cost = BREAK_COST.punctuation;
+    const position = words[w].end;
+    const prevLast = graphemes[position - 1];
+    const next = words[w + 1].text;
+    if (SOFT_PUNCTUATION.test(prevLast)) {
+      costs[position] = BREAK_COST.punctuation;
     } else if (/\s/u.test(prevLast)) {
-      cost = BREAK_COST.space;
-    } else if (CLOSE_BRACKET.test(prevLast) && !nextStartsHiragana) {
-      cost = BREAK_COST.afterQuote;
-    } else if (particle && particle.particle === 'の') {
-      // 「東京の｜大学」は意味が切れやすいので、他に候補がなければ使う
-      cost = nextStartsHiragana ? BREAK_COST.wordBoundary : BREAK_COST.noParticle;
-    } else if (particle && (particle.particle === 'て' || particle.particle === 'で')) {
-      // 「〜して｜確認する」は区切れるが、「〜して｜いる」「〜して｜きました」は 1 つの述語
-      cost = nextStartsHiragana ? BREAK_COST.wordBoundary : BREAK_COST.caseParticle;
-    } else if (particle) {
-      cost = particle.isClause ? BREAK_COST.clauseParticle : BREAK_COST.caseParticle;
-    } else if (!nextStartsHiragana && HIRAGANA.test(prevLast)) {
-      // ひらがなで終わる語（送り仮名・ひらがなの自立語）の後に漢字・カタカナの語が来る：文節の境目らしい。
-      // ただし「押し｜続ける」のような複合語の可能性があるので助詞の後より悪くする
-      cost = prevIsAllHiragana ? BREAK_COST.contentBoundary : BREAK_COST.contentBoundary + 1;
+      // 「Google AI Studio」のような英語の名前は、空白でもなるべく切らない
+      const isName = LATIN.test(graphemes[position - 2] ?? '') && LATIN.test(next);
+      costs[position] = isName ? BREAK_COST.wordBoundary + BREAK_COST.insideQuotePenalty : BREAK_COST.space;
+    } else if (CLOSE_BRACKET.test(prevLast) && !HIRAGANA.test(graphemes[position])) {
+      costs[position] = BREAK_COST.afterQuote;
+    } else if (OPEN_BRACKET.test(graphemes[position]) && HIRAGANA.test(prevLast)) {
+      costs[position] = BREAK_COST.contentBoundary;
+    } else {
+      costs[position] = wordBoundaryCost(words, w);
     }
-    costs[position] = Math.min(costs[position], cost);
   }
 
   // 禁則と括弧内・数字の扱い
@@ -266,21 +348,22 @@ function computeBreakCosts(graphemes: string[]): number[] {
     if (OPEN_BRACKET.test(prevChar)) quoteDepth += 1;
     if (CLOSE_BRACKET.test(prevChar)) quoteDepth = Math.max(0, quoteDepth - 1);
     const nextChar = graphemes[p];
-    if (NO_LINE_START.test(nextChar) || OPEN_BRACKET.test(prevChar) || /\s/u.test(nextChar)) {
+    if (NO_LINE_START.test(nextChar) || OPEN_BRACKET.test(prevChar) || /\s/u.test(nextChar)
+      || (DIGIT.test(prevChar) && !SOFT_PUNCTUATION.test(prevChar))) {
+      // 「10｜年」「3｜つ」のような数字と単位の間も、単語の途中と同じ
       costs[p] = BREAK_COST.forbidden;
-      continue;
+    } else if (quoteDepth > 0) {
+      costs[p] += BREAK_COST.insideQuotePenalty;
     }
-    if (DIGIT.test(prevChar) && (DIGIT.test(nextChar) || /[.．,，]/u.test(nextChar))) {
-      costs[p] = BREAK_COST.forbidden;
-      continue;
-    }
-    if (DIGIT.test(prevChar)) {
-      // 「10｜年」「3｜つ」のような数字と単位の間は単語の途中と同じ扱い
-      costs[p] = Math.max(costs[p], BREAK_COST.insideWord);
-    }
-    if (quoteDepth > 0) costs[p] += BREAK_COST.insideQuotePenalty;
   }
   return costs;
+}
+
+/** 句読点が無くても、読むときに間が入りやすい位置（助詞の後など）。値は「この文字数の後ろ」 */
+export function getCaptionBreakPositions(text: string): number[] {
+  return computeBreakCosts(toGraphemes(text))
+    .map((cost, position) => (position > 0 && cost <= BREAK_COST.noParticle ? position : -1))
+    .filter((position) => position > 0);
 }
 
 /**
@@ -288,29 +371,33 @@ function computeBreakCosts(graphemes: string[]): number[] {
  * 区切り位置のコスト＋長さのはみ出し・短すぎ・偏りのペナルティが最小になる分け方を、
  * 行数を何通りか試して動的計画法で選ぶ。
  */
-function wrapLongSegment(text: string, maxLength: number): string[] {
+function wrapLongSegment(text: string, maxLength: number, hardMax: number): string[] {
   const graphemes = toGraphemes(text);
   const visiblePrefix = [0];
+  const commaPrefix = [0];
   for (const char of graphemes) {
-    visiblePrefix.push(visiblePrefix[visiblePrefix.length - 1] + (INVISIBLE_IN_CAPTION.test(char) ? 0 : 1));
+    commaPrefix.push(commaPrefix[commaPrefix.length - 1] + (/[、，]/u.test(char) ? 1 : 0));
+    visiblePrefix.push(visiblePrefix[visiblePrefix.length - 1] + charWidth(char));
   }
   const n = graphemes.length;
   const totalVisible = visiblePrefix[n];
   if (totalVisible <= maxLength) return text ? [text] : [];
 
   const breakCosts = computeBreakCosts(graphemes);
-  const hardMax = Math.max(maxLength, Math.ceil(maxLength * SOFT_OVERFLOW_RATIO));
   const minComfortable = Math.max(3, Math.round(maxLength * 0.3));
   const minLines = Math.ceil(totalVisible / maxLength);
 
   let best: { cost: number; breaks: number[] } | null = null;
-  for (let lines = minLines; lines <= minLines + 2; lines++) {
+  for (let lines = 1; lines <= minLines + 2; lines++) {
     const target = totalVisible / lines;
     const segmentCost = (from: number, to: number): number => {
       const length = visiblePrefix[to] - visiblePrefix[from];
-      if (length <= 0 || length > hardMax) return Number.POSITIVE_INFINITY;
-      let cost = (length - target) ** 2 * 0.03;
+      if (length <= 0) return Number.POSITIVE_INFINITY;
+      let cost = (length - target) ** 2 * 0.03 + (commaPrefix[to - 1] - commaPrefix[from]) * BREAK_COST.acrossComma;
       if (length > maxLength) cost += (length - maxLength) * 2;
+      // 画面に収まらない長さは、名詞や動詞の途中で切るよりはまし、というときだけ選ぶ
+      if (length > hardMax) cost += 6 + (length - hardMax) * 6;
+      if (length > Math.max(hardMax, MAX_UNBROKEN_GRAPHEMES)) cost += BREAK_COST.forbidden * 2;
       if (length < minComfortable) cost += (minComfortable - length) * 3;
       return cost;
     };
@@ -322,7 +409,6 @@ function wrapLongSegment(text: string, maxLength: number): string[] {
       for (let p = 1; p <= n; p++) {
         if (j < lines && p === n) continue;
         const endCost = p === n ? 0 : breakCosts[p];
-        if (!Number.isFinite(endCost)) continue;
         for (let a = j - 1; a < p; a++) {
           const prevCost = dp[j - 1][a];
           if (!Number.isFinite(prevCost)) continue;
@@ -334,7 +420,7 @@ function wrapLongSegment(text: string, maxLength: number): string[] {
         }
       }
     }
-    const total = dp[lines][n] + (lines - minLines) * 4;
+    const total = dp[lines][n] + Math.max(0, lines - minLines) * 4;
     if (!Number.isFinite(total) || (best && total >= best.cost)) continue;
     const breaks: number[] = [];
     let position = n;
@@ -345,12 +431,7 @@ function wrapLongSegment(text: string, maxLength: number): string[] {
     best = { cost: total, breaks };
   }
 
-  if (!best) {
-    // 収まる分け方が無い（極端に長い英単語など）。上限ごとに機械的に切る
-    const segments: string[] = [];
-    for (let i = 0; i < n; i += maxLength) segments.push(graphemes.slice(i, i + maxLength).join('').trim());
-    return segments.filter(Boolean);
-  }
+  if (!best) return [text];
 
   const segments: string[] = [];
   let start = 0;
@@ -362,295 +443,26 @@ function wrapLongSegment(text: string, maxLength: number): string[] {
   return segments;
 }
 
-function mergeSmallTail(segments: string[], maxLength: number): string[] {
-  if (segments.length < 2) return segments;
-  const tail = segments[segments.length - 1];
-  const previous = segments[segments.length - 2];
-  const tailLength = toGraphemes(tail).length;
-  const combinedLength = toGraphemes(previous + tail).length;
-  if (tailLength >= Math.max(4, Math.floor(maxLength * 0.35))) return segments;
-  if (combinedLength > maxLength) return segments;
-  return [...segments.slice(0, -2), `${previous}${tail}`];
-}
-
 /**
- * 句点で文を切り、長い文は読点や単語の切れ目で折り返す。
- * 画面に収まる長さを守り、句読点はキャプション本文へ残さない。
+ * 句点で文を切り、長い文は読点や文節の切れ目で分ける。句読点はキャプション本文へ残さない。
+ * maxGraphemes は 1 枚の長さの目安、hardMaxGraphemes は 1 行で画面に収まる長さ（どちらも全角の文字数）。
  */
 export function splitNarrationCaptionText(
   text: string,
-  maxGraphemes: number = DEFAULT_MAX_GRAPHEMES
+  maxGraphemes: number = DEFAULT_CAPTION_GRAPHEMES,
+  hardMaxGraphemes?: number,
 ): string[] {
   if (text.includes(CAPTION_HARD_BREAK)) {
-    return text.split(CAPTION_HARD_BREAK).flatMap((part) => splitNarrationCaptionText(part, maxGraphemes));
+    return text.split(CAPTION_HARD_BREAK)
+      .flatMap((part) => splitNarrationCaptionText(part, maxGraphemes, hardMaxGraphemes));
   }
   const normalized = normalizeNarrationCaptionText(text);
   if (!normalized) return [];
 
   const safeMax = Math.max(4, Math.floor(maxGraphemes));
-  const segments = splitByStrongBreaks(toGraphemes(normalized))
-    .flatMap((sentence) => wrapLongSegment(sentence, safeMax))
+  const hardMax = Math.max(safeMax, hardMaxGraphemes ?? Math.ceil(safeMax * SOFT_OVERFLOW_RATIO));
+  return splitByStrongBreaks(toGraphemes(normalized))
+    .flatMap((sentence) => wrapLongSegment(sentence, safeMax, hardMax))
     .map(stripCaptionPunctuation)
     .filter(Boolean);
-  return mergeSmallTail(segments, safeMax);
-}
-
-function mergeSegmentsToLimit(segments: string[], limit: number): string[] {
-  const merged = [...segments];
-  while (merged.length > limit) {
-    let mergeAt = 0;
-    let smallestPairLength = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < merged.length - 1; i++) {
-      const pairLength = toGraphemes(merged[i] + merged[i + 1]).length;
-      if (pairLength < smallestPairLength) {
-        mergeAt = i;
-        smallestPairLength = pairLength;
-      }
-    }
-    merged.splice(mergeAt, 2, `${merged[mergeAt]}${merged[mergeAt + 1]}`);
-  }
-  return merged;
-}
-
-const roundMillis = (value: number): number => Math.round(value * 1000) / 1000;
-
-function resolveSilenceRange(candidate: NarrationSilenceBoundaryCandidate): {
-  time: number;
-  start: number;
-  end: number;
-  duration: number;
-} | null {
-  if (!Number.isFinite(candidate.time)) return null;
-  const suppliedDuration =
-    Number.isFinite(candidate.duration) && (candidate.duration ?? 0) > 0 ? candidate.duration! : 0;
-  const start = Number.isFinite(candidate.start)
-    ? candidate.start!
-    : candidate.time - suppliedDuration / 2;
-  const end = Number.isFinite(candidate.end)
-    ? candidate.end!
-    : candidate.time + suppliedDuration / 2;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
-  return {
-    time: candidate.time,
-    start,
-    end,
-    duration: end - start,
-  };
-}
-
-/**
- * 音源内時刻の無音候補を、トリムを考慮したタイムライン時刻へ写像する。
- */
-export function mapNarrationSilencesToTimeline(params: {
-  silenceCandidates: NarrationSilenceBoundaryCandidate[];
-  timelineStart: number;
-  trimStart: number;
-  trimEnd: number;
-}): NarrationSilenceBoundaryCandidate[] {
-  const trimStart = Math.max(0, params.trimStart);
-  const trimEnd = Math.max(trimStart, params.trimEnd);
-  return params.silenceCandidates
-    .map(resolveSilenceRange)
-    .filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== null)
-    .map((candidate) => ({
-      start: Math.max(trimStart, candidate.start),
-      end: Math.min(trimEnd, candidate.end),
-    }))
-    .filter((candidate) => candidate.end > candidate.start)
-    .map((candidate) => {
-      const start = roundMillis(params.timelineStart + (candidate.start - trimStart));
-      const end = roundMillis(params.timelineStart + (candidate.end - trimStart));
-      return {
-        time: roundMillis((start + end) / 2),
-        start,
-        end,
-        duration: roundMillis(end - start),
-      };
-    });
-}
-
-export function buildNarrationCaptionPlan(params: {
-  text: string;
-  startTime: number;
-  endTime: number;
-  maxGraphemes?: number;
-  minSegmentDurationSec?: number;
-}): NarrationCaptionPlanItem[] {
-  const startTime = Number.isFinite(params.startTime) ? Math.max(0, params.startTime) : 0;
-  const endTime = Number.isFinite(params.endTime) ? Math.max(startTime, params.endTime) : startTime;
-  const duration = endTime - startTime;
-  if (duration <= 0) return [];
-
-  const initialSegments = splitNarrationCaptionText(
-    params.text,
-    params.maxGraphemes ?? DEFAULT_MAX_GRAPHEMES
-  );
-  if (initialSegments.length === 0) return [];
-
-  const minSegmentDuration = Math.max(
-    0.1,
-    params.minSegmentDurationSec ?? DEFAULT_MIN_SEGMENT_DURATION_SEC
-  );
-  const maxSegmentsForDuration = Math.max(1, Math.floor(duration / minSegmentDuration));
-  const segments = mergeSegmentsToLimit(initialSegments, maxSegmentsForDuration);
-  const weights = segments.map((segment) => Math.max(1, toGraphemes(segment).length));
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-
-  let accumulatedWeight = 0;
-  return segments.map((text, index) => {
-    const segmentStart =
-      index === 0 ? startTime : startTime + (duration * accumulatedWeight) / totalWeight;
-    accumulatedWeight += weights[index];
-    const segmentEnd =
-      index === segments.length - 1
-        ? endTime
-        : startTime + (duration * accumulatedWeight) / totalWeight;
-    return {
-      text,
-      startTime: roundMillis(segmentStart),
-      endTime: roundMillis(segmentEnd),
-    };
-  });
-}
-
-/**
- * 文字数比で作ったカード境界を、近傍の無音区間へ安全に吸着させる。
- *
- * 短い無音は中央でカードを切り替え、字幕を消さない。
- * 明確な無音では発話終了後・発話開始前に少し余韻を残し、中央だけ字幕を消す。
- * 最初と最後の時刻は変えず、前後カードの最小表示時間を守れる候補だけを採用する。
- * 適切な候補がなければ、その境界は文字数比の時刻をそのまま維持する。
- */
-export function snapNarrationCaptionPlanToSilences(params: {
-  plan: NarrationCaptionPlanItem[];
-  silenceCandidates: NarrationSilenceBoundaryCandidate[];
-  maxSnapDistanceSec?: number;
-  minSegmentDurationSec?: number;
-  minSilenceForGapSec?: number;
-  captionEdgePaddingSec?: number;
-}): SnappedNarrationCaptionPlan {
-  const { plan } = params;
-  if (plan.length < 2) {
-    return {
-      plan: plan.map((item) => ({ ...item })),
-      snappedBoundaryCount: 0,
-      silentGapCount: 0,
-    };
-  }
-
-  const maxSnapDistance = Math.max(0, params.maxSnapDistanceSec ?? DEFAULT_MAX_SNAP_DISTANCE_SEC);
-  const minSegmentDuration = Math.max(
-    0.1,
-    params.minSegmentDurationSec ?? DEFAULT_MIN_SEGMENT_DURATION_SEC
-  );
-  const minSilenceForGap = Math.max(
-    0,
-    params.minSilenceForGapSec ?? DEFAULT_MIN_SILENCE_FOR_GAP_SEC
-  );
-  const captionEdgePadding = Math.max(
-    0,
-    params.captionEdgePaddingSec ?? DEFAULT_CAPTION_EDGE_PADDING_SEC
-  );
-  const timelineStart = plan[0].startTime;
-  const timelineEnd = plan[plan.length - 1].endTime;
-  const candidates = params.silenceCandidates
-    .map(resolveSilenceRange)
-    .filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== null)
-    .map((candidate) => ({
-      time: roundMillis(candidate.time),
-      start: roundMillis(candidate.start),
-      end: roundMillis(candidate.end),
-      duration: roundMillis(candidate.duration),
-    }))
-    .filter(
-      (candidate) =>
-        candidate.start > timelineStart &&
-        candidate.end < timelineEnd &&
-        candidate.end > candidate.start
-    )
-    .map((candidate) => {
-      if (candidate.duration + 1e-6 < minSilenceForGap) {
-        return {
-          ...candidate,
-          previousEnd: candidate.time,
-          nextStart: candidate.time,
-          hasSilentGap: false,
-        };
-      }
-
-      const previousEnd = roundMillis(
-        Math.min(candidate.end, candidate.start + captionEdgePadding)
-      );
-      const nextStart = roundMillis(Math.max(candidate.start, candidate.end - captionEdgePadding));
-      if (nextStart <= previousEnd) {
-        return {
-          ...candidate,
-          previousEnd: candidate.time,
-          nextStart: candidate.time,
-          hasSilentGap: false,
-        };
-      }
-      return {
-        ...candidate,
-        previousEnd,
-        nextStart,
-        hasSilentGap: true,
-      };
-    })
-    .sort((a, b) => a.time - b.time);
-
-  const boundaries = plan.slice(0, -1).map((item) => item.endTime);
-  const resolvedBoundaries: Array<{ previousEnd: number; nextStart: number }> = [];
-  let snappedBoundaryCount = 0;
-  let silentGapCount = 0;
-
-  boundaries.forEach((originalBoundary, index) => {
-    const currentCardStart = index === 0 ? timelineStart : resolvedBoundaries[index - 1].nextStart;
-    const remainingCardCount = plan.length - index - 1;
-    const earliestEnd = currentCardStart + minSegmentDuration;
-    const latestNextStart = timelineEnd - remainingCardCount * minSegmentDuration;
-
-    const bestCandidate = candidates
-      .filter(
-        (candidate) =>
-          candidate.previousEnd >= earliestEnd &&
-          candidate.nextStart <= latestNextStart &&
-          Math.abs(candidate.time - originalBoundary) <= maxSnapDistance
-      )
-      .sort((a, b) => {
-        const distanceDiff =
-          Math.abs(a.time - originalBoundary) - Math.abs(b.time - originalBoundary);
-        if (Math.abs(distanceDiff) > 1e-6) return distanceDiff;
-        if (Math.abs(b.duration - a.duration) > 1e-6) return b.duration - a.duration;
-        return a.time - b.time;
-      })[0];
-
-    if (bestCandidate) {
-      resolvedBoundaries.push({
-        previousEnd: bestCandidate.previousEnd,
-        nextStart: bestCandidate.nextStart,
-      });
-      snappedBoundaryCount += 1;
-      if (bestCandidate.hasSilentGap) silentGapCount += 1;
-      return;
-    }
-
-    const fallbackBoundary = roundMillis(
-      Math.min(latestNextStart, Math.max(earliestEnd, originalBoundary))
-    );
-    resolvedBoundaries.push({
-      previousEnd: fallbackBoundary,
-      nextStart: fallbackBoundary,
-    });
-  });
-
-  return {
-    plan: plan.map((item, index) => ({
-      ...item,
-      startTime: index === 0 ? timelineStart : resolvedBoundaries[index - 1].nextStart,
-      endTime: index === plan.length - 1 ? timelineEnd : resolvedBoundaries[index].previousEnd,
-    })),
-    snappedBoundaryCount,
-    silentGapCount,
-  };
 }

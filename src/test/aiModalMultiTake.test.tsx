@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AiModal from '../components/modals/AiModal';
 import { VOICE_OPTIONS } from '../constants';
 import type { AiNarrationTakeCandidate } from '../types';
+import { getSavedCaptionsWithNarration, saveCaptionsWithNarration } from '../utils/narrationCaptionPreference';
 
 function createTake(takeNumber: number, overrides: Partial<AiNarrationTakeCandidate> = {}): AiNarrationTakeCandidate {
   return {
@@ -66,6 +67,27 @@ function buildProps(overrides: Partial<ComponentProps<typeof AiModal>> = {}): Co
     ...overrides,
   };
 }
+
+describe('AIナレーションスタジオ キャプションも付ける', () => {
+  it('対応している版だけに出し、切り替えを伝える', () => {
+    const onCaptionsWithNarrationChange = vi.fn();
+    const { rerender } = render(<AiModal {...buildProps({ captionsWithNarration: true, onCaptionsWithNarrationChange })} />);
+    const checkbox = screen.getByRole('checkbox', { name: 'キャプションも付ける' });
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(onCaptionsWithNarrationChange).toHaveBeenCalledWith(false);
+    rerender(<AiModal {...buildProps()} />);
+    expect(screen.queryByRole('checkbox', { name: 'キャプションも付ける' })).toBeNull();
+  });
+
+  it('選んだ状態を端末に覚え、はじめは付ける', () => {
+    localStorage.clear();
+    expect(getSavedCaptionsWithNarration()).toBe(true);
+    saveCaptionsWithNarration(false);
+    expect(getSavedCaptionsWithNarration()).toBe(false);
+    localStorage.clear();
+  });
+});
 
 describe('AIナレーションスタジオ 複数テイク同時生成・聞き比べ・採用・個別保存', () => {
   afterEach(() => {
@@ -213,6 +235,38 @@ describe('AIナレーションスタジオ 複数テイク同時生成・聞き�
     fireEvent.click(screen.getByRole('button', { name: '案2を採用' }));
     expect(createdAudios[1].pause).toHaveBeenCalledTimes(1);
     expect(onAdoptTake).toHaveBeenCalledWith('take-2');
+  });
+
+  it('聞き比べ画面で原稿の全文を読め、欄の中のスクロールではスタジオを閉じない', () => {
+    // スマホ幅として扱う（下へスワイプで閉じるのはスマホだけ）
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const script = `${'朝の京都はとても静かです。\n'.repeat(20)}最後の一文です。`;
+    const onClose = vi.fn();
+    render(<AiModal {...buildProps({ onClose, aiTakeCount: 2, aiNarrationTakes: [createTake(1, { script }), createTake(2, { script })] })} />);
+
+    const panel = screen.getByRole('region', { name: '読み上げた原稿' });
+    expect(panel.textContent).toBe(script);
+    expect(screen.queryByText('スクロールで続きを表示')).not.toBeInTheDocument();
+
+    const swipeDown = () => {
+      fireEvent.touchStart(panel, { touches: [{ clientX: 100, clientY: 200 }] });
+      fireEvent.touchMove(panel, { touches: [{ clientX: 100, clientY: 320 }] });
+      fireEvent.touchEnd(panel, { changedTouches: [{ clientX: 100, clientY: 320 }] });
+    };
+    Object.defineProperties(panel, { scrollHeight: { value: 600, configurable: true }, clientHeight: { value: 240, configurable: true } });
+    fireEvent.scroll(panel);
+    expect(screen.getByText('スクロールで続きを表示')).toBeInTheDocument();
+    swipeDown();
+    expect(onClose).not.toHaveBeenCalled();
+
+    panel.scrollTop = 360;
+    fireEvent.scroll(panel);
+    expect(screen.queryByText('スクロールで続きを表示')).not.toBeInTheDocument();
+
+    // スクロールの要らない短い原稿なら、これまでどおり下へスワイプで閉じられる
+    Object.defineProperty(panel, 'scrollHeight', { value: 240, configurable: true });
+    swipeDown();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('設定画面に戻っても生成済み候補へ再アクセスでき、破棄ボタンで全候補を破棄できる', () => {

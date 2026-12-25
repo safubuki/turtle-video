@@ -736,7 +736,19 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             key={`${token}-${index}`}
             className={`${chipBaseClass} border-yellow-500/45 bg-yellow-700/70 px-2.5 py-1.5 font-semibold text-yellow-50`}
           >
-            <Captions className="h-3.5 w-3.5" /> キャプションカードを追加
+            <Captions className="h-3.5 w-3.5" /> キャプションを付ける
+          </span>
+        );
+      case 'ai_captions_checkbox':
+        return (
+          <span
+            key={`${token}-${index}`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-yellow-100"
+          >
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-yellow-400/70 bg-yellow-500/20 text-yellow-200">
+              <Check className="h-3 w-3" />
+            </span>
+            キャプションも付ける
           </span>
         );
       case 'narration_waveform':

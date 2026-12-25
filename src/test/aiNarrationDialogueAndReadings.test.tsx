@@ -8,7 +8,7 @@ import { buildGemini38TtsRequest } from '../utils/gemini38Tts';
 import {
   alternateLineSpeakers,
   applyNarrationReading,
-  buildCaptionSourceText,
+  buildSpokenChars,
   clearAllDeliveryMarkers,
   hasBothSpeakers,
   hasUnmarkedWord,
@@ -20,7 +20,7 @@ import {
   unwrapRangeTone,
   wrapRangeWithTone,
 } from '../utils/narrationDelivery';
-import { buildNarrationCaptionPlan } from '../utils/narrationCaptionPlan';
+import { alignCaptionsToVoice } from '../utils/narrationCaptionAlign';
 import { getSavedNarrationReadings, saveNarrationReading } from '../utils/narrationReadings';
 import { buildNarrationScriptRequest, normalizeGeneratedScript } from '../utils/narrationScript';
 
@@ -132,9 +132,20 @@ describe('2人の掛け合い 【A】【B】', () => {
   });
 
   it('キャプションには話者の印を出さず、話す人が変わる所で必ず分ける', () => {
-    const text = buildCaptionSourceText('【A】京都に行ってきました\n【B】［清水寺｜きよみずでら］はどうでした？\n【A】最高でした');
-    const plan = buildNarrationCaptionPlan({ text, startTime: 0, endTime: 9 });
+    const spoken = buildSpokenChars('【A】京都に行ってきました\n【B】［清水寺｜きよみずでら］はどうでした？\n【A】最高でした');
+    const plan = alignCaptionsToVoice(spoken, [{ start: 0, end: 9 }]);
     expect(plan.map((item) => item.text)).toEqual(['京都に行ってきました', '清水寺はどうでした', '最高でした']);
+  });
+
+  it('読む長さは、指定した読みで数え、話し方の印は数えない', () => {
+    const moraOf = (script: string) => buildSpokenChars(script).reduce((sum, item) => sum + item.mora, 0);
+    expect(moraOf('［清水寺｜きよみずでら］')).toBeCloseTo(6);
+    expect(buildSpokenChars('［清水寺｜きよみずでら］').map((item) => item.char).join('')).toBe('清水寺');
+    expect(moraOf('《楽しく》はい《/》')).toBe(2);
+    expect(moraOf('はい【少し間】はい')).toBe(4);
+    expect(moraOf('はい【ため息】はい')).toBeGreaterThan(4);
+    const paused = alignCaptionsToVoice(buildSpokenChars('それでは【少し間】始めましょう'), [{ start: 0, end: 3 }]);
+    expect(paused.map((item) => item.text)).toEqual(['それでは', '始めましょう']);
   });
 });
 

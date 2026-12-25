@@ -238,6 +238,8 @@ export interface SerializedCaption {
   // 時分割表示の任意設定（standard フレーバー限定・任意）
   sequentialFadeMode?: 'card' | 'line';
   sequentialGapSec?: number;
+  /** 旧データでは未定義 → 紐づけなし */
+  narrationId?: string;
 }
 
 // キャプション設定の形式

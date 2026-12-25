@@ -420,6 +420,51 @@ describe('captionStore', () => {
       expect(useCaptionStore.getState().captions[0]).toMatchObject({ startTime: 0, endTime: 3 });
     });
   });
+
+  describe('ナレーションに紐づくキャプション', () => {
+    const store = () => useCaptionStore.getState();
+    const texts = () => store().captions.map((c) => `${c.text}@${c.startTime}-${c.endTime}`);
+    beforeEach(() => {
+      useCaptionStore.setState({ captions: [] });
+      store().addCaption('前', 0, 1);
+      store().addCaption('後', 20, 22);
+      store().replaceNarrationCaptions('n1', [
+        { text: 'あ', startTime: 5, endTime: 6 },
+        { text: 'い', startTime: 6, endTime: 8 },
+      ]);
+    });
+
+    it('時刻の順に入り、付け直すと入れ替わる。文字が同じカードはデザインを引き継ぐ', () => {
+      expect(texts()).toEqual(['前@0-1', 'あ@5-6', 'い@6-8', '後@20-22']);
+      const [, , second] = store().captions;
+      store().updateCaption(second.id, { overrideFontColor: '#ff0000' });
+      store().replaceNarrationCaptions('n1', [
+        { text: 'い', startTime: 5, endTime: 7 },
+        { text: 'う', startTime: 7, endTime: 9 },
+      ]);
+      expect(texts()).toEqual(['前@0-1', 'い@5-7', 'う@7-9', '後@20-22']);
+      expect(store().captions[1]).toMatchObject({ id: second.id, overrideFontColor: '#ff0000', narrationId: 'n1' });
+    });
+
+    it('指定した既存のカードも一緒に消せる', () => {
+      store().replaceNarrationCaptions('n1', [{ text: 'え', startTime: 0, endTime: 1 }], [store().captions[0].id]);
+      expect(texts()).toEqual(['え@0-1', '後@20-22']);
+    });
+
+    it('ナレーションと一緒に動き、ほかのキャプションは動かない', () => {
+      store().shiftNarrationCaptions('n1', 2.5);
+      expect(texts()).toEqual(['前@0-1', 'あ@7.5-8.5', 'い@8.5-10.5', '後@20-22']);
+      store().shiftNarrationCaptions('n1', -100);
+      expect(texts().slice(1, 3)).toEqual(['あ@0-1', 'い@0-2']);
+    });
+
+    it('分割した所より後ろを後半へ付け替え、削除は片方だけに効く', () => {
+      store().relinkNarrationCaptions('n1', 'n2', 6);
+      expect(store().captions.map((c) => c.narrationId)).toEqual([undefined, 'n1', 'n2', undefined]);
+      store().removeNarrationCaptions('n1');
+      expect(texts()).toEqual(['前@0-1', 'い@6-8', '後@20-22']);
+    });
+  });
   // === 動画タイトル（Issue #211・キャプションとは別管理） ===
   describe('動画タイトル（Issue #211）', () => {
     it('既定は中央・大きめ・空テキスト', () => {

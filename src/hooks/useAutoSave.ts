@@ -288,6 +288,7 @@ export function useAutoSave() {
         c.text,
         c.startTime,
         c.endTime,
+        c.narrationId ?? '',
         c.fadeIn,
         c.fadeOut,
         c.fadeInDuration,
