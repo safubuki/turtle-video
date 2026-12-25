@@ -95,7 +95,7 @@ import {
 } from '../../utils/narrationDelivery';
 import {
   estimateNarrationSeconds,
-  getScriptCharRange,
+  getScriptCharBounds,
   SCRIPT_SECONDS_MAX,
   SCRIPT_SECONDS_MIN,
   SCRIPT_SECONDS_STEP,
@@ -759,6 +759,7 @@ const AiModal: React.FC<AiModalProps> = ({
   const appliedInlineLabels = useMemo(() => listAppliedInlineEventLabels(aiScript), [aiScript]);
   const plainScriptLength = useMemo(() => stripDeliveryMarkers(aiScript).trim().length, [aiScript]);
   const estimatedSpeechSec = estimateNarrationSeconds(aiScript);
+  const scriptCharBounds = getScriptCharBounds(aiScriptSeconds);
   // 雰囲気は「自然（標準）」以外をすべて重ねて選べる。補足欄には利用者が書いた文だけを出す（13-332）。
   const activeAtmosphereIds = useMemo(
     () => resolveActiveAtmospherePresetIds(aiTtsTone, aiTtsStyleDetail),
@@ -1621,9 +1622,16 @@ const AiModal: React.FC<AiModalProps> = ({
                       <div className="space-y-1">
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="text-xs md:text-sm font-semibold text-gray-200 shrink-0">文章の長さ</span>
-                          <span className="text-xs text-gray-400 text-right">
-                            <span className="text-sm font-bold text-purple-200">約{aiScriptSeconds}秒</span>
-                            {' '}· {getScriptCharRange(aiScriptSeconds)}
+                          {/* 桁数が変わっても前後の文字が左右に動かないよう、数字の幅を固定する */}
+                          <span className="text-xs text-gray-400 whitespace-nowrap tabular-nums">
+                            <span className="text-sm font-bold text-purple-200">
+                              約<span className="inline-block w-[2ch] text-right">{aiScriptSeconds}</span>秒
+                            </span>
+                            {' '}·{' '}
+                            <span className="inline-block w-[3ch] text-right">{scriptCharBounds.min}</span>
+                            〜
+                            <span className="inline-block w-[3ch] text-right">{scriptCharBounds.max}</span>
+                            文字
                           </span>
                         </div>
                         <NumericSliderField

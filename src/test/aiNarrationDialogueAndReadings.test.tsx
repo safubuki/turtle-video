@@ -261,9 +261,10 @@ describe('AIナレーションスタジオの操作', () => {
     }
     expect(slider).toHaveAttribute('max', '60');
     expect(slider).toHaveAttribute('step', '5');
-    expect(screen.getByText('約10秒')).toBeInTheDocument();
+    const summary = screen.getByText('文章の長さ').parentElement;
+    expect(summary).toHaveTextContent('約10秒 · 50〜60文字');
     fireEvent.change(slider, { target: { value: '45' } });
-    expect(screen.getByText('約45秒').parentElement).toHaveTextContent('約45秒 · 220〜260文字');
+    expect(summary).toHaveTextContent('約45秒 · 220〜260文字');
     fireEvent.click(screen.getByRole('button', { name: '文章の長さ（秒）を5増やす' }));
     expect(slider).toHaveValue('50');
     fireEvent.change(slider, { target: { value: '0' } });
