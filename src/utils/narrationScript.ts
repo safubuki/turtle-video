@@ -3,44 +3,9 @@
  * @author Turtle Village
  * @copyright Copyright (C) 2026 safubuki (Turtle Village)
  * @license GPL-3.0-or-later
- * @description AIナレーション原稿の作成（Gemini generateContent）へ送る内容と、使うモデルの選び方。
+ * @description AIナレーション原稿の作成（Gemini generateContent）へ送る内容の組み立て。
  */
-import {
-  GEMINI_SCRIPT_FALLBACK_MODELS,
-  GEMINI_SCRIPT_MODEL,
-  NARRATION_SCRIPT_MODEL_OPTIONS,
-} from '../constants';
-import type { NarrationScriptLength, NarrationScriptModel } from '../types';
-
-export const NARRATION_SCRIPT_MODEL_STORAGE_KEY = 'turtle-video-ai-script-model';
-
-/** 保存値などを選択肢にあるモデルへそろえる（選択肢から外れたモデルは既定へ戻す） */
-export function normalizeNarrationScriptModel(model: unknown): NarrationScriptModel {
-  return NARRATION_SCRIPT_MODEL_OPTIONS.find((option) => option.value === model)?.value ?? GEMINI_SCRIPT_MODEL;
-}
-
-/** 前回選んだ原稿作成モデルを読む */
-export function loadNarrationScriptModel(): NarrationScriptModel {
-  try {
-    return normalizeNarrationScriptModel(localStorage.getItem(NARRATION_SCRIPT_MODEL_STORAGE_KEY));
-  } catch {
-    return GEMINI_SCRIPT_MODEL;
-  }
-}
-
-/** 選んだ原稿作成モデルを端末に残す */
-export function saveNarrationScriptModel(model: NarrationScriptModel): void {
-  try {
-    localStorage.setItem(NARRATION_SCRIPT_MODEL_STORAGE_KEY, model);
-  } catch {
-    // localStorage が使えない環境では、この画面の間だけ選択を保つ
-  }
-}
-
-/** 選んだモデルを先頭に、提供終了などで使えないときの予備を並べる */
-export function resolveNarrationScriptModels(selected: NarrationScriptModel): string[] {
-  return [...new Set<string>([selected, GEMINI_SCRIPT_MODEL, ...GEMINI_SCRIPT_FALLBACK_MODELS])];
-}
+import type { NarrationScriptLength } from '../types';
 
 const LENGTH_TARGETS: Record<NarrationScriptLength, string> = {
   short: '約5秒（20〜35文字）',

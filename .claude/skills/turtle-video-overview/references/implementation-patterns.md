@@ -5458,7 +5458,7 @@ export 終了（成功/失敗/中断）
   - レスポンスの `parts` 読み取り時に `!part.thought` で思考パートを除外する防御を追加。
   - TTS の既定（`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`）は既に最新かつ無料枠あり・廃止予定なしのため据え置き。
 - **注意**: 今後モデルを更新する際も、Free Tier（無料枠）の有無を公式料金ドキュメント（`ai.google.dev/gemini-api/docs/pricing`）で確認してから選定する。
-- **続き**: 原稿作成モデルは 13-351 で選択式になった（既定はこの項のまま `gemini-3.5-flash-lite`）。
+- **続き**: 13-351 で既定を `gemini-helium`、予備を `['gemini-3.8-flash', 'gemini-3.5-flash-lite']` に更新した（2027-05-07 終了予定の `gemini-3.1-flash-lite` は外した）。
 
 ### 13-318. 終了予定の `gemini-2.5-flash-preview-tts`（従来方式 `legacy`）を削除し Gemini 3.8 TTS へ一本化
 
@@ -5865,15 +5865,16 @@ export 終了（成功/失敗/中断）
   - 欄を開いた時点で解析を始める（`SoundRemovalPanel` の `useEffect` → `onAnalyze` → `requestVoiceIsolation`）。状態が未開始のときだけ頼む。失敗（error）で自動のやり直しをすると、音の無い動画で失敗を繰り返すので、やり直しはボタンだけにする。
   - グラフ（`ClipBgmLevelChart`）はどちらの決め方でもスライダーより上。解析中・失敗は `placeholder` で同じ場所に出す。操作の途中で出入りする文をスライダーより上へ置かない（スライダーが動いて押し間違える）。
 
-### 13-351. AI原稿の「書いてほしいこと」（複数行）と、原稿を作る AI の選択（Flash-Lite / Helium）
+### 13-351. AI原稿の「書いてほしいこと」（複数行）と、原稿作成モデルの Gemini Helium への更新
 
-- **ファイル**: `src/utils/narrationScript.ts`（新規。`buildNarrationScriptRequest` / `resolveNarrationScriptModels` / `loadNarrationScriptModel`）, `src/constants/index.ts`（`NARRATION_SCRIPT_MODEL_OPTIONS`）, `src/stores/uiStore.ts`（`aiPromptDetail`）, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, テスト `aiNarrationScriptInput.test.tsx`
+- **ファイル**: `src/utils/narrationScript.ts`（新規。`buildNarrationScriptRequest`）, `src/constants/index.ts`, `src/stores/uiStore.ts`（`aiPromptDetail`）, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, テスト `aiNarrationScriptInput.test.tsx`
 - **対象 flavor**: 共通（standard / apple-safari）。プロジェクトの保存形式は変更なし。
-- **問題**: AI原稿の入力が 1 行だけで、入れたい内容を詳しく書けなかった。また 2026-12-18 公開の `gemini-helium` を使えなかった。
+- **問題**: AI原稿の入力が 1 行だけで、入れたい内容を詳しく書けなかった。また原稿作成モデルが 2026-12-18 公開の `gemini-helium` より古かった。
 - **対策**:
-  - テーマは 1 行のまま、複数行の「書いてほしいこと（任意）」を追加。片方だけでも作成できる。改行はそのまま送る。テーマだけのときの送信内容は以前と同じ。
-  - モデルは「高速 Flash-Lite」（既定）と「高性能 Helium」の 2 択。選択は `localStorage`（`turtle-video-ai-script-model`）に残し、選択肢に無い値は既定へ戻す。選んだモデルが提供終了などで使えないときは、従来の予備モデルへ順に切り替えて通知する（13-5）。
+  - テーマは 1 行のまま、複数行の「書いてほしいこと（任意）」を追加。片方だけでも作成できる。改行はそのまま送る。テーマだけのときの指示文は以前と同じ。
+  - `GEMINI_SCRIPT_MODEL` を `gemini-helium`（無料枠あり）に更新。使えないときの予備への切り替えと通知は従来どおり（13-5）。
 - **注意**:
-  - 選択肢には無料枠のあるモデルだけを並べる（13-317）。2026-12-25 時点で `gemini-4-neon` / `gemini-4-carbon` は有料プラン専用のため入れていない。TTS は `gemini-3.8-flash-tts` / `-lite-tts` が最新のため据え置き。
-  - Helium は既定の考える深さが HIGH なので `thinkingLevel: 'LOW'` を付ける。Gemini 4 系・Helium では `MINIMAL` や `thinkingBudget` は 400 になる。`temperature` / `topP` / `topK` も付けない。Flash-Lite と予備モデルには何も付けない。
+  - モデルの選択欄は置かない。一度 Flash-Lite / Helium / Neon の選択式を作ったが、`gemini-4-neon` / `gemini-4-carbon` は有料プラン専用で無料では使えないため、利用者の判断で Helium だけにした（2026-12-25）。
+  - Helium は既定の考える深さが HIGH なので `thinkingLevel: 'LOW'` を付ける。Gemini 4 系・Helium では `MINIMAL` や `thinkingBudget` は 400 になる。`temperature` / `topP` / `topK` も付けない。予備モデルには何も付けない。
+  - TTS は `gemini-3.8-flash-tts` / `-lite-tts` が最新のため据え置き（2026-12-25 確認）。
   - 新規作成・既存ナレーションの再編集を開くときは、テーマと一緒に `aiPromptDetail` も空にする。

@@ -17,7 +17,6 @@ import type {
   AudioTrack,
   NarrationClip,
   NarrationScriptLength,
-  NarrationScriptModel,
   AiNarrationTakeCandidate,
   AiNarrationTakeCount,
   WatermarkOverlay,
@@ -31,6 +30,8 @@ import type { SaveRuntime } from './turtle-video/saveRuntime';
 import {
   VOICE_OPTIONS,
   GEMINI_API_BASE_URL,
+  GEMINI_SCRIPT_MODEL,
+  GEMINI_SCRIPT_FALLBACK_MODELS,
   DEFAULT_NARRATION_TTS_ENGINE,
   IMAGE_DURATION_STEP,
 } from '../constants';
@@ -69,12 +70,7 @@ import {
   type AiNarrationTakeProgress,
 } from '../utils/aiNarrationTakes';
 import { fetchGeminiWithRetry } from '../utils/geminiRetry';
-import {
-  buildNarrationScriptRequest,
-  loadNarrationScriptModel,
-  resolveNarrationScriptModels,
-  saveNarrationScriptModel,
-} from '../utils/narrationScript';
+import { buildNarrationScriptRequest } from '../utils/narrationScript';
 import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
 import {
@@ -504,11 +500,6 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [showProjectManager, setShowProjectManager] = useState(false);
   const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
   const [aiScriptLength, setAiScriptLength] = useState<NarrationScriptLength>('medium');
-  const [aiScriptModel, setAiScriptModel] = useState<NarrationScriptModel>(loadNarrationScriptModel);
-  const handleAiScriptModelChange = useCallback((model: NarrationScriptModel) => {
-    setAiScriptModel(model);
-    saveNarrationScriptModel(model);
-  }, []);
   const [aiTakeCount, setAiTakeCount] = useState<AiNarrationTakeCount>(1);
   const [aiNarrationTakes, setAiNarrationTakes] = useState<AiNarrationTakeCandidate[]>([]);
   const [aiTakeGenerationProgress, setAiTakeGenerationProgress] = useState<AiNarrationTakeProgress | null>(null);
@@ -2190,7 +2181,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     }
     setAiLoading(true);
     try {
-      const modelsToTry = resolveNarrationScriptModels(aiScriptModel);
+      const modelsToTry = [GEMINI_SCRIPT_MODEL, ...GEMINI_SCRIPT_FALLBACK_MODELS];
 
       type ScriptPart = { text?: string; thought?: boolean };
       type ScriptCandidate = { content?: { parts?: ScriptPart[] } };
@@ -2250,7 +2241,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
         if (script) {
           setAiScript(script);
-          if (model !== aiScriptModel) {
+          if (model !== GEMINI_SCRIPT_MODEL) {
             showToast('スクリプト生成モデルを自動切替して生成しました。');
           }
           return;
@@ -2282,7 +2273,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     } finally {
       setAiLoading(false);
     }
-  }, [aiPrompt, aiPromptDetail, aiScriptLength, aiScriptModel, offlineMode, setAiLoading, setAiScript, setError, showToast]);
+  }, [aiPrompt, aiPromptDetail, aiScriptLength, offlineMode, setAiLoading, setAiScript, setError, showToast]);
 
   const commitAiNarrationTake = useCallback((take: AiNarrationTakeCandidate) => {
     const narrationFile = new File([take.blob], take.baseFileName, { type: 'audio/wav' });
@@ -5014,7 +5005,6 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiPromptDetail={aiPromptDetail}
         aiScript={aiScript}
         aiScriptLength={aiScriptLength}
-        aiScriptModel={aiScriptModel}
         aiVoice={aiVoice}
         aiVoiceStyle={aiVoiceStyle}
         aiNarrationScene={aiNarrationScene}
@@ -5033,7 +5023,6 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         onPromptDetailChange={setAiPromptDetail}
         onScriptChange={setAiScript}
         onScriptLengthChange={setAiScriptLength}
-        onScriptModelChange={handleAiScriptModelChange}
         onVoiceChange={setAiVoice}
         onVoiceStyleChange={setAiVoiceStyle}
         onNarrationSceneChange={setAiNarrationScene}
