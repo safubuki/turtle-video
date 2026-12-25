@@ -5878,3 +5878,19 @@ export 終了（成功/失敗/中断）
   - Helium は既定の考える深さが HIGH なので `thinkingLevel: 'LOW'` を付ける。Gemini 4 系・Helium では `MINIMAL` や `thinkingBudget` は 400 になる。`temperature` / `topP` / `topK` も付けない。予備モデルには何も付けない。
   - TTS は `gemini-3.8-flash-tts` / `-lite-tts` が最新のため据え置き（2026-12-25 確認）。
   - 新規作成・既存ナレーションの再編集を開くときは、テーマと一緒に `aiPromptDetail` も空にする。
+
+### 13-352. AIナレーションの補足・部分アクセントが、捨てられたり逆の意味で送られたりする不具合の修正
+
+- **ファイル**: `src/utils/gemini38Tts.ts`, `src/utils/narrationDelivery.ts`（`isNarrationTonePresetLabel`）, `src/constants/sectionHelp.ts`, テスト `gemini38Tts.test.ts`
+- **対象 flavor**: 共通（standard / apple-safari）。画面・保存形式は変更なし。
+- **問題**（`buildGemini38TtsRequest` の出力を並べて確認）:
+  - 補足は辞書に当たると最大 2 句の英語だけを送り、残りを捨てていた（「ゆっくり優しく、最後は元気に」→ `speaking slowly` だけ）。
+  - 打ち消しも辞書に当たっていた（「早口にならないように」→ `speaking rapidly`、「ささやかないで」→ ささやき）。
+  - 部分アクセントの自由入力は、辞書に無いとすべて `expressive`、英語は先頭 2 語だけになっていた。定型も `emphasize` / `fast` 等の旧タグのままで、公式の style の書き方（`speaking rapidly` 等）と違っていた。
+  - 速さボタンと補足の速さが正反対のとき、両方を送っていた。【少し間】だけの区間を 1 区間として送っていた。
+- **対策**: `resolveFreeStyleParts` が句読点ごとに、訳語だけ／訳語＋原文／原文だけ（打ち消し・一部分の指示）を選ぶ。部分アクセントは `resolvePartialAccentStyle` で同じ処理を通す。
+- **注意**:
+  - 辞書（`JA_STYLE_PHRASES`）へ足すときは、打ち消し（`STYLE_NEGATION_RE`）と「切なく」のような紛らわしい語のテストも足す。迷ったら原文を送る側に倒す。
+  - 正規表現の後読み（`(?<!…)`）は古い Safari で構文エラーになるので使わない。
+  - `narrationDelivery.ts` の `toneTag`（1 語の英語）は、競合判定と英語の手がかりにだけ使う。送る文の本体にしない。
+  - 実際の API での聴き比べは未実施（2026-12-25 時点）。

@@ -182,6 +182,11 @@ const LEGACY_TONE_PRESETS: ReadonlyArray<{ id: string; label: string; tag: strin
   { id: 'emphasize', label: '強調して', tag: 'emphasize' },
 ];
 
+/** ボタンで付けた語り口調（旧プリセットを含む）か。false なら利用者の自由入力 */
+export function isNarrationTonePresetLabel(label: string): boolean {
+  return [...NARRATION_TONE_PRESETS, ...LEGACY_TONE_PRESETS].some((preset) => preset.label === label);
+}
+
 /** 閉じマーカー */
 export const DELIVERY_CLOSE_MARKER = '《/》';
 
