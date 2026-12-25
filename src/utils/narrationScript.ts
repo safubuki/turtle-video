@@ -57,8 +57,8 @@ export function buildNarrationScriptRequest(input: {
   return {
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [{ parts: [{ text: userPrompt }] }],
-    // Helium は既定で深く考える（HIGH）ため、短い原稿では待ち時間と使用量を抑える
-    ...(input.model === 'gemini-helium'
+    // 既定で深く考える AI（Helium は HIGH、3.8 Flash は MEDIUM）は、短い原稿では待ち時間と使用量を抑える
+    ...(input.model === 'gemini-helium' || input.model === 'gemini-3.8-flash'
       ? { generationConfig: { thinkingConfig: { thinkingLevel: 'LOW' } } }
       : {}),
   };

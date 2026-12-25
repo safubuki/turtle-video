@@ -35,6 +35,7 @@ import {
 import type {
   VoiceOption,
   NarrationScriptLength,
+  NarrationScriptModel,
   VoiceGenderFilter,
   NarrationTtsEngine,
   NarrationTtsTone,
@@ -45,12 +46,17 @@ import type {
 import {
   formatVoiceOptionLabel,
   getVoiceOption,
+  GEMINI_SCRIPT_MODEL,
   isVoiceId,
+  NARRATION_SCRIPT_MODEL_OPTIONS,
   resolveVoiceSelectOptions,
 } from '../../constants';
+import { AiErrorNotice, AiScriptStatusPanel } from './AiRequestStatus';
 import NarrationReadingPanel from './NarrationReadingPanel';
 import { getStoredApiKey } from './SettingsModal';
 import { listGemini38Voices, type Gemini38Voice } from '../../utils/gemini38Voices';
+import type { GeminiErrorInfo } from '../../utils/geminiErrors';
+import type { AiScriptStatus } from '../../utils/narrationScriptGeneration';
 import {
   BASIC_VOICE_MOOD_GROUPS,
   EXTRA_VOICE_AGE_GROUPS,
@@ -116,6 +122,12 @@ interface AiModalProps {
   aiPromptDetail: string;
   aiScript: string;
   aiScriptLength: NarrationScriptLength;
+  /** 原稿を作る AI */
+  aiScriptModel?: NarrationScriptModel;
+  /** 原稿作成の経過・失敗の理由 */
+  aiScriptStatus?: AiScriptStatus | null;
+  /** 音声作成の失敗の理由 */
+  aiSpeechError?: GeminiErrorInfo | null;
   aiVoice: string;
   /** 掛け合いの 2 人目（B）の声。空なら 1 人読み */
   aiSecondVoice?: string;
@@ -136,6 +148,9 @@ interface AiModalProps {
   onPromptDetailChange: (value: string) => void;
   onScriptChange: (value: string) => void;
   onScriptLengthChange: (value: NarrationScriptLength) => void;
+  onScriptModelChange?: (value: NarrationScriptModel) => void;
+  onCancelScript?: () => void;
+  onDismissSpeechError?: () => void;
   onVoiceChange: (value: string) => void;
   onSecondVoiceChange?: (value: string) => void;
   onVoiceStyleChange: (value: string) => void;
@@ -154,19 +169,21 @@ interface AiModalProps {
 }
 
 /** 見出し付きの 1 行の切り替え（「話す速さ」「声の高さ」「抑揚」「読み手」） */
-function SegmentedRow<T extends string>({ label, options, value, onChange }: {
+function SegmentedRow<T extends string>({ label, options, value, onChange, fitContent = false }: {
   label: string;
   options: ReadonlyArray<{ value: T; label: string }>;
   value: T;
   onChange: (value: T) => void;
+  /** 文字の長さに合わせて幅を決める（長い選択肢が狭い画面で重ならないようにする） */
+  fitContent?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="text-xs md:text-sm font-semibold text-gray-200 shrink-0 w-18">{label}</span>
+      <span className={`text-xs md:text-sm font-semibold text-gray-200 shrink-0 ${fitContent ? '' : 'w-18'}`}>{label}</span>
       <div
         role="group"
         aria-label={label}
-        className="grid grid-flow-col auto-cols-fr gap-1 flex-1 p-0.5 rounded-lg bg-gray-900/90 border border-gray-700"
+        className={`grid grid-flow-col ${fitContent ? 'auto-cols-auto' : 'auto-cols-fr'} gap-1 flex-1 p-0.5 rounded-lg bg-gray-900/90 border border-gray-700`}
       >
         {options.map((opt) => {
           const active = value === opt.value;
@@ -176,7 +193,7 @@ function SegmentedRow<T extends string>({ label, options, value, onChange }: {
               type="button"
               aria-pressed={active}
               onClick={() => onChange(opt.value)}
-              className={`min-h-8 rounded-md text-xs md:text-sm font-semibold transition ${
+              className={`min-h-8 rounded-md text-xs md:text-sm font-semibold transition whitespace-nowrap ${
                 active
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-gray-300 hover:text-white'
@@ -307,6 +324,9 @@ const AiModal: React.FC<AiModalProps> = ({
   aiPromptDetail,
   aiScript,
   aiScriptLength,
+  aiScriptModel = GEMINI_SCRIPT_MODEL,
+  aiScriptStatus = null,
+  aiSpeechError = null,
   aiVoice: primaryVoice,
   aiSecondVoice = '',
   aiVoiceStyle: _aiVoiceStyle,
@@ -326,6 +346,9 @@ const AiModal: React.FC<AiModalProps> = ({
   onPromptDetailChange,
   onScriptChange,
   onScriptLengthChange,
+  onScriptModelChange,
+  onCancelScript,
+  onDismissSpeechError,
   onVoiceChange: onPrimaryVoiceChange,
   onSecondVoiceChange,
   onVoiceStyleChange: _onVoiceStyleChange,
@@ -1580,6 +1603,13 @@ const AiModal: React.FC<AiModalProps> = ({
                           );
                         })}
                       </div>
+                      <SegmentedRow
+                        label="作るAI"
+                        fitContent
+                        options={NARRATION_SCRIPT_MODEL_OPTIONS}
+                        value={aiScriptModel}
+                        onChange={(value) => onScriptModelChange?.(value)}
+                      />
                       <button
                         type="button"
                         onClick={onGenerateScript}
@@ -1587,13 +1617,10 @@ const AiModal: React.FC<AiModalProps> = ({
                         className="w-full min-h-9 bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-1 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition"
                         title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
                       >
-                        {isAiLoading ? (
-                          <Loader className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <FileText className="w-4 h-4" />
-                        )}
+                        <FileText className="w-4 h-4" />
                         <span>{isDialogue ? 'AIで掛け合い原稿を作成' : 'AI原稿を作成'}</span>
                       </button>
+                      <AiScriptStatusPanel status={aiScriptStatus} onCancel={onCancelScript} />
                     </div>
                   )}
                 </div>
@@ -2724,7 +2751,10 @@ const AiModal: React.FC<AiModalProps> = ({
         </div>
 
         {/* 下部固定フッター */}
-        <div className="shrink-0 border-t border-gray-700 bg-gray-900/95 px-4 py-2 md:px-5 md:py-2.5">
+        <div className="shrink-0 border-t border-gray-700 bg-gray-900/95 px-4 py-2 md:px-5 md:py-2.5 space-y-2">
+          {aiSpeechError && !isVoiceExplorerOpen && (
+            <AiErrorNotice heading="音声を作れませんでした" error={aiSpeechError} onClose={onDismissSpeechError} />
+          )}
           {isVoiceExplorerOpen ? (
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs md:text-sm text-gray-300 truncate">
@@ -2798,7 +2828,7 @@ const AiModal: React.FC<AiModalProps> = ({
                 className="w-full md:w-auto md:min-w-[270px] bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white py-2 px-5 rounded-xl font-bold text-sm md:text-base flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                 title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
               >
-                {isAiLoading ? (
+                {isAiLoading && aiScriptStatus?.phase !== 'working' ? (
                   <Loader className="w-4 h-4 animate-spin" />
                 ) : (
                   <Mic className="w-4 h-4" />

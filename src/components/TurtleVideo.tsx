@@ -17,6 +17,7 @@ import type {
   AudioTrack,
   NarrationClip,
   NarrationScriptLength,
+  NarrationScriptModel,
   AiNarrationTakeCandidate,
   AiNarrationTakeCount,
   WatermarkOverlay,
@@ -29,9 +30,6 @@ import type { PreviewRuntime } from './turtle-video/previewRuntime';
 import type { SaveRuntime } from './turtle-video/saveRuntime';
 import {
   VOICE_OPTIONS,
-  GEMINI_API_BASE_URL,
-  GEMINI_SCRIPT_MODEL,
-  GEMINI_SCRIPT_FALLBACK_MODELS,
   DEFAULT_NARRATION_TTS_ENGINE,
   IMAGE_DURATION_STEP,
 } from '../constants';
@@ -70,7 +68,14 @@ import {
   type AiNarrationTakeProgress,
 } from '../utils/aiNarrationTakes';
 import { fetchGeminiWithRetry } from '../utils/geminiRetry';
-import { buildNarrationScriptRequest, normalizeGeneratedScript } from '../utils/narrationScript';
+import { describeGeminiException, readGeminiHttpError, toSpeechErrorInfo, type GeminiErrorInfo } from '../utils/geminiErrors';
+import {
+  generateNarrationScript,
+  getSavedScriptModel,
+  getScriptModelLabel,
+  saveScriptModel,
+  type AiScriptStatus,
+} from '../utils/narrationScriptGeneration';
 import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
 import {
@@ -502,6 +507,11 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [showProjectManager, setShowProjectManager] = useState(false);
   const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
   const [aiScriptLength, setAiScriptLength] = useState<NarrationScriptLength>('medium');
+  const [aiScriptModel, setAiScriptModel] = useState<NarrationScriptModel>(getSavedScriptModel);
+  const [aiScriptStatus, setAiScriptStatus] = useState<AiScriptStatus | null>(null);
+  const aiScriptAbortRef = useRef<AbortController | null>(null);
+  /** 音声作成の失敗。スタジオの中に表示する（背後のページの通知はスタジオに隠れて見えない） */
+  const [aiSpeechError, setAiSpeechError] = useState<GeminiErrorInfo | null>(null);
   const [aiTakeCount, setAiTakeCount] = useState<AiNarrationTakeCount>(1);
   const [aiNarrationTakes, setAiNarrationTakes] = useState<AiNarrationTakeCandidate[]>([]);
   const [aiTakeGenerationProgress, setAiTakeGenerationProgress] = useState<AiNarrationTakeProgress | null>(null);
@@ -2181,92 +2191,53 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       setError('APIキーが設定されていません。右上の歯車アイコンから設定してください。');
       return;
     }
+    aiScriptAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiScriptAbortRef.current = controller;
     setAiLoading(true);
-    try {
-      const isDialogue = Boolean(aiSecondVoice);
-      const modelsToTry = [GEMINI_SCRIPT_MODEL, ...GEMINI_SCRIPT_FALLBACK_MODELS];
+    const result = await generateNarrationScript({
+      apiKey,
+      model: aiScriptModel,
+      request: {
+        theme: aiPrompt,
+        detail: aiPromptDetail,
+        length: aiScriptLength,
+        dialogue: Boolean(aiSecondVoice),
+      },
+      signal: controller.signal,
+      onAttempt: (model, failures) => setAiScriptStatus({ phase: 'working', label: getScriptModelLabel(model), failures }),
+    });
+    // 中止・画面を閉じた後の片付けは、中止した側（cancelAiScript）で済んでいる
+    if (result.status === 'cancelled' || aiScriptAbortRef.current !== controller) return;
+    aiScriptAbortRef.current = null;
+    setAiLoading(false);
+    for (const { model, error } of result.failures) {
+      logWarn('AUDIO', 'AI原稿の作成に失敗', { model, kind: error.kind, detail: error.detail });
+    }
+    if (result.status === 'failed') {
+      setAiScriptStatus({ phase: 'failed', failures: result.failures });
+      return;
+    }
+    setAiScript(result.script);
+    setAiScriptStatus(result.failures.length > 0
+      ? { phase: 'switched', label: getScriptModelLabel(result.model), failures: result.failures }
+      : null);
+  }, [aiPrompt, aiPromptDetail, aiScriptLength, aiScriptModel, aiSecondVoice, logWarn, offlineMode, setAiLoading, setAiScript, setError]);
 
-      type ScriptPart = { text?: string; thought?: boolean };
-      type ScriptCandidate = { content?: { parts?: ScriptPart[] } };
-      type ScriptResponse = { candidates?: ScriptCandidate[] };
-
-      let lastErrorMessage = 'スクリプトの生成に失敗しました';
-      for (let i = 0; i < modelsToTry.length; i++) {
-        const model = modelsToTry[i];
-        const hasNextModel = i < modelsToTry.length - 1;
-
-        const response = await fetch(`${GEMINI_API_BASE_URL}/${model}:generateContent`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey,
-          },
-          referrerPolicy: 'no-referrer',
-          body: JSON.stringify(buildNarrationScriptRequest({
-            model,
-            theme: aiPrompt,
-            detail: aiPromptDetail,
-            length: aiScriptLength,
-            dialogue: isDialogue,
-          })),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({} as { error?: { message?: string } }));
-          const errorMessage = errorData.error?.message || `HTTP ${response.status}: ${response.statusText}`;
-          lastErrorMessage = errorMessage;
-          const isModelUnavailable = /no longer available|not found|404|model.+(available|found)/i.test(errorMessage);
-          if (hasNextModel && isModelUnavailable) {
-            console.warn('Script model unavailable. Retrying with fallback model.', { model, errorMessage });
-            continue;
-          }
-          throw new Error(errorMessage);
-        }
-
-        const data = (await response.json()) as ScriptResponse;
-        const rawText = (data.candidates ?? [])
-          .flatMap((candidate) => candidate.content?.parts ?? [])
-          .filter((part) => !part.thought)
-          .map((part) => (typeof part.text === 'string' ? part.text : ''))
-          .join('\n')
-          .trim();
-        const script = normalizeGeneratedScript(rawText, isDialogue);
-
-        if (script) {
-          setAiScript(script);
-          if (model !== GEMINI_SCRIPT_MODEL) {
-            showToast('スクリプト生成モデルを自動切替して生成しました。');
-          }
-          return;
-        }
-
-        lastErrorMessage = 'スクリプトの生成結果が空です';
-        if (hasNextModel) {
-          console.warn('Script text was empty. Retrying with fallback model.', { model });
-          continue;
-        }
-      }
-
-      throw new Error(lastErrorMessage);
-    } catch (e) {
-      console.error('Script generation error:', e);
-      if (e instanceof TypeError && e.message.includes('fetch')) {
-        // ネットワーク系エラーは下の共通ハンドリングへフォールスルー
-      } else if (e instanceof Error) {
-        // Quota/Limitエラーの判定
-        const lowerMsg = e.message.toLowerCase();
-        if (lowerMsg.includes('quota') || lowerMsg.includes('limit') || lowerMsg.includes('429')) {
-          setError('スクリプト生成のリミットに達しました。しばらく待ってから再試行してください。');
-        } else {
-          setError(`スクリプト生成エラー: ${e.message}`);
-        }
-      } else {
-        setError('スクリプト生成に失敗しました');
-      }
-    } finally {
+  /** 作成中の原稿を中止し、状態の表示も消す */
+  const cancelAiScript = useCallback(() => {
+    if (aiScriptAbortRef.current) {
+      aiScriptAbortRef.current.abort();
+      aiScriptAbortRef.current = null;
       setAiLoading(false);
     }
-  }, [aiPrompt, aiPromptDetail, aiScriptLength, aiSecondVoice, offlineMode, setAiLoading, setAiScript, setError, showToast]);
+    setAiScriptStatus(null);
+  }, [setAiLoading]);
+
+  const handleAiScriptModelChange = useCallback((model: NarrationScriptModel) => {
+    setAiScriptModel(model);
+    saveScriptModel(model);
+  }, []);
 
   const commitAiNarrationTake = useCallback((take: AiNarrationTakeCandidate) => {
     const narrationFile = new File([take.blob], take.baseFileName, { type: 'audio/wav' });
@@ -2337,6 +2308,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     const sessionId = ++aiSpeechSessionIdRef.current;
     discardAiNarrationTakes();
     setAiTakePartialFailureNotice('');
+    setAiSpeechError(null);
     aiSpeechRequestInFlightRef.current = true;
     setAiLoading(true);
     setAiTakeGenerationProgress(
@@ -2355,14 +2327,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       const script = aiSecondVoice ? normalizeSpeakerMarkers(aiScript) : aiScript;
       const plainText = stripDeliveryMarkers(script).trim();
       if (!plainText) {
-        setError('読み上げる原稿が空です。語り口調の記号だけの状態になっていないか確認してください。');
-        return;
+        throw new Error('読み上げる原稿が空です。語り口調の記号だけの状態になっていないか確認してください。');
       }
-
-      const readTtsErrorMessage = async (res: Response): Promise<string> => {
-        const errorData = await res.json().catch(() => ({} as { error?: { message?: string } }));
-        return errorData.error?.message || `HTTP ${res.status}: ${res.statusText}`;
-      };
 
       const effectiveEngine = normalizeNarrationTtsEngine(aiTtsEngine);
       const request = buildGemini38TtsRequest({
@@ -2429,7 +2395,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
             },
           },
         );
-        if (!response.ok) throw new Error(await readTtsErrorMessage(response));
+        if (!response.ok) throw await readGeminiHttpError(response);
         const encodedAudio = readGemini38OutputAudio(await response.json());
 
         const binaryString = window.atob(encodedAudio);
@@ -2554,19 +2520,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         URL.revokeObjectURL(url);
       }
       console.error('Speech generation error:', e);
-      if (e instanceof TypeError && e.message.includes('fetch')) {
-        setError('ネットワークエラー: インターネット接続を確認してください');
-      } else if (e instanceof Error) {
-        // Quota/Limitエラーの判定
-        const lowerMsg = e.message.toLowerCase();
-        if (lowerMsg.includes('quota') || lowerMsg.includes('limit') || lowerMsg.includes('429')) {
-          setError('音声生成のリミットに達しました。しばらく待ってから再試行してください。');
-        } else {
-          setError(`音声生成エラー: ${e.message}`);
-        }
-      } else {
-        setError('音声生成に失敗しました');
-      }
+      const info = toSpeechErrorInfo(describeGeminiException(e));
+      logWarn('AUDIO', 'AI音声の作成に失敗', { kind: info.kind, detail: info.detail ?? info.advice });
+      if (aiSpeechSessionIdRef.current === sessionId) setAiSpeechError(info);
     } finally {
       aiSpeechRequestInFlightRef.current = false;
       setAiLoading(false);
@@ -3723,12 +3679,14 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
   const handleCloseAiModal = useCallback(() => {
     aiSpeechSessionIdRef.current += 1;
+    cancelAiScript();
+    setAiSpeechError(null);
     discardAiNarrationTakes();
     setAiTakeGenerationProgress(null);
     setAiTakePartialFailureNotice('');
     setEditingNarrationId(null);
     closeAiModal();
-  }, [closeAiModal, discardAiNarrationTakes]);
+  }, [cancelAiScript, closeAiModal, discardAiNarrationTakes]);
 
   const pausePreviewBeforeHeaderModal = useCallback(() => {
     pausePreviewBeforeEdit('open-header-modal');
@@ -3739,6 +3697,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     pausePreviewBeforeEdit('add-ai-narration');
     discardAiNarrationTakes();
     setAiTakePartialFailureNotice('');
+    cancelAiScript();
+    setAiSpeechError(null);
     setEditingNarrationId(null);
     setAiScript('');
     setAiPrompt('');
@@ -3749,7 +3709,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiNarrationScene('');
     setAiTtsEngine(DEFAULT_NARRATION_TTS_ENGINE);
     openAiModal();
-  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiSecondVoice, setAiTtsEngine, setAiVoiceStyle]);
+  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiSecondVoice, setAiTtsEngine, setAiVoiceStyle]);
 
   const handleEditAiNarration = useCallback((id: string) => {
     if (offlineMode) return;
@@ -3763,6 +3723,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     pausePreviewBeforeEdit('edit-ai-narration');
     discardAiNarrationTakes();
     setAiTakePartialFailureNotice('');
+    cancelAiScript();
+    setAiSpeechError(null);
     setEditingNarrationId(id);
     setAiPrompt('');
     setAiPromptDetail('');
@@ -3777,7 +3739,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiTtsPace(target.aiTtsPace ?? 'normal');
     setAiTtsStyleDetail(target.aiTtsStyleDetail ?? '');
     openAiModal();
-  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiVoice, setAiSecondVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
+  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiVoice, setAiSecondVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
 
   const handleOpenSettingsModal = useCallback(() => {
     pausePreviewBeforeHeaderModal();
@@ -5013,6 +4975,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiPromptDetail={aiPromptDetail}
         aiScript={aiScript}
         aiScriptLength={aiScriptLength}
+        aiScriptModel={aiScriptModel}
+        aiScriptStatus={aiScriptStatus}
+        aiSpeechError={aiSpeechError}
         aiVoice={aiVoice}
         aiSecondVoice={aiSecondVoice}
         aiVoiceStyle={aiVoiceStyle}
@@ -5032,6 +4997,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         onPromptDetailChange={setAiPromptDetail}
         onScriptChange={setAiScript}
         onScriptLengthChange={setAiScriptLength}
+        onScriptModelChange={handleAiScriptModelChange}
+        onCancelScript={cancelAiScript}
+        onDismissSpeechError={() => setAiSpeechError(null)}
         onVoiceChange={setAiVoice}
         onSecondVoiceChange={setAiSecondVoice}
         onVoiceStyleChange={setAiVoiceStyle}
