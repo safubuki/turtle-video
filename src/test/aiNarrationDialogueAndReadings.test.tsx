@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AiModal from '../components/modals/AiModal';
 import { VOICE_OPTIONS } from '../constants';
-import type { NarrationScriptLength } from '../types';
+import type { NarrationScriptStyle } from '../types';
 import { buildGemini38TtsRequest } from '../utils/gemini38Tts';
 import {
   alternateLineSpeakers,
@@ -138,16 +138,15 @@ describe('2人の掛け合い 【A】【B】', () => {
   });
 });
 
-describe('AI原稿: 掛け合いと「さらに長め」', () => {
-  const requestText = (dialogue: boolean, length: NarrationScriptLength) => JSON.stringify(
-    buildNarrationScriptRequest({ model: 'gemini-helium', theme: '京都旅行', detail: '', length, dialogue }),
+describe('AI原稿: 掛け合い', () => {
+  const requestText = (dialogue: boolean) => JSON.stringify(
+    buildNarrationScriptRequest({ model: 'gemini-helium', theme: '京都旅行', detail: '', seconds: 10, dialogue }),
   );
 
-  it('長さと、掛け合いの書き方を指示する', () => {
-    expect(requestText(false, 'xlong')).toContain('約45秒（220〜280文字）');
-    expect(requestText(false, 'xlong')).toContain('1段落');
-    expect(requestText(true, 'medium')).toContain('行の先頭に【A】か【B】');
-    expect(requestText(true, 'medium')).not.toContain('1段落');
+  it('掛け合いの書き方を指示する', () => {
+    expect(requestText(false)).toContain('1段落');
+    expect(requestText(true)).toContain('行の先頭に【A】か【B】');
+    expect(requestText(true)).not.toContain('1段落');
   });
 
   it('1人読みは 1 段落に、掛け合いは 1 行 1 セリフに整える', () => {
@@ -161,13 +160,14 @@ function StatefulAiModal({ initialScript = '', onSpeech = vi.fn() }: { initialSc
   const [script, setScript] = useState(initialScript);
   const [voice, setVoice] = useState('Aoede');
   const [secondVoice, setSecondVoice] = useState('');
-  const [length, setLength] = useState<NarrationScriptLength>('medium');
+  const [seconds, setSeconds] = useState(10);
+  const [style, setStyle] = useState<NarrationScriptStyle>('standard');
   const props: ComponentProps<typeof AiModal> = {
-    isOpen: true, onClose: vi.fn(), aiPrompt: '', aiPromptDetail: '', aiScript: script, aiScriptLength: length,
+    isOpen: true, onClose: vi.fn(), aiPrompt: '', aiPromptDetail: '', aiScript: script, aiScriptSeconds: seconds, aiScriptStyle: style,
     aiVoice: voice, aiSecondVoice: secondVoice, aiVoiceStyle: '', aiNarrationScene: '',
     aiTtsEngine: 'gemini-3.8-flash-tts', aiTtsTone: 'natural', aiTtsPace: 'normal', aiTtsStyleDetail: '',
     isAiLoading: false, voiceOptions: VOICE_OPTIONS,
-    onPromptChange: vi.fn(), onPromptDetailChange: vi.fn(), onScriptChange: setScript, onScriptLengthChange: setLength,
+    onPromptChange: vi.fn(), onPromptDetailChange: vi.fn(), onScriptChange: setScript, onScriptSecondsChange: setSeconds, onScriptStyleChange: setStyle,
     onVoiceChange: setVoice, onSecondVoiceChange: setSecondVoice, onVoiceStyleChange: vi.fn(), onNarrationSceneChange: vi.fn(),
     onTtsEngineChange: vi.fn(), onTtsToneChange: vi.fn(), onTtsPaceChange: vi.fn(), onTtsStyleDetailChange: vi.fn(),
     onGenerateScript: vi.fn(), onGenerateSpeech: onSpeech,
@@ -251,9 +251,36 @@ describe('AIナレーションスタジオの操作', () => {
     expect(scriptArea().value).toBe('朝の清水寺。');
   });
 
-  it('文章の長さは秒数付きの 4 択から選べる', () => {
+  it('文章の長さは 5〜60 秒を 5 秒刻みのスライダーと −/＋ で選べる', () => {
     render(<StatefulAiModal />);
-    fireEvent.click(group('文章の長さ').getByRole('button', { name: /さらに長め.*約45秒/ }));
-    expect(group('文章の長さ').getByRole('button', { name: /さらに長め/ })).toHaveAttribute('aria-pressed', 'true');
+    const slider = screen.getByRole('slider', { name: '文章の長さ（秒）' });
+    // 目盛りを等間隔に置くため、左端は 0。選べる最短は 5 秒
+    expect(slider).toHaveAttribute('min', '0');
+    for (const [label, ratio] of [['0秒', 0], ['15秒', 0.25], ['30秒', 0.5], ['45秒', 0.75], ['60秒', 1]] as const) {
+      expect(screen.getByText(label).getAttribute('style')).toContain(`7px + ${ratio} * (100% - 14px)`);
+    }
+    expect(slider).toHaveAttribute('max', '60');
+    expect(slider).toHaveAttribute('step', '5');
+    expect(screen.getByText('約10秒')).toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: '45' } });
+    expect(screen.getByText('約45秒').parentElement).toHaveTextContent('約45秒 · 220〜260文字');
+    fireEvent.click(screen.getByRole('button', { name: '文章の長さ（秒）を5増やす' }));
+    expect(slider).toHaveValue('50');
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(slider).toHaveValue('5');
+    expect(screen.getByRole('button', { name: '文章の長さ（秒）を5減らす' })).toBeDisabled();
+  });
+
+  it('文章のスタイルを 1 つ選べ、説明が切り替わる', () => {
+    render(<StatefulAiModal />);
+    const styles = group('文章のスタイル');
+    expect(styles.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '標準', 'ナレーション', '感情を込めて', '語りかけ', '解説・紹介', 'コミカル',
+    ]);
+    expect(styles.getByRole('button', { name: '標準' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(styles.getByRole('button', { name: '感情を込めて' }));
+    expect(styles.getByRole('button', { name: '感情を込めて' })).toHaveAttribute('aria-pressed', 'true');
+    expect(styles.getByRole('button', { name: '標準' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('気持ちや情景が伝わる文章')).toBeInTheDocument();
   });
 });

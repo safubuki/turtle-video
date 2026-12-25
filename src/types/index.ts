@@ -42,7 +42,8 @@ export type VoiceId =
   | 'Sadachbia'
   | 'Sadaltager'
   | 'Sulafat';
-export type NarrationScriptLength = 'short' | 'medium' | 'long' | 'xlong';
+/** AI原稿の文章のスタイル（文体）。声の話し方（NarrationTtsTone）とは別 */
+export type NarrationScriptStyle = 'standard' | 'narration' | 'emotional' | 'friendly' | 'explain' | 'comical';
 /** 原稿を作る AI（すべて無料枠あり） */
 export type NarrationScriptModel = 'gemini-helium' | 'gemini-3.8-flash' | 'gemini-3.5-flash-lite';
 /** Gemini 3.8 TTS 音声エンジン（旧保存データの 'legacy' は読込・編集時に既定へ移行する） */

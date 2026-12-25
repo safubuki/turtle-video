@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import type {
   VoiceOption,
-  NarrationScriptLength,
+  NarrationScriptStyle,
   NarrationScriptModel,
   VoiceGenderFilter,
   NarrationTtsEngine,
@@ -51,6 +51,7 @@ import {
   NARRATION_SCRIPT_MODEL_OPTIONS,
   resolveVoiceSelectOptions,
 } from '../../constants';
+import NumericSliderField from '../common/NumericSliderField';
 import { AiErrorNotice, AiScriptStatusPanel } from './AiRequestStatus';
 import NarrationReadingPanel from './NarrationReadingPanel';
 import { getStoredApiKey } from './SettingsModal';
@@ -93,6 +94,15 @@ import {
   type NarrationSpeaker,
 } from '../../utils/narrationDelivery';
 import {
+  estimateNarrationSeconds,
+  getScriptCharRange,
+  SCRIPT_SECONDS_MAX,
+  SCRIPT_SECONDS_MIN,
+  SCRIPT_SECONDS_STEP,
+  SCRIPT_SECONDS_TICKS,
+  SCRIPT_STYLE_OPTIONS,
+} from '../../utils/narrationScript';
+import {
   GEMINI_38_ATMOSPHERE_PRESETS,
   TONE_FALLBACK_LABELS,
   GEMINI_38_VOICE_ADJUSTMENTS,
@@ -121,7 +131,10 @@ interface AiModalProps {
   aiPrompt: string;
   aiPromptDetail: string;
   aiScript: string;
-  aiScriptLength: NarrationScriptLength;
+  /** AI原稿の長さの目安（秒） */
+  aiScriptSeconds: number;
+  /** AI原稿の文章のスタイル */
+  aiScriptStyle?: NarrationScriptStyle;
   /** 原稿を作る AI */
   aiScriptModel?: NarrationScriptModel;
   /** 原稿作成の経過・失敗の理由 */
@@ -147,7 +160,8 @@ interface AiModalProps {
   onPromptChange: (value: string) => void;
   onPromptDetailChange: (value: string) => void;
   onScriptChange: (value: string) => void;
-  onScriptLengthChange: (value: NarrationScriptLength) => void;
+  onScriptSecondsChange: (value: number) => void;
+  onScriptStyleChange?: (value: NarrationScriptStyle) => void;
   onScriptModelChange?: (value: NarrationScriptModel) => void;
   onCancelScript?: () => void;
   onDismissSpeechError?: () => void;
@@ -253,13 +267,6 @@ function formatTakeGenerationProgress(
   return `案${progress.currentTake}/${progress.total}を${action}…`;
 }
 
-const SCRIPT_LENGTH_OPTIONS: ReadonlyArray<{ value: NarrationScriptLength; label: string; seconds: string }> = [
-  { value: 'short', label: '短め', seconds: '約5秒' },
-  { value: 'medium', label: '中くらい', seconds: '約10秒' },
-  { value: 'long', label: '長め', seconds: '約20秒' },
-  { value: 'xlong', label: 'さらに長め', seconds: '約45秒' },
-];
-
 const READER_OPTIONS: ReadonlyArray<{ value: 'single' | 'dialogue'; label: string }> = [
   { value: 'single', label: '1人' },
   { value: 'dialogue', label: '2人の掛け合い' },
@@ -323,7 +330,8 @@ const AiModal: React.FC<AiModalProps> = ({
   aiPrompt,
   aiPromptDetail,
   aiScript,
-  aiScriptLength,
+  aiScriptSeconds,
+  aiScriptStyle = 'standard',
   aiScriptModel = GEMINI_SCRIPT_MODEL,
   aiScriptStatus = null,
   aiSpeechError = null,
@@ -345,7 +353,8 @@ const AiModal: React.FC<AiModalProps> = ({
   onPromptChange,
   onPromptDetailChange,
   onScriptChange,
-  onScriptLengthChange,
+  onScriptSecondsChange,
+  onScriptStyleChange,
   onScriptModelChange,
   onCancelScript,
   onDismissSpeechError,
@@ -749,7 +758,7 @@ const AiModal: React.FC<AiModalProps> = ({
   const appliedToneLabels = useMemo(() => listAppliedToneLabels(aiScript), [aiScript]);
   const appliedInlineLabels = useMemo(() => listAppliedInlineEventLabels(aiScript), [aiScript]);
   const plainScriptLength = useMemo(() => stripDeliveryMarkers(aiScript).trim().length, [aiScript]);
-  const estimatedSpeechSec = plainScriptLength > 0 ? Math.max(1, Math.round(plainScriptLength / 5.5)) : 0;
+  const estimatedSpeechSec = estimateNarrationSeconds(aiScript);
   // 雰囲気は「自然（標準）」以外をすべて重ねて選べる。補足欄には利用者が書いた文だけを出す（13-332）。
   const activeAtmosphereIds = useMemo(
     () => resolveActiveAtmospherePresetIds(aiTtsTone, aiTtsStyleDetail),
@@ -1580,28 +1589,55 @@ const AiModal: React.FC<AiModalProps> = ({
                           className="block w-full field-sizing-content min-h-24 max-h-60 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-purple-400 resize-none leading-relaxed"
                         />
                       </div>
-                      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="文章の長さ">
-                        {SCRIPT_LENGTH_OPTIONS.map((opt) => {
-                          const active = aiScriptLength === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => onScriptLengthChange(opt.value)}
-                              className={`min-h-10 px-1 py-1 rounded-lg border transition flex flex-col items-center justify-center leading-tight ${
-                                active
-                                  ? 'bg-purple-600 border-purple-400 text-white'
-                                  : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-purple-500/60'
-                              }`}
-                            >
-                              <span className="text-xs md:text-sm font-semibold whitespace-nowrap">{opt.label}</span>
-                              <span className={`text-[10px] md:text-[11px] ${active ? 'text-purple-100' : 'text-gray-400'}`}>
-                                {opt.seconds}
-                              </span>
-                            </button>
-                          );
-                        })}
+                      <div className="space-y-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs md:text-sm font-semibold text-gray-200 shrink-0">文章のスタイル</span>
+                          <span className="text-[11px] md:text-xs text-gray-400 text-right">
+                            {SCRIPT_STYLE_OPTIONS.find((opt) => opt.value === aiScriptStyle)?.hint}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="文章のスタイル">
+                          {SCRIPT_STYLE_OPTIONS.map((opt) => {
+                            const active = aiScriptStyle === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                aria-pressed={active}
+                                title={opt.hint}
+                                onClick={() => onScriptStyleChange?.(opt.value)}
+                                className={`min-h-9 px-1 rounded-lg border text-xs md:text-sm font-semibold whitespace-nowrap transition ${
+                                  active
+                                    ? 'bg-purple-600 border-purple-400 text-white'
+                                    : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-purple-500/60'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs md:text-sm font-semibold text-gray-200 shrink-0">文章の長さ</span>
+                          <span className="text-xs text-gray-400 text-right">
+                            <span className="text-sm font-bold text-purple-200">約{aiScriptSeconds}秒</span>
+                            {' '}· {getScriptCharRange(aiScriptSeconds)}
+                          </span>
+                        </div>
+                        <NumericSliderField
+                          hideInput
+                          ariaLabel="文章の長さ（秒）"
+                          value={aiScriptSeconds}
+                          min={SCRIPT_SECONDS_MIN}
+                          max={SCRIPT_SECONDS_MAX}
+                          step={SCRIPT_SECONDS_STEP}
+                          sliderMin={0}
+                          sliderTicks={SCRIPT_SECONDS_TICKS}
+                          onChange={onScriptSecondsChange}
+                          sliderClassName="flex-1 min-w-0 accent-purple-500 h-1.5 bg-gray-600 rounded appearance-none"
+                        />
                       </div>
                       <SegmentedRow
                         label="作るAI"

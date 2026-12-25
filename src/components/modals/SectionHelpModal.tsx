@@ -75,6 +75,7 @@ import {
   type SectionHelpItem,
 } from '../../constants/sectionHelp';
 import type { AppFlavor } from '../../app/resolveAppFlavor';
+import { SCRIPT_SECONDS_TICKS, SCRIPT_STYLE_OPTIONS } from '../../utils/narrationScript';
 
 interface SectionHelpModalProps {
   appFlavor: AppFlavor;
@@ -1792,20 +1793,39 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
         return (
           <div
             key={`${token}-${index}`}
-            className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-950/20 p-2 text-[10px] md:text-xs text-gray-300"
+            className="basis-full w-full max-w-sm space-y-2 rounded-lg border border-purple-500/30 bg-purple-950/20 p-2 text-[10px] md:text-xs text-gray-300"
           >
-            <div className="grid grid-cols-4 gap-1">
-              {[['短め', '約5秒'], ['中くらい', '約10秒'], ['長め', '約20秒'], ['さらに長め', '約45秒']].map(([label, seconds], i) => (
+            <div className="grid grid-cols-3 gap-1">
+              {SCRIPT_STYLE_OPTIONS.map(({ value, label }) => (
                 <span
-                  key={label}
-                  className={`flex flex-col items-center rounded-md border px-1.5 py-0.5 leading-tight whitespace-nowrap ${
-                    i === 1 ? 'border-purple-400 bg-purple-600 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'
+                  key={value}
+                  className={`rounded-md border py-0.5 text-center text-[9px] sm:text-[10px] md:text-xs font-semibold whitespace-nowrap ${
+                    value === 'emotional' ? 'border-purple-400 bg-purple-600 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'
                   }`}
                 >
-                  <span className="font-semibold">{label}</span>
-                  <span className="text-[9px]">{seconds}</span>
+                  {label}
                 </span>
               ))}
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-semibold text-gray-200">文章の長さ</span>
+              <span className="font-bold text-purple-200">約30秒</span>
+            </div>
+            <div className="flex items-center gap-1.5 pb-1">
+              <span className="relative ml-2 mr-3 h-1 flex-1 rounded bg-gray-600">
+                <span className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+                {SCRIPT_SECONDS_TICKS.map(({ value, label }) => (
+                  <span
+                    key={value}
+                    className="absolute top-2.5 -translate-x-1/2 text-[9px] leading-none text-gray-400 whitespace-nowrap"
+                    style={{ left: `${(value / 60) * 100}%` }}
+                  >
+                    {label}
+                  </span>
+                ))}
+              </span>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-gray-600 bg-gray-800"><Minus className="w-3 h-3" /></span>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-gray-600 bg-gray-800"><Plus className="w-3 h-3" /></span>
             </div>
             <span className="inline-flex items-center gap-1 rounded-md bg-purple-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs">
               <FileText className="w-3.5 h-3.5" /> AI原稿を作成

@@ -86,7 +86,17 @@ export interface NumericSliderFieldProps {
    * 数値欄と −/+ は従来どおり実際の値で動く。
    */
   sliderStops?: readonly number[];
+  /**
+   * スライダーの左端の値。目盛りをきりのよい位置に置くために min より小さくするときに指定する
+   * （例: 選べるのは 5〜60 でも、左端を 0 にして 30 を中央に置く）。min 未満へ動かしても min になる。
+   */
+  sliderMin?: number;
+  /** スライダーの下に出す目盛り（hideInput のときだけ） */
+  sliderTicks?: ReadonlyArray<{ value: number; label: string }>;
 }
+
+/** つまみの直径（px。index.css の ::-webkit-slider-thumb と同じ）。つまみの中心は両端より半径ぶん内側を動く */
+const SLIDER_THUMB_PX = 14;
 
 /** 値に最も近い stop の番号 */
 function nearestStopIndex(stops: readonly number[], value: number): number {
@@ -123,6 +133,8 @@ const NumericSliderField = React.memo<NumericSliderFieldProps>(({
   inputId,
   className = '',
   sliderStops,
+  sliderMin = min,
+  sliderTicks,
 }) => {
   const resolvedDecimals = decimals ?? inferDecimals(step);
   const stepAmount = stepperStep ?? step;
@@ -157,11 +169,11 @@ const NumericSliderField = React.memo<NumericSliderFieldProps>(({
     />
   ) : (
     <SwipeProtectedSlider
-      min={min}
+      min={sliderMin}
       max={max}
       step={step}
       value={displayValue}
-      onChange={onChange}
+      onChange={sliderMin < min ? (next) => onChange(Math.max(min, next)) : onChange}
       disabled={disabled}
       ariaLabel={effectiveLabel}
       className={sliderClassName}
@@ -174,12 +186,27 @@ const NumericSliderField = React.memo<NumericSliderFieldProps>(({
         isStacked
           ? 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5'
           : 'flex items-center gap-1.5'
-      } text-[10px] md:text-xs ${className}`}
+      } text-[10px] md:text-xs ${hideInput && sliderTicks ? 'pb-3.5' : ''} ${className}`}
     >
       {label && <span className={labelClassName}>{label}</span>}
       {hideInput ? (
         <>
-          {slider}
+          {sliderTicks ? (
+            <div className="relative flex h-7 min-w-0 flex-1 items-center">
+              {slider}
+              {sliderTicks.map((tick) => (
+                <span
+                  key={tick.value}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[22px] flex -translate-x-1/2 flex-col items-center gap-0.5 leading-none text-gray-400 whitespace-nowrap"
+                  style={{ left: `calc(${SLIDER_THUMB_PX / 2}px + (100% - ${SLIDER_THUMB_PX}px) * ${(tick.value - sliderMin) / (max - sliderMin)})` }}
+                >
+                  <span className="h-1.5 w-px bg-gray-400" />
+                  {tick.label}
+                </span>
+              ))}
+            </div>
+          ) : slider}
           {/* 値は呼び出し元の見出しに表示されているため、増減だけを提供する */}
           <StepperHoldButton
             disabled={disabled || displayValue <= min}
