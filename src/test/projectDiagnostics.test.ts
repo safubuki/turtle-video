@@ -72,6 +72,7 @@ function build() {
         volume: 1,
         fadeIn: false,
         aiScript: '秘密の原稿',
+        aiScriptPrompt: { theme: '秘密のテーマ', detail: '秘密の内容', style: 'standard', seconds: 10 },
         aiVoice: 'secret-voice',
       }),
     ],
@@ -116,6 +117,7 @@ describe('buildProjectDiagnostics', () => {
     ]) {
       expect(json).not.toContain(secret);
     }
+    expect(json).not.toMatch(/秘密の(テーマ|内容)/);
     // 内部のプロパティ名をそのまま出さない
     for (const internalKey of [
       'trimStart', 'trimEnd', 'playbackSpeed', 'isMuted', 'originalDuration', 'transitionToNext',

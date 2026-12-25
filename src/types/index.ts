@@ -44,6 +44,15 @@ export type VoiceId =
   | 'Sulafat';
 /** AI原稿の文章のスタイル（文体）。声の話し方（NarrationTtsTone）とは別 */
 export type NarrationScriptStyle = 'standard' | 'narration' | 'emotional' | 'friendly' | 'explain' | 'comical';
+
+/** AI原稿を作るときの入力。ナレーションに残し、再編集で開いたときに元へ戻す */
+export interface NarrationScriptPrompt {
+  theme: string;
+  detail: string;
+  style: NarrationScriptStyle;
+  /** 長さの目安（秒） */
+  seconds: number;
+}
 /** 原稿を作る AI（すべて無料枠あり） */
 export type NarrationScriptModel = 'gemini-helium' | 'gemini-3.8-flash' | 'gemini-3.5-flash-lite';
 /** Gemini 3.8 TTS 音声エンジン（旧保存データの 'legacy' は読込・編集時に既定へ移行する） */
@@ -70,6 +79,7 @@ export interface AiNarrationTakeCandidate {
   secondVoice?: string;
   voiceLabel: string;
   script: string;
+  scriptPrompt?: NarrationScriptPrompt;
   voiceStyle: string;
   narrationScene: string;
   ttsEngine: NarrationTtsEngine;
@@ -399,6 +409,8 @@ export interface NarrationClip {
   duration: number;
   isAiEditable: boolean;
   aiScript?: string;
+  /** 原稿を作ったときの入力。テーマも書いてほしいことも無い原稿（直接入力・旧データ）では未設定 */
+  aiScriptPrompt?: NarrationScriptPrompt;
   /** 従来の30声、または Gemini 3.8 Voices API の音声 ID */
   aiVoice?: string;
   /** 掛け合いの 2 人目（B）の声。未設定なら 1 人読み */

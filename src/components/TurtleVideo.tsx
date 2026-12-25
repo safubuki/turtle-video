@@ -76,7 +76,7 @@ import {
   saveScriptModel,
   type AiScriptStatus,
 } from '../utils/narrationScriptGeneration';
-import { DEFAULT_SCRIPT_SECONDS, estimateNarrationSeconds, snapScriptSeconds } from '../utils/narrationScript';
+import { DEFAULT_SCRIPT_SECONDS, estimateNarrationSeconds, normalizeScriptPrompt, snapScriptSeconds } from '../utils/narrationScript';
 import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
 import {
@@ -2253,6 +2253,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         sourceType: 'ai',
         isAiEditable: true,
         aiScript: take.script,
+        aiScriptPrompt: take.scriptPrompt,
         aiVoice: take.voice,
         aiSecondVoice: take.secondVoice || undefined,
         aiVoiceStyle: take.voiceStyle,
@@ -2264,6 +2265,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       });
       updateNarrationMeta(editingNarrationId, {
         aiScript: take.script,
+        aiScriptPrompt: take.scriptPrompt,
         aiVoice: take.voice,
         aiSecondVoice: take.secondVoice || undefined,
         aiVoiceStyle: take.voiceStyle,
@@ -2284,6 +2286,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
           startTime: currentTimeRef.current,
           sourceType: 'ai',
           aiScript: take.script,
+          aiScriptPrompt: take.scriptPrompt,
           aiVoice: take.voice,
           aiSecondVoice: take.secondVoice || undefined,
           aiVoiceStyle: take.voiceStyle,
@@ -2328,6 +2331,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       const { normalizeSpeakerMarkers, stripDeliveryMarkers } = await import('../utils/narrationDelivery');
       // 掛け合いでは「A：」などの書き方もそろえて保存する（キャプションに話者の印を出さないため）
       const script = aiSecondVoice ? normalizeSpeakerMarkers(aiScript) : aiScript;
+      const scriptPrompt = normalizeScriptPrompt({
+        theme: aiPrompt, detail: aiPromptDetail, style: aiScriptStyle, seconds: aiScriptSeconds,
+      });
       const plainText = stripDeliveryMarkers(script).trim();
       if (!plainText) {
         throw new Error('読み上げる原稿が空です。語り口調の記号だけの状態になっていないか確認してください。');
@@ -2451,6 +2457,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
           secondVoice: aiSecondVoice,
           voiceLabel,
           script,
+          scriptPrompt,
           voiceStyle: aiVoiceStyle,
           narrationScene: sceneForSave,
           ttsEngine: aiTtsEngine,
@@ -2533,6 +2540,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     }
   }, [
     aiScript,
+    aiPrompt,
+    aiPromptDetail,
+    aiScriptStyle,
+    aiScriptSeconds,
     aiVoice,
     aiSecondVoice,
     aiVoiceStyle,
@@ -3719,16 +3730,19 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     const target = narrations.find((clip) => clip.id === id);
     if (!target || !target.isAiEditable) return;
     const currentScript = target.aiScript ?? '';
+    // 原稿を作ったときの入力を戻し、少し直して作り直せるようにする
+    const scriptPrompt = target.aiScriptPrompt;
     pausePreviewBeforeEdit('edit-ai-narration');
     discardAiNarrationTakes();
     setAiTakePartialFailureNotice('');
     cancelAiScript();
     setAiSpeechError(null);
     setEditingNarrationId(id);
-    setAiPrompt('');
-    setAiPromptDetail('');
+    setAiPrompt(scriptPrompt?.theme ?? '');
+    setAiPromptDetail(scriptPrompt?.detail ?? '');
     setAiScript(currentScript);
-    setAiScriptSeconds(snapScriptSeconds(estimateNarrationSeconds(currentScript)));
+    setAiScriptStyle(scriptPrompt?.style ?? 'standard');
+    setAiScriptSeconds(scriptPrompt?.seconds ?? snapScriptSeconds(estimateNarrationSeconds(currentScript)));
     setAiVoice(target.aiVoice ?? 'Aoede');
     setAiSecondVoice(target.aiSecondVoice ?? '');
     setAiVoiceStyle(target.aiVoiceStyle ?? '');

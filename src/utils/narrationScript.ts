@@ -5,7 +5,7 @@
  * @license GPL-3.0-or-later
  * @description AIナレーション原稿の作成（Gemini generateContent）へ送る内容の組み立て。
  */
-import type { NarrationScriptStyle } from '../types';
+import type { NarrationScriptPrompt, NarrationScriptStyle } from '../types';
 import { normalizeSpeakerMarkers, stripDeliveryMarkers } from './narrationDelivery';
 
 export const SCRIPT_SECONDS_MIN = 5;
@@ -76,6 +76,19 @@ export const SCRIPT_STYLE_OPTIONS: ReadonlyArray<{
     direction: 'テンポよく、くすっと笑える文章にしてください。軽いツッコミや意外なたとえを入れてください。人を傷つける笑いは使わないでください。',
   },
 ];
+
+/** 保存する入力の形にそろえる。テーマも書いてほしいことも無ければ undefined。壊れた値や知らないスタイルは既定に戻す */
+export function normalizeScriptPrompt(value: unknown): NarrationScriptPrompt | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { theme, detail, style, seconds } = value as Partial<Record<keyof NarrationScriptPrompt, unknown>>;
+  const prompt: NarrationScriptPrompt = {
+    theme: typeof theme === 'string' ? theme : '',
+    detail: typeof detail === 'string' ? detail : '',
+    style: SCRIPT_STYLE_OPTIONS.find((option) => option.value === style)?.value ?? 'standard',
+    seconds: typeof seconds === 'number' && Number.isFinite(seconds) ? snapScriptSeconds(seconds) : DEFAULT_SCRIPT_SECONDS,
+  };
+  return prompt.theme.trim() || prompt.detail.trim() ? prompt : undefined;
+}
 
 /** 原稿作成の generateContent へ送る本文を組み立てる。theme / detail はどちらか片方だけでもよい */
 export function buildNarrationScriptRequest(input: {
