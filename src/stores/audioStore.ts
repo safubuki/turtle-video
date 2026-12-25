@@ -33,6 +33,7 @@ interface CreateNarrationClipParams {
   volume?: number;
   aiScript?: string;
   aiVoice?: NarrationClip['aiVoice'];
+  aiSecondVoice?: NarrationClip['aiSecondVoice'];
   aiVoiceStyle?: string;
   aiNarrationScene?: string;
   aiTtsEngine?: NarrationClip['aiTtsEngine'];
@@ -126,7 +127,7 @@ interface AudioState {
   updateNarrationMeta: (id: string, updates: Partial<NarrationClip>) => void;
   replaceNarrationAudio: (
     id: string,
-    payload: Pick<NarrationClip, 'file' | 'url' | 'blobUrl' | 'duration' | 'sourceType' | 'isAiEditable' | 'aiScript' | 'aiVoice' | 'aiVoiceStyle' | 'aiNarrationScene' | 'aiTtsEngine' | 'aiTtsTone' | 'aiTtsPace' | 'aiTtsStyleDetail'>
+    payload: Pick<NarrationClip, 'file' | 'url' | 'blobUrl' | 'duration' | 'sourceType' | 'isAiEditable' | 'aiScript' | 'aiVoice' | 'aiSecondVoice' | 'aiVoiceStyle' | 'aiNarrationScene' | 'aiTtsEngine' | 'aiTtsTone' | 'aiTtsPace' | 'aiTtsStyleDetail'>
   ) => void;
   moveNarration: (id: string, direction: 'up' | 'down') => void;
   removeNarration: (id: string) => void;
@@ -660,6 +661,7 @@ export function createNarrationClip(params: CreateNarrationClipParams): Narratio
     isAiEditable: params.sourceType === 'ai',
     aiScript: params.aiScript,
     aiVoice: params.aiVoice,
+    aiSecondVoice: params.aiSecondVoice,
     aiVoiceStyle: params.aiVoiceStyle,
     aiNarrationScene: params.aiNarrationScene,
     aiTtsEngine: params.aiTtsEngine,
@@ -1232,6 +1234,7 @@ export const useAudioStore = create<AudioState>()(
               isAiEditable: payload.isAiEditable,
               aiScript: payload.aiScript,
               aiVoice: payload.aiVoice,
+              aiSecondVoice: payload.aiSecondVoice,
               aiVoiceStyle: payload.aiVoiceStyle,
               aiNarrationScene: payload.aiNarrationScene,
               aiTtsEngine: payload.aiTtsEngine,

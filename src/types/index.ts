@@ -42,7 +42,7 @@ export type VoiceId =
   | 'Sadachbia'
   | 'Sadaltager'
   | 'Sulafat';
-export type NarrationScriptLength = 'short' | 'medium' | 'long';
+export type NarrationScriptLength = 'short' | 'medium' | 'long' | 'xlong';
 /** Gemini 3.8 TTS 音声エンジン（旧保存データの 'legacy' は読込・編集時に既定へ移行する） */
 export type NarrationTtsEngine = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
 export type NarrationTtsTone = 'natural' | 'warm' | 'calm' | 'energetic' | 'clear';
@@ -63,6 +63,8 @@ export interface AiNarrationTakeCandidate {
   /** 聞き比べ中に念のため個別保存するときのファイル名（案番号付き） */
   downloadFileName: string;
   voice: string;
+  /** 掛け合いの 2 人目（B）の声。1 人読みでは空か未設定 */
+  secondVoice?: string;
   voiceLabel: string;
   script: string;
   voiceStyle: string;
@@ -396,6 +398,8 @@ export interface NarrationClip {
   aiScript?: string;
   /** 従来の30声、または Gemini 3.8 Voices API の音声 ID */
   aiVoice?: string;
+  /** 掛け合いの 2 人目（B）の声。未設定なら 1 人読み */
+  aiSecondVoice?: string;
   /** 全体の話し方ニュアンス（旧。場面指定 aiNarrationScene と併用可） */
   aiVoiceStyle?: string;
   /**

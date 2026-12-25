@@ -6,8 +6,14 @@
 import type { NarrationTtsEngine, NarrationTtsPace, NarrationTtsTone } from '../types';
 import {
   convertInlineEventMarkersToTtsTags,
+  convertReadingMarkersToSpeech,
+  isNarrationTonePresetLabel,
+  normalizeSpeakerMarkers,
   parseDeliveryMarkup,
+  splitTextBySpeaker,
   stripInlineEventMarkers,
+  stripSpeakerMarkers,
+  type NarrationSpeaker,
 } from './narrationDelivery';
 
 export const GEMINI_38_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -158,11 +164,69 @@ function getPresetPhrase(preset: Gemini38AtmospherePreset): string {
 const PHRASE_PRESETS = GEMINI_38_ATMOSPHERE_PRESETS.filter((preset) => getPresetPhrase(preset));
 
 const STYLE_JOINER = '、';
+
+// ---- 声のアレンジ（高さ・抑揚） ----
+// Voices API の声の作り変え（voice remixing）は有料プラン専用なので使わず、無料枠でも使える style の指示で行う。
+// 保存は styleDetail の中の定型句（「声の高さ：低め」）。古い版で開いても、補足の文としてそのまま読める。
+
+export type VoiceAdjustmentId = 'pitch' | 'inflection';
+export type VoiceAdjustmentValue = 'less' | 'normal' | 'more';
+export type VoiceAdjustments = Record<VoiceAdjustmentId, VoiceAdjustmentValue>;
+
+const PITCH_STYLES = { less: 'low pitch', normal: '', more: 'high pitch' } as const;
+const INFLECTION_STYLES = {
+  less: 'subtle, restrained inflection',
+  normal: '',
+  more: 'expressive, varied inflection',
+} as const;
+const FLAT_READING_STYLE = 'monotone and flat';
+
+export const GEMINI_38_VOICE_ADJUSTMENTS: ReadonlyArray<{
+  id: VoiceAdjustmentId;
+  label: string;
+  /** 選択中の設定を 1 行で見せるときの短い名前 */
+  shortLabel: string;
+  options: ReadonlyArray<{ value: VoiceAdjustmentValue; label: string; styleEn: string }>;
+}> = [
+  {
+    id: 'pitch',
+    label: '声の高さ',
+    shortLabel: '高さ',
+    options: [
+      { value: 'less', label: '低め', styleEn: PITCH_STYLES.less },
+      { value: 'normal', label: '標準', styleEn: PITCH_STYLES.normal },
+      { value: 'more', label: '高め', styleEn: PITCH_STYLES.more },
+    ],
+  },
+  {
+    id: 'inflection',
+    label: '抑揚',
+    shortLabel: '抑揚',
+    options: [
+      { value: 'less', label: '控えめ', styleEn: INFLECTION_STYLES.less },
+      { value: 'normal', label: '標準', styleEn: INFLECTION_STYLES.normal },
+      { value: 'more', label: '豊か', styleEn: INFLECTION_STYLES.more },
+    ],
+  },
+];
+
+const DEFAULT_VOICE_ADJUSTMENTS: VoiceAdjustments = { pitch: 'normal', inflection: 'normal' };
+
+/** 声のアレンジを styleDetail に残すための定型句（例「声の高さ：低め」）。標準は何も残さない */
+function getAdjustmentPhrases(adjustments: VoiceAdjustments): string[] {
+  return GEMINI_38_VOICE_ADJUSTMENTS.flatMap((entry) => {
+    const option = entry.options.find((candidate) => candidate.value === adjustments[entry.id]);
+    return option && option.value !== 'normal' ? [`${entry.label}：${option.label}`] : [];
+  });
+}
+
 const STYLE_EDGE_SEPARATORS = /^[、，,。\s]+|[、，,。\s]+$/gu;
 
 export interface ParsedAtmosphereStyle {
   /** 定型句で入っているプリセットの ID（定義順。演出と、tone に入りきらない 2 つ目以降の声の調子） */
   stylePresetIds: string[];
+  /** 声のアレンジ（高さ・抑揚） */
+  adjustments: VoiceAdjustments;
   /** 利用者が書いた補足（定型句を除いた残り） */
   freeText: string;
 }
@@ -180,24 +244,50 @@ export function parseAtmosphereStyleDetail(styleDetail: string): ParsedAtmospher
     found.add(preset.id);
     rest = `${rest.slice(0, index)}${STYLE_JOINER}${rest.slice(index + phrase.length)}`;
   }
+  // 声のアレンジは、読点で区切った 1 句がちょうど一致するときだけ取り出す（書きかけの補足を巻き込まない）
+  const adjustments: VoiceAdjustments = { ...DEFAULT_VOICE_ADJUSTMENTS };
+  for (const entry of GEMINI_38_VOICE_ADJUSTMENTS) {
+    for (const option of entry.options) {
+      const phrase = `${entry.label}：${option.label}`;
+      const clauses = rest.split(STYLE_JOINER);
+      if (option.value === 'normal' || !clauses.includes(phrase)) continue;
+      adjustments[entry.id] = option.value;
+      rest = clauses.filter((clause) => clause !== phrase).join(STYLE_JOINER);
+    }
+  }
   const freeText = rest
     .replace(/[、，,]{2,}/gu, STYLE_JOINER)
     .replace(STYLE_EDGE_SEPARATORS, '')
     .trim();
   return {
     stylePresetIds: PHRASE_PRESETS.filter((preset) => found.has(preset.id)).map((preset) => preset.id),
+    adjustments,
     freeText,
   };
 }
 
-/** プリセットの定型句と自由な補足から styleDetail を組み立てる */
-export function composeAtmosphereStyleDetail(stylePresetIds: readonly string[], freeText: string): string {
+/** プリセットの定型句・声のアレンジ・自由な補足から styleDetail を組み立てる */
+export function composeAtmosphereStyleDetail(
+  stylePresetIds: readonly string[],
+  freeText: string,
+  adjustments: VoiceAdjustments = DEFAULT_VOICE_ADJUSTMENTS,
+): string {
   const selected = new Set(stylePresetIds);
   const phrases = PHRASE_PRESETS
     .filter((preset) => selected.has(preset.id))
     .map(getPresetPhrase);
   const free = freeText.trim();
-  return [...phrases, free].filter(Boolean).join(STYLE_JOINER);
+  return [...phrases, ...getAdjustmentPhrases(adjustments), free].filter(Boolean).join(STYLE_JOINER);
+}
+
+/** 声のアレンジのボタンを押したときの次の styleDetail（雰囲気と補足はそのまま） */
+export function setVoiceAdjustment(
+  styleDetail: string,
+  id: VoiceAdjustmentId,
+  value: VoiceAdjustmentValue,
+): string {
+  const { stylePresetIds, adjustments, freeText } = parseAtmosphereStyleDetail(styleDetail);
+  return composeAtmosphereStyleDetail(stylePresetIds, freeText, { ...adjustments, [id]: value });
 }
 
 /** 画面で「選択中」に見せるプリセット ID（定義順。何も選んでいなければ「自然（標準）」） */
@@ -211,7 +301,7 @@ export function resolveActiveAtmospherePresetIds(tone: NarrationTtsTone, styleDe
 
 /**
  * 雰囲気ボタンを押したときの次の tone / styleDetail。
- * - 「自然（標準）」: 声の調子と演出を標準へ戻す（自由な補足は残す）
+ * - 「自然（標準）」: 声の調子と演出を標準へ戻す（声のアレンジと自由な補足は残す）
  * - それ以外: 付け外し（他の選択はそのまま）
  */
 export function toggleAtmospherePreset(
@@ -220,9 +310,9 @@ export function toggleAtmospherePreset(
 ): { tone: NarrationTtsTone; styleDetail: string } {
   const preset = GEMINI_38_ATMOSPHERE_PRESETS.find((entry) => entry.id === presetId);
   if (!preset) return current;
-  const { freeText } = parseAtmosphereStyleDetail(current.styleDetail);
+  const { freeText, adjustments } = parseAtmosphereStyleDetail(current.styleDetail);
   if (preset.id === 'natural') {
-    return { tone: 'natural', styleDetail: composeAtmosphereStyleDetail([], freeText) };
+    return { tone: 'natural', styleDetail: composeAtmosphereStyleDetail([], freeText, adjustments) };
   }
   const activeIds = resolveActiveAtmospherePresetIds(current.tone, current.styleDetail);
   const nextIds = activeIds.includes(preset.id)
@@ -233,30 +323,66 @@ export function toggleAtmospherePreset(
   const fallbackTone = current.tone === 'calm' ? 'calm' : 'natural';
   return {
     tone: primaryTone?.tone ?? fallbackTone,
-    styleDetail: composeAtmosphereStyleDetail(nextIds.filter((id) => id !== primaryTone?.id), freeText),
+    styleDetail: composeAtmosphereStyleDetail(nextIds.filter((id) => id !== primaryTone?.id), freeText, adjustments),
   };
 }
 
 /**
- * 日本語の演出・話し方テキスト → Gemini 3.8 TTS が強く反応する簡潔な英語 style 表現。
- * 公式ガイドに従い、長文の演技メモではなく短く明確な話し方指示へ寄せる。
+ * 日本語の演出・話し方テキスト → Gemini 3.8 TTS の style に書く簡潔な英語表現。
+ * ここに当てはまっても書いた内容は捨てない（訳しきれない部分は原文も一緒に送る）。
  */
 const JA_STYLE_PHRASES: ReadonlyArray<{ pattern: RegExp; en: string }> = [
   { pattern: /ニュースキャスター|ニュース調|ニュース風|報道|端正/, en: 'composed broadcast news anchor, crisp articulation' },
   { pattern: /読み聞かせ|物語|朗読|昔話/, en: 'evocative storytelling, warm cinematic phrasing' },
-  { pattern: /切なく|しんみり|悲しげ|悲しい|哀愁|憂い/, en: 'gentle, melancholic, and poignant tone' },
-  { pattern: /囁く|ささや|ASMR|ひそひそ|ウィスパー/, en: 'soft, intimate, whispered delivery' },
-  { pattern: /ドラマチック|感情豊か|劇的/, en: 'expressive, dramatic, emotionally rich delivery' },
+  { pattern: /切なく|切なげ|しんみり|悲し|哀愁|憂い/, en: 'gentle, melancholic, and poignant tone' },
+  { pattern: /囁く|囁き|ささや[くい]|ささやき|ASMR|ひそひそ|ウィスパー/, en: 'soft, intimate, whispered delivery' },
+  { pattern: /ドラマチック|感情豊か|感情を?込めて|劇的/, en: 'expressive, dramatic, emotionally rich delivery' },
   { pattern: /アニメ調|コミカル|ユーモア|おどけ|面白く/, en: 'playful, animated, comical delivery' },
   { pattern: /ドキュメンタリー|重厚|荘厳/, en: 'deep, authoritative documentary narration' },
-  { pattern: /熱血|ハイテンション|興奮|実況|盛り上げ/, en: 'enthusiastic, high-energy, excited delivery' },
+  { pattern: /熱血|ハイテンション|テンション(?:を|が)?高|興奮|実況|盛り上げ/, en: 'enthusiastic, high-energy, excited delivery' },
   { pattern: /相棒風|親身に|語りかける|フレンドリー|友人/, en: 'warm, conversational, friendly companion tone' },
-  { pattern: /ホラー|不気味|怖い|怪談|サスペンス/, en: 'eerie, hushed, suspenseful tone' },
+  { pattern: /ホラー|不気味|怖い|怖く|怪談|サスペンス/, en: 'eerie, hushed, suspenseful tone' },
   { pattern: /丁寧|フォーマル|礼儀正/, en: 'polite, formal, articulate delivery' },
   { pattern: /クール|冷静|淡々|無機質/, en: 'cool, deadpan, composed delivery' },
-  { pattern: /早口|スピーディ|テンポよく/, en: 'speaking rapidly' },
-  { pattern: /ゆっくり|スロー|丁寧な間/, en: 'speaking slowly' },
+  { pattern: /棒読み|抑揚(?:を|は|が)?(?:なし|無し)/, en: FLAT_READING_STYLE },
+  { pattern: /抑揚(?:を|は|が)?(?:豊か|大き|つけ|付け)/, en: INFLECTION_STYLES.more },
+  { pattern: /明る[くい]|元気|笑顔|楽し[くげそ]|にこやか/, en: 'bright, cheerful delivery' },
+  { pattern: /優し[くいげ]|やさし[くいげ]|柔らか|やわらか/, en: 'soft, gentle delivery' },
+  { pattern: /落ち着[いき]|穏やか|おだやか|ゆったり/, en: 'calm, relaxed delivery' },
+  { pattern: /静か|小声/, en: 'quiet, hushed delivery' },
+  { pattern: /はきはき|ハキハキ|はっきり|聞き取りやす[くい]/, en: 'crisp, clearly articulated delivery' },
+  { pattern: /力強[くい]|迫力/, en: 'powerful, forceful delivery' },
+  { pattern: /真剣|真面目|シリアス/, en: 'serious, earnest tone' },
+  { pattern: /問いかけ|疑問/, en: 'curious, questioning, rising intonation' },
+  { pattern: /笑いながら|笑って/, en: 'laughing while speaking' },
+  { pattern: /驚[いき]|びっくり/, en: 'surprised and amazed' },
+  { pattern: /低[めい](?:の)?(?:声|トーン)|(?:声|トーン)(?:を|は|が)?(?:低め|低く)|低音/, en: PITCH_STYLES.less },
+  { pattern: /高[めい](?:の)?(?:声|トーン)|(?:声|トーン)(?:を|は|が)?(?:高め|高く)|高音/, en: PITCH_STYLES.more },
+  { pattern: /早口|早め|スピーディ|テンポよく/, en: PACE_STYLES.fast },
+  { pattern: /ゆっくり|スロー|丁寧な間/, en: PACE_STYLES.slow },
 ];
+
+/** 「早口にならないように」「興奮しすぎず」など。英語の決まり文句にすると逆の意味になるので訳さない */
+const STYLE_NEGATION_RE =
+  /[かがさたなばまらわくしせ]な[いく]|(?:じゃ|では)な[いく]|ないで|ないよう|[かがさたなばまらわせぎめけれべ]ず(?:に|、|$)|すぎ|過ぎ|控えめ|抑え|避け|禁止|やめ/;
+
+/** 「最後は元気に」など一部分だけの指示。全体の指示として訳すと効きすぎるので、以降は原文のまま送る */
+const STYLE_PARTIAL_SCOPE_RE = /最後|最初|冒頭|途中|前半|後半|終盤|序盤|終わり|始め|だけ|ところ|部分|ときは|時は/;
+
+/** 訳語だけで意味が足りるかを見るときに無視する、つなぎの言葉 */
+const STYLE_FILLER_RE =
+  /っぽい|っぽく|っぽさ|みたい|よう|感じ|雰囲気|口調|話し方|しゃべり方|語り|読み|話して|話す|しゃべって|声|トーン|調子|とした|として|して|した|する|そう/g;
+/** 訳した言葉の前後に残る助詞・語尾（「〜風に」「〜めで」等）。これより長い残りは意味のある言葉とみなす */
+const STYLE_PARTICLE_RE = /^[風調的感げさなにでのとてくいりめきをがはもた]{1,2}$/;
+
+/** 辞書の言葉を除いたあとに、訳しきれていない言葉が残るか */
+function hasUntranslatedWords(clause: string, matched: ReadonlyArray<{ pattern: RegExp }>): boolean {
+  return matched
+    .reduce((current, entry) => current.replace(new RegExp(entry.pattern.source, 'g'), ' '), clause)
+    .replace(STYLE_FILLER_RE, ' ')
+    .split(/[\s・]+/u)
+    .some((word) => word.length > 0 && !STYLE_PARTICLE_RE.test(word));
+}
 
 function isMostlyAsciiText(value: string): boolean {
   const ascii = value.replace(/[^A-Za-z0-9]/g, '');
@@ -265,49 +391,129 @@ function isMostlyAsciiText(value: string): boolean {
   return ascii.length / Math.max(1, letters.length) >= 0.6;
 }
 
+interface StyleDetailParts {
+  preset: string[];
+  adjustments: VoiceAdjustments;
+  free: string[];
+}
+
 /**
- * 自由入力またはプリセット由来の話し方補足（styleDetail）を、
- * Gemini 3.8 TTS の speech_metadata.style に適した表現へ正規化する。
+ * 話し方補足（styleDetail）を、雰囲気ボタン・声のアレンジ・利用者が書いた分に分ける。
  * - 英語中心の指定はそのまま尊重する
- * - 日本語プリセットや既知表現は簡潔な英語 style（最大2句）へ変換して効きを高める
- * - 辞書にない独自の日本語表現は原文をそのまま残す
+ * - 日本語の既知表現は簡潔な英語にする。訳しきれない部分は原文も残す（書いた内容を捨てない）
  */
-export function normalizeGemini38StyleDetail(detail: string): string {
+function resolveStyleDetailParts(detail: string): StyleDetailParts {
   const trimmed = detail.trim();
-  if (!trimmed) return '';
 
   // プリセットの定型句（重ねがけ可）と自由な補足を分け、それぞれを英語 style にしてつなぐ。
   // 以前は全体を 1 つの文として辞書照合していたため、プリセットと補足を併記すると補足が捨てられていた。
-  const { stylePresetIds, freeText } = parseAtmosphereStyleDetail(trimmed);
-  // 英語の補足が長くても定型句を日本語のまま送らないよう、英語中心の判定は定型句が無いときだけ行う
-  if (stylePresetIds.length === 0 && isMostlyAsciiText(trimmed)) return trimmed;
-  const parts: string[] = [];
-  for (const id of stylePresetIds) {
-    const preset = PHRASE_PRESETS.find((entry) => entry.id === id);
-    if (preset?.styleEn) parts.push(preset.styleEn);
-  }
-  const freeEn = normalizeFreeStyleText(freeText);
-  if (freeEn) parts.push(freeEn);
-  return parts.filter((part, index) => parts.indexOf(part) === index).join(', ');
+  // 英語の補足が長くても定型句を日本語のまま送らないよう、英語中心の判定は自由な補足だけで行う
+  const { stylePresetIds, adjustments, freeText } = parseAtmosphereStyleDetail(trimmed);
+  const preset = stylePresetIds
+    .map((id) => PHRASE_PRESETS.find((entry) => entry.id === id)?.styleEn ?? '')
+    .filter(Boolean);
+  return { preset, adjustments, free: resolveFreeStyleParts(freeText) };
 }
 
-/** 利用者が書いた補足（プリセット以外）を英語 style へ寄せる。辞書にない表現は原文のまま */
-function normalizeFreeStyleText(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return '';
-  if (isMostlyAsciiText(trimmed)) return trimmed;
+/** 話し方補足（styleDetail）を speech_metadata.style に入れる 1 つの文字列にする */
+export function normalizeGemini38StyleDetail(detail: string): string {
+  const { preset, adjustments, free } = resolveStyleDetailParts(detail);
+  return joinStyleParts([
+    ...preset,
+    PITCH_STYLES[adjustments.pitch],
+    INFLECTION_STYLES[adjustments.inflection],
+    ...free,
+  ]);
+}
 
-  const matchedEn: string[] = [];
-  for (const entry of JA_STYLE_PHRASES) {
-    if (entry.pattern.test(trimmed) && !matchedEn.includes(entry.en)) {
-      matchedEn.push(entry.en);
-      if (matchedEn.length >= 2) break;
+function joinStyleParts(parts: readonly string[]): string {
+  return parts.filter((part, index) => part && parts.indexOf(part) === index).join(', ');
+}
+
+/**
+ * 利用者が書いた話し方を style の句に分ける。句読点ごとに見て、
+ * - 辞書の言葉だけでできている句は英語にする
+ * - 辞書の言葉以外も含む句は、英語と原文の両方を送る
+ * - 打ち消し・加減（〜しないで、〜すぎず）と、一部分だけの指示（最後は〜）は原文だけを送る
+ */
+function resolveFreeStyleParts(text: string): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (isMostlyAsciiText(trimmed)) return [trimmed];
+
+  const parts: string[] = [];
+  let rawRun: string[] = [];
+  const flushRaw = () => {
+    if (rawRun.length > 0) parts.push(rawRun.join(STYLE_JOINER));
+    rawRun = [];
+  };
+  let isPartialScope = false;
+  for (const clause of trimmed.split(/[、，,。．\n]+/u).map((entry) => entry.trim()).filter(Boolean)) {
+    isPartialScope = isPartialScope || STYLE_PARTIAL_SCOPE_RE.test(clause);
+    const matched = isPartialScope || STYLE_NEGATION_RE.test(clause)
+      ? []
+      : JA_STYLE_PHRASES.filter((entry) => entry.pattern.test(clause));
+    if (matched.length === 0) {
+      rawRun.push(clause);
+      continue;
     }
+    flushRaw();
+    parts.push(...matched.map((entry) => entry.en));
+    if (hasUntranslatedWords(clause, matched)) rawRun.push(clause);
   }
-  if (matchedEn.length > 0) {
-    return matchedEn.join(', ');
-  }
-  return trimmed;
+  flushRaw();
+  return parts.filter((part, index) => parts.indexOf(part) === index);
+}
+
+/** 部分アクセントのタグ → style に書く英語。載っていないタグ（bright / serious 等）はそのまま形容詞として使う */
+const PARTIAL_TAG_STYLES: Readonly<Record<string, string>> = {
+  emphasize: 'strongly emphasized delivery',
+  passionate: 'passionate, emotionally rich delivery',
+  whispers: 'whispering softly',
+  shouting: 'shouting loudly',
+  fast: PACE_STYLES.fast,
+  slow: PACE_STYLES.slow,
+  giggles: 'giggling while speaking',
+  crying: 'tearful, on the verge of crying',
+  instruction: 'clear, instructional tone',
+  reminder: 'friendly reminder tone',
+};
+
+/** 全体の「明るく元気」等と正反対になりやすい感情。この区間では雰囲気ボタンの分を外す */
+const CONTRASTING_EMOTION_TAGS: ReadonlySet<string> = new Set([
+  'sad', 'crying', 'angry', 'spooky', 'tired', 'panicked',
+]);
+
+interface PartialAccentStyle {
+  parts: string[];
+  /** 判定に使うタグ。打ち消し・加減の指示では null（全体設定を外さない） */
+  tag: string | null;
+}
+
+/** 部分アクセント《…》の style。自由入力は書いた内容を落とさずに送る */
+function resolvePartialAccentStyle(toneTag: string | null, toneLabel: string | null): PartialAccentStyle {
+  if (!toneTag) return { parts: [], tag: null };
+  const tagStyle = PARTIAL_TAG_STYLES[toneTag] ?? toneTag;
+  const label = toneLabel?.trim() ?? '';
+  if (!label || isNarrationTonePresetLabel(label)) return { parts: [tagStyle], tag: toneTag };
+  if (isMostlyAsciiText(label)) return { parts: [label], tag: toneTag };
+  if (STYLE_NEGATION_RE.test(label) || STYLE_PARTIAL_SCOPE_RE.test(label)) return { parts: [label], tag: null };
+  const parts = resolveFreeStyleParts(label);
+  // 補足の辞書に無くても、部分アクセント用のタグが分かるときは英語も添える（expressive は「不明」の意味）
+  const isRawOnly = parts.length === 1 && parts[0] === label;
+  return { parts: isRawOnly && toneTag !== 'expressive' ? [tagStyle, label] : parts, tag: toneTag };
+}
+
+function isPaceStyle(part: string): boolean {
+  return part === PACE_STYLES.fast || part === PACE_STYLES.slow;
+}
+
+function isPitchStyle(part: string): boolean {
+  return part === PITCH_STYLES.less || part === PITCH_STYLES.more;
+}
+
+function isInflectionStyle(part: string): boolean {
+  return part === INFLECTION_STYLES.more || part === FLAT_READING_STYLE;
 }
 
 /** 部分アクセントタグが全体の速度指示と競合するかどうか */
@@ -324,6 +530,8 @@ export function buildGemini38TtsRequest(input: {
   engine: NarrationTtsEngine;
   script: string;
   voice: string;
+  /** 掛け合いの 2 人目（B）の声。空なら 1 人で読む */
+  secondVoice?: string;
   tone: NarrationTtsTone;
   pace: NarrationTtsPace;
   styleDetail: string;
@@ -337,53 +545,94 @@ export function buildGemini38TtsRequest(input: {
 
   const baseTone = TONE_STYLES[input.tone];
   const basePace = PACE_STYLES[input.pace];
-  const normalizedDetail = normalizeGemini38StyleDetail(input.styleDetail);
+  const detail = resolveStyleDetailParts(input.styleDetail);
+  // 補足に「ゆっくり」等と書いてあれば、速さボタンより補足を優先する（正反対の指示を同時に送らない）
+  const detailPace = detail.free.filter(isPaceStyle);
+  const paceParts = detailPace.length > 0 ? detailPace : [basePace];
+  const freeParts = detail.free.filter((part) => !isPaceStyle(part));
+  // 声のアレンジも同じく、補足に高さ・抑揚が書いてあれば補足を優先する
+  const pitchPart = detail.free.some(isPitchStyle) ? '' : PITCH_STYLES[detail.adjustments.pitch];
+  const inflectionPart = detail.free.some(isInflectionStyle)
+    ? ''
+    : INFLECTION_STYLES[detail.adjustments.inflection];
 
-  const content: Array<{
-    type: 'text';
-    text: string;
-    annotations?: Array<{ type: 'speech_metadata'; style: string }>;
-  }> = [];
-  let leadingWhitespace = '';
+  const secondVoice = input.secondVoice?.trim() ?? '';
+  const script = secondVoice ? normalizeSpeakerMarkers(input.script) : stripSpeakerMarkers(input.script);
+  const turns: Array<{ text: string; style: string; speaker: NarrationSpeaker }> = [];
+  let leadingText = '';
+  let speaker: NarrationSpeaker = 'A';
 
-  for (const segment of parseDeliveryMarkup(input.script)) {
-    const convertedText = convertInlineEventMarkersToTtsTags(segment.text);
-    if (!convertedText.trim()) {
-      if (content.length > 0) content[content.length - 1].text += convertedText;
-      else leadingWhitespace += convertedText;
-      continue;
-    }
-
+  for (const segment of parseDeliveryMarkup(script)) {
     // 全体設定と部分アクセントの矛盾を防ぐ：
     // - 部分アクセントが早口/ゆっくりのときは全体速度を外す
-    // - 部分アクセントがささやき/叫びのときは全体トーンの競合を避けて部分演出を優先する
-    const segmentStyleParts = [
-      isDeliveryOverrideTag(segment.toneTag) ? '' : baseTone,
-      isPaceOverrideTag(segment.toneTag) ? '' : basePace,
-      isDeliveryOverrideTag(segment.toneTag) ? '' : normalizedDetail,
-      segment.toneTag ?? '',
-    ].filter(Boolean);
-    const style = segmentStyleParts.join(', ');
+    // - 部分アクセントがささやき/叫びのときは全体トーンと補足を外す
+    // - 部分アクセントが悲しい/怒り等のときは雰囲気ボタンの分だけを外す（補足の「関西弁で」等は残す）
+    const accent = resolvePartialAccentStyle(segment.toneTag, segment.toneLabel);
+    const isDeliveryOverride = isDeliveryOverrideTag(accent.tag);
+    // - 声の高さは全区間でそろえる（部分アクセントで高さを指定した区間だけ外す）
+    // - 抑揚は、速さ以外の部分アクセントがある区間では外して部分アクセントに任せる
+    const accentSetsPitch = accent.parts.some(isPitchStyle);
+    const accentSetsInflection = accent.parts.length > 0 && !isPaceOverrideTag(accent.tag);
+    const dropsAtmosphere = isDeliveryOverride || CONTRASTING_EMOTION_TAGS.has(accent.tag ?? '');
+    const style = joinStyleParts([
+      ...(dropsAtmosphere ? [] : [baseTone]),
+      ...(isPaceOverrideTag(accent.tag) ? [] : paceParts),
+      ...(dropsAtmosphere ? [] : detail.preset),
+      accentSetsPitch ? '' : pitchPart,
+      accentSetsInflection ? '' : inflectionPart,
+      ...(isDeliveryOverride ? [] : freeParts.filter((part) => !accentSetsPitch || !isPitchStyle(part))),
+      ...accent.parts,
+    ]);
 
-    content.push({
-      type: 'text',
-      text: leadingWhitespace + convertedText,
-      ...(style ? { annotations: [{ type: 'speech_metadata', style }] } : {}),
-    });
-    leadingWhitespace = '';
+    for (const piece of splitTextBySpeaker(segment.text, speaker)) {
+      speaker = piece.speaker;
+      const text = convertInlineEventMarkersToTtsTags(convertReadingMarkersToSpeech(piece.text));
+      const previous = turns[turns.length - 1];
+      // 空白や【少し間】だけの区間は、読む言葉のある前後の区間へつなげる（間だけを 1 区間として送らない）
+      if (!stripInlineEventMarkers(text).trim()) {
+        if (previous) previous.text += text;
+        else leadingText += text;
+        continue;
+      }
+      // 掛け合いで同じ人が同じ話し方で続くときは、1 つのセリフにまとめる
+      if (secondVoice && previous?.speaker === speaker && previous.style === style) {
+        previous.text += text;
+        continue;
+      }
+      turns.push({ text: leadingText + text, style, speaker });
+      leadingText = '';
+    }
   }
 
-  const hasSpokenText = content.some((part) => stripInlineEventMarkers(part.text).trim().length > 0);
-  if (content.length === 0 || !hasSpokenText) {
+  if (turns.length === 0) {
     throw new Error('読み上げる原稿が空です。');
   }
+
+  // 2 人分の声を指定できるのは、2 人とも話すときだけ（公式の条件）。片方だけならその人の声で 1 人読みにする
+  const isDialogue = new Set(turns.map((turn) => turn.speaker)).size === 2 && Boolean(secondVoice);
+  const content = turns.map((turn) => ({
+    type: 'text' as const,
+    text: isDialogue ? turn.text.trim() : turn.text,
+    ...(isDialogue || turn.style
+      ? {
+          annotations: [{
+            type: 'speech_metadata' as const,
+            ...(isDialogue ? { speaker: turn.speaker } : {}),
+            ...(turn.style ? { style: turn.style } : {}),
+          }],
+        }
+      : {}),
+  }));
+  const speechConfig = isDialogue
+    ? { speakers: [{ speaker: 'A', voice: input.voice }, { speaker: 'B', voice: secondVoice }] }
+    : [{ voice: turns[0].speaker === 'B' ? secondVoice : input.voice }];
 
   return {
     model: input.engine,
     store: false,
     input: [{ type: 'user_input' as const, content }],
     response_format: { type: 'audio' as const, mime_type: 'audio/wav' as const },
-    generation_config: { speech_config: [{ voice: input.voice }] },
+    generation_config: { speech_config: speechConfig },
   };
 }
 

@@ -242,6 +242,7 @@ describe('uiStore', () => {
         exportExt: 'mp4',
         showAiModal: true,
         aiPrompt: 'prompt',
+        aiPromptDetail: '1行目\n2行目',
         aiScript: 'script',
         isAiLoading: true,
       });
@@ -257,6 +258,8 @@ describe('uiStore', () => {
       expect(state.isProcessing).toBe(false);
       expect(state.exportUrl).toBeNull();
       expect(state.showAiModal).toBe(false);
+      expect(state.aiPrompt).toBe('');
+      expect(state.aiPromptDetail).toBe('');
     });
   });
 });

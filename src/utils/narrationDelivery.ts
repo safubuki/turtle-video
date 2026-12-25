@@ -13,6 +13,7 @@
  * @see https://ai.google.dev/gemini-api/docs/speech-generation
  * @see https://aistudio.google.com/generate-speech
  */
+import { CAPTION_HARD_BREAK } from './narrationCaptionPlan';
 
 /**
  * ナレーション全体の場面プリセット。
@@ -181,6 +182,11 @@ const LEGACY_TONE_PRESETS: ReadonlyArray<{ id: string; label: string; tag: strin
   { id: 'soft', label: 'やわらかく', tag: 'soft' },
   { id: 'emphasize', label: '強調して', tag: 'emphasize' },
 ];
+
+/** ボタンで付けた語り口調（旧プリセットを含む）か。false なら利用者の自由入力 */
+export function isNarrationTonePresetLabel(label: string): boolean {
+  return [...NARRATION_TONE_PRESETS, ...LEGACY_TONE_PRESETS].some((preset) => preset.label === label);
+}
 
 /** 閉じマーカー */
 export const DELIVERY_CLOSE_MARKER = '《/》';
@@ -531,12 +537,202 @@ export function listAppliedInlineEventLabels(script: string): string[] {
   return labels;
 }
 
-/** 語り口調マーカーおよび瞬間タグを除いた平文（キャプション生成・表示用） */
-export function stripDeliveryMarkers(script: string): string {
-  const withoutRange = parseDeliveryMarkup(script)
+/** 語り口調マーカー《…》《/》だけを外す（間・読み方・話者の印は残す） */
+function stripToneMarkers(script: string): string {
+  return parseDeliveryMarkup(script)
     .map((s) => s.text)
     .join('');
-  return stripInlineEventMarkers(withoutRange);
+}
+
+/** 語り口調・瞬間タグ・読み方・話者の印をすべて除いた平文（キャプション生成・表示用） */
+export function stripDeliveryMarkers(script: string): string {
+  return stripReadingMarkers(stripSpeakerMarkers(stripInlineEventMarkers(stripToneMarkers(script))));
+}
+
+/** キャプション作成用の平文。掛け合いで話す人が変わる所には、必ずカードを分ける印を入れる */
+export function buildCaptionSourceText(script: string): string {
+  const withoutEvents = stripInlineEventMarkers(stripToneMarkers(script));
+  return stripReadingMarkers(withoutEvents.replace(SPEAKER_MARKER_RE, CAPTION_HARD_BREAK));
+}
+
+// ---- 読み方の指定 ［清水寺｜きよみずでら］ ----
+// 原稿の中に「元の言葉」と「読み」を並べて書く。音声生成には読みだけ、キャプションには元の言葉だけを使う。
+// 保存項目を増やさず、分割・複製・再編集でも原稿と一緒に残る。
+
+export interface NarrationReading {
+  word: string;
+  reading: string;
+}
+
+const READING_MARKER_RE = /［([^［］｜]+)｜([^［］｜]+)］/g;
+/** 読み方を付ける対象から外す、既存の印（語り口調・瞬間タグ・話者・読み方） */
+const ANY_MARKER_SPLIT_RE = /(《[^》]*》|【[^】]*】|［[^［］｜]+｜[^［］｜]+］)/;
+
+/** 言葉・読みに使えない記号（印と区別できなくなるもの）を除く */
+export function sanitizeReadingText(value: string): string {
+  return value.replace(/[［］｜《》【】\r\n]/g, '').trim();
+}
+
+/** 読み方の印を元の言葉へ戻す */
+export function stripReadingMarkers(text: string): string {
+  return (text ?? '').replace(READING_MARKER_RE, '$1');
+}
+
+/** 読み方の印を読みへ置き換える（音声生成用） */
+export function convertReadingMarkersToSpeech(text: string): string {
+  return (text ?? '').replace(READING_MARKER_RE, '$2');
+}
+
+/** 原稿で指定済みの読み方（重複除去・出現順） */
+export function listNarrationReadings(script: string): NarrationReading[] {
+  const seen = new Set<string>();
+  const readings: NarrationReading[] = [];
+  for (const match of (script ?? '').matchAll(READING_MARKER_RE)) {
+    if (seen.has(match[0])) continue;
+    seen.add(match[0]);
+    readings.push({ word: match[1], reading: match[2] });
+  }
+  return readings;
+}
+
+/** 原稿の中の同じ言葉すべてに読み方を付ける。すでに付いている同じ言葉は新しい読みへ直す */
+export function applyNarrationReading(
+  script: string,
+  word: string,
+  reading: string,
+): { text: string; count: number } {
+  const source = script ?? '';
+  const safeWord = sanitizeReadingText(word);
+  const safeReading = sanitizeReadingText(reading);
+  if (!safeWord || !safeReading) return { text: source, count: 0 };
+  const marker = `［${safeWord}｜${safeReading}］`;
+  let count = 0;
+  const text = source
+    .split(ANY_MARKER_SPLIT_RE)
+    .map((part) => {
+      if (part.startsWith(`［${safeWord}｜`)) {
+        count += 1;
+        return marker;
+      }
+      if (ANY_MARKER_SPLIT_RE.test(part)) return part;
+      const pieces = part.split(safeWord);
+      count += pieces.length - 1;
+      return pieces.join(marker);
+    })
+    .join('');
+  return { text, count };
+}
+
+/** 指定した読み方を外して元の言葉へ戻す */
+export function removeNarrationReading(script: string, target: NarrationReading): string {
+  return (script ?? '').split(`［${target.word}｜${target.reading}］`).join(target.word);
+}
+
+/** まだ読み方が付いていない所に、その言葉があるか */
+export function hasUnmarkedWord(script: string, word: string): boolean {
+  if (!word) return false;
+  return (script ?? '')
+    .split(ANY_MARKER_SPLIT_RE)
+    .some((part) => !ANY_MARKER_SPLIT_RE.test(part) && part.includes(word));
+}
+
+// ---- 2人の掛け合い 【A】【B】 ----
+// 1 行 = 1 人のセリフ。行頭の【A】【B】で話す人を決める。印のない行は前の人が続けて話す（最初は A）。
+
+export type NarrationSpeaker = 'A' | 'B';
+
+const SPEAKER_MARKER_RE = /【([AB])】[ \t\u3000]*/g;
+/** 手入力・貼り付け・AI の出力で使われやすい書き方（「A：」「[A]」「Ａ：」等。行頭だけ） */
+const LOOSE_SPEAKER_RE =
+  /^[ \t\u3000]*(?:【[ \t\u3000]*([ABabＡＢ])[ \t\u3000]*】|\[[ \t\u3000]*([ABabＡＢ])[ \t\u3000]*\]|([ABabＡＢ])[ \t\u3000]*(?=[：:]))[ \t\u3000]*[：:]?[ \t\u3000]*/gm;
+
+/** 話者の印を外す。行の途中で話す人が変わるときは改行で分ける */
+export function stripSpeakerMarkers(text: string): string {
+  return (text ?? '').replace(SPEAKER_MARKER_RE, (_match, _speaker, offset: number, whole: string) => (
+    offset > 0 && whole[offset - 1] !== '\n' ? '\n' : ''
+  ));
+}
+
+/** 「A：」「[B]」などの書き方を【A】【B】へそろえる */
+export function normalizeSpeakerMarkers(script: string): string {
+  return (script ?? '').replace(LOOSE_SPEAKER_RE, (_match, a?: string, b?: string, c?: string) => {
+    const speaker = (a ?? b ?? c ?? 'A').normalize('NFKC').toUpperCase();
+    return `【${speaker}】`;
+  });
+}
+
+/** 話者の印で文を分ける。印より前は current の人のセリフ */
+export function splitTextBySpeaker(
+  text: string,
+  current: NarrationSpeaker,
+): Array<{ speaker: NarrationSpeaker; text: string }> {
+  const pieces: Array<{ speaker: NarrationSpeaker; text: string }> = [];
+  let speaker = current;
+  let lastIndex = 0;
+  for (const match of text.matchAll(SPEAKER_MARKER_RE)) {
+    if (match.index > lastIndex) pieces.push({ speaker, text: text.slice(lastIndex, match.index) });
+    speaker = match[1] as NarrationSpeaker;
+    lastIndex = match.index + match[0].length;
+  }
+  // 最後の印の後ろは、空でも「ここから話す人」を次の区間へ伝えるために返す
+  pieces.push({ speaker, text: text.slice(lastIndex) });
+  return pieces;
+}
+
+/** A と B の両方に、読む言葉のあるセリフがあるか（「A：」などの書き方も数える） */
+export function hasBothSpeakers(script: string): boolean {
+  const text = stripInlineEventMarkers(stripToneMarkers(normalizeSpeakerMarkers(script)));
+  const used = new Set(
+    splitTextBySpeaker(text, 'A').filter((piece) => piece.text.trim()).map((piece) => piece.speaker),
+  );
+  return used.size === 2;
+}
+
+function setSpeakerOfLine(line: string, speaker: NarrationSpeaker): string {
+  // 語り口調の開きマーカーの後ろに付いた話者の印も外してから、行頭へ付け直す
+  return `【${speaker}】${line.replace(/^[ \t\u3000]*((?:《[^》]*》)*)【[AB]】[ \t\u3000]*/, '$1')}`;
+}
+
+/** カーソルのある行（選択中はそのすべての行）を、指定した人のセリフにする */
+export function setLineSpeaker(
+  script: string,
+  selectionStart: number,
+  selectionEnd: number,
+  speaker: NarrationSpeaker,
+): WrapToneResult {
+  // 「A：」などで書いた行もそろえてから付け直す（カーソル位置は、そろえた後の位置へ読み替える）
+  const raw = script ?? '';
+  const source = normalizeSpeakerMarkers(raw);
+  const rawRange = clampRange(selectionStart, selectionEnd, raw.length);
+  const { start, end } = clampRange(
+    normalizeSpeakerMarkers(raw.slice(0, rawRange.start)).length,
+    normalizeSpeakerMarkers(raw.slice(0, rawRange.end)).length,
+    source.length,
+  );
+  // 行末の改行まで選んだときに、次の行を巻き込まない
+  const lastChar = end > start && source[end - 1] === '\n' ? end - 1 : end;
+  const blockStart = source.lastIndexOf('\n', start - 1) + 1;
+  const nextBreak = source.indexOf('\n', lastChar);
+  const blockEnd = nextBreak < 0 ? source.length : nextBreak;
+  const lines = source.slice(blockStart, blockEnd).split('\n');
+  const block = lines
+    .map((line) => (line.trim() || lines.length === 1 ? setSpeakerOfLine(line, speaker) : line))
+    .join('\n');
+  return {
+    text: source.slice(0, blockStart) + block + source.slice(blockEnd),
+    caret: blockStart + Math.max(3, block.length - (blockEnd - lastChar)),
+  };
+}
+
+/** 1 行ずつ（1 行だけなら 1 文ずつ）、A と B を交互に割り当てる */
+export function alternateLineSpeakers(script: string): string {
+  const lines = stripSpeakerMarkers(normalizeSpeakerMarkers(script)).split('\n').map((line) => line.trim()).filter(Boolean);
+  const turns = lines.length === 1
+    ? (lines[0].match(/[^。！？!?]+(?:[。！？!?]+[」』）)]*)?|[。！？!?]+/gu) ?? lines)
+    : lines;
+  return turns
+    .map((line, index) => setSpeakerOfLine(line.trim(), index % 2 === 0 ? 'A' : 'B'))
+    .join('\n');
 }
 
 /** 適用中の語り口調ラベル一覧（重複除去・出現順） */
@@ -583,6 +779,18 @@ export function findTouchedMarkedRange(
   return { start: min, end: max };
 }
 
+/** 選択の端が ［言葉｜読み］ の途中にあるとき、印を壊さないよう印の外側まで広げる */
+function expandOverReadingMarkers(source: string, start: number, end: number): { start: number; end: number } {
+  let nextStart = start;
+  let nextEnd = end;
+  for (const match of source.matchAll(READING_MARKER_RE)) {
+    const markerEnd = match.index + match[0].length;
+    if (nextStart > match.index && nextStart < markerEnd) nextStart = match.index;
+    if (nextEnd > match.index && nextEnd < markerEnd) nextEnd = markerEnd;
+  }
+  return { start: nextStart, end: nextEnd };
+}
+
 /**
  * 選択範囲へ語り口調マーカーを付ける。
  * 範囲が空なら変更なし。既存の《…》《/》を含む範囲は一度平文化してから包む。
@@ -594,10 +802,11 @@ export function wrapRangeWithTone(
   toneLabel: string,
 ): WrapToneResult {
   const source = script ?? '';
-  const { start, end } = clampRange(selectionStart, selectionEnd, source.length);
-  if (start === end) {
-    return { text: source, caret: end };
+  const range = clampRange(selectionStart, selectionEnd, source.length);
+  if (range.start === range.end) {
+    return { text: source, caret: range.end };
   }
+  const { start, end } = expandOverReadingMarkers(source, range.start, range.end);
 
   const open = buildOpenMarker(toneLabel);
   if (!open) {
@@ -605,9 +814,9 @@ export function wrapRangeWithTone(
   }
 
   const selected = source.slice(start, end);
-  // 選択内のマーカーは外してから包む（二重マーカー防止）
-  const plainSelected = stripDeliveryMarkers(selected);
-  if (!plainSelected) {
+  // 選択内の語り口調は外してから包む（二重マーカー防止）。間・読み方・話者の印は残す
+  const plainSelected = stripToneMarkers(selected);
+  if (!stripDeliveryMarkers(plainSelected).trim()) {
     return { text: source, caret: end };
   }
 
@@ -632,7 +841,7 @@ export function unwrapRangeTone(
   const touched = findTouchedMarkedRange(source, start, end);
 
   if (touched) {
-    const plain = stripDeliveryMarkers(source.slice(touched.start, touched.end));
+    const plain = clearAllDeliveryMarkers(source.slice(touched.start, touched.end));
     const next = source.slice(0, touched.start) + plain + source.slice(touched.end);
     return { text: next, caret: touched.start + plain.length };
   }
@@ -642,7 +851,7 @@ export function unwrapRangeTone(
   }
 
   const selected = source.slice(start, end);
-  const plainSelected = stripDeliveryMarkers(selected);
+  const plainSelected = clearAllDeliveryMarkers(selected);
   if (plainSelected === selected) {
     return { text: source, caret: end };
   }
@@ -650,9 +859,9 @@ export function unwrapRangeTone(
   return { text: next, caret: start + plainSelected.length };
 }
 
-/** 原稿から語り口調マーカーをすべて外す */
+/** 語り口調マーカーと瞬間タグをすべて外す（読み方と話者の印は演出ではないので残す） */
 export function clearAllDeliveryMarkers(script: string): string {
-  return stripDeliveryMarkers(script);
+  return stripInlineEventMarkers(stripToneMarkers(script));
 }
 
 /**

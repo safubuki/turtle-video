@@ -5458,6 +5458,7 @@ export 終了（成功/失敗/中断）
   - レスポンスの `parts` 読み取り時に `!part.thought` で思考パートを除外する防御を追加。
   - TTS の既定（`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`）は既に最新かつ無料枠あり・廃止予定なしのため据え置き。
 - **注意**: 今後モデルを更新する際も、Free Tier（無料枠）の有無を公式料金ドキュメント（`ai.google.dev/gemini-api/docs/pricing`）で確認してから選定する。
+- **続き**: 13-351 で既定を `gemini-helium`、予備を `['gemini-3.8-flash', 'gemini-3.5-flash-lite']` に更新した（2027-05-07 終了予定の `gemini-3.1-flash-lite` は外した）。
 
 ### 13-318. 終了予定の `gemini-2.5-flash-preview-tts`（従来方式 `legacy`）を削除し Gemini 3.8 TTS へ一本化
 
@@ -5863,3 +5864,58 @@ export 終了（成功/失敗/中断）
   - 「声も大きく下がった所」の注意は、わざと人の声を減らしている所を数えない。
   - 欄を開いた時点で解析を始める（`SoundRemovalPanel` の `useEffect` → `onAnalyze` → `requestVoiceIsolation`）。状態が未開始のときだけ頼む。失敗（error）で自動のやり直しをすると、音の無い動画で失敗を繰り返すので、やり直しはボタンだけにする。
   - グラフ（`ClipBgmLevelChart`）はどちらの決め方でもスライダーより上。解析中・失敗は `placeholder` で同じ場所に出す。操作の途中で出入りする文をスライダーより上へ置かない（スライダーが動いて押し間違える）。
+
+### 13-351. AI原稿の「書いてほしいこと」（複数行）と、原稿作成モデルの Gemini Helium への更新
+
+- **ファイル**: `src/utils/narrationScript.ts`（新規。`buildNarrationScriptRequest`）, `src/constants/index.ts`, `src/stores/uiStore.ts`（`aiPromptDetail`）, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, テスト `aiNarrationScriptInput.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。プロジェクトの保存形式は変更なし。
+- **問題**: AI原稿の入力が 1 行だけで、入れたい内容を詳しく書けなかった。また原稿作成モデルが 2026-12-18 公開の `gemini-helium` より古かった。
+- **対策**:
+  - テーマは 1 行のまま、複数行の「書いてほしいこと（任意）」を追加。片方だけでも作成できる。改行はそのまま送る。テーマだけのときの指示文は以前と同じ。
+  - `GEMINI_SCRIPT_MODEL` を `gemini-helium`（無料枠あり）に更新。使えないときの予備への切り替えと通知は従来どおり（13-5）。
+- **注意**:
+  - モデルの選択欄は置かない。一度 Flash-Lite / Helium / Neon の選択式を作ったが、`gemini-4-neon` / `gemini-4-carbon` は有料プラン専用で無料では使えないため、利用者の判断で Helium だけにした（2026-12-25）。
+  - Helium は既定の考える深さが HIGH なので `thinkingLevel: 'LOW'` を付ける。Gemini 4 系・Helium では `MINIMAL` や `thinkingBudget` は 400 になる。`temperature` / `topP` / `topK` も付けない。予備モデルには何も付けない。
+  - TTS は `gemini-3.8-flash-tts` / `-lite-tts` が最新のため据え置き（2026-12-25 確認）。
+  - 新規作成・既存ナレーションの再編集を開くときは、テーマと一緒に `aiPromptDetail` も空にする。
+
+### 13-352. AIナレーションの補足・部分アクセントが、捨てられたり逆の意味で送られたりする不具合の修正
+
+- **ファイル**: `src/utils/gemini38Tts.ts`, `src/utils/narrationDelivery.ts`（`isNarrationTonePresetLabel`）, `src/constants/sectionHelp.ts`, テスト `gemini38Tts.test.ts`
+- **対象 flavor**: 共通（standard / apple-safari）。画面・保存形式は変更なし。
+- **問題**（`buildGemini38TtsRequest` の出力を並べて確認）:
+  - 補足は辞書に当たると最大 2 句の英語だけを送り、残りを捨てていた（「ゆっくり優しく、最後は元気に」→ `speaking slowly` だけ）。
+  - 打ち消しも辞書に当たっていた（「早口にならないように」→ `speaking rapidly`、「ささやかないで」→ ささやき）。
+  - 部分アクセントの自由入力は、辞書に無いとすべて `expressive`、英語は先頭 2 語だけになっていた。定型も `emphasize` / `fast` 等の旧タグのままで、公式の style の書き方（`speaking rapidly` 等）と違っていた。
+  - 速さボタンと補足の速さが正反対のとき、両方を送っていた。【少し間】だけの区間を 1 区間として送っていた。
+- **対策**: `resolveFreeStyleParts` が句読点ごとに、訳語だけ／訳語＋原文／原文だけ（打ち消し・一部分の指示）を選ぶ。部分アクセントは `resolvePartialAccentStyle` で同じ処理を通す。
+- **注意**:
+  - 辞書（`JA_STYLE_PHRASES`）へ足すときは、打ち消し（`STYLE_NEGATION_RE`）と「切なく」のような紛らわしい語のテストも足す。迷ったら原文を送る側に倒す。
+  - 正規表現の後読み（`(?<!…)`）は古い Safari で構文エラーになるので使わない。
+  - `narrationDelivery.ts` の `toneTag`（1 語の英語）は、競合判定と英語の手がかりにだけ使う。送る文の本体にしない。
+  - 実際の API での聴き比べは未実施（2026-12-25 時点）。
+
+### 13-353. AIナレーションの「声のアレンジ」（声の高さ・抑揚）
+
+- **ファイル**: `src/utils/gemini38Tts.ts`（`GEMINI_38_VOICE_ADJUSTMENTS` / `setVoiceAdjustment`）, `src/components/modals/AiModal.tsx`（`VoiceArrangeRow`）, `src/constants/sectionHelp.ts`, テスト `aiNarrationAtmosphereCombo.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **経緯**: 利用者の希望は Google の voice remixing（`POST /v1beta/voices` の `prompted.base_voice`）だったが、公式ドキュメントで有料プラン（Tier 1 以上）専用と分かり、利用者の判断で「無料でできる形」にした（2026-12-25）。無料枠でも使える `speech_metadata.style` の指示（`low pitch` 等）で行う。
+- **保存**: 新しい保存項目は増やさず、`aiTtsStyleDetail` の定型句「声の高さ：低め」「抑揚：豊か」として残す。読み取りは「、」区切りの 1 句が完全一致のときだけ。`composeAtmosphereStyleDetail` を呼ぶ所は、必ず `adjustments` も渡す（渡し忘れると選択が消える）。
+- **競合**: 補足 ＞ ボタン。部分アクセントの区間では、高さはそろえ、抑揚は外す（速さだけのアクセントは除く）。
+- **注意**: 定型句の文言を変えるときは旧文言も読めるようにする。年齢・性別・訛りは公式指針で style に書かないよう案内されているので、ボタンとして足さない。
+
+### 13-354. AIナレーションの「読み方の指定」「2人の掛け合い」「さらに長め」
+
+- **ファイル**: `src/utils/narrationDelivery.ts`, `src/utils/gemini38Tts.ts`, `src/utils/narrationScript.ts`, `src/utils/narrationReadings.ts`（新規）, `src/utils/narrationCaptionPlan.ts`（`CAPTION_HARD_BREAK`）, `src/components/modals/AiModal.tsx`, `src/components/modals/NarrationReadingPanel.tsx`（新規）, `src/components/TurtleVideo.tsx`, 保存まわり（`types` / `audioStore` / `uiStore` / `projectStore` / `indexedDB` / `useAutoSave`）, テスト `aiNarrationDialogueAndReadings.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **設計**: 原稿は 1 つの文字列のまま、印で表す（13-162 の方針）。
+  - 読み方 `［言葉｜読み］`: 音声へは読み、キャプションへは言葉。Gemini TTS に読み指定の公式機能が見つからないため、かなに置き換えて送る。
+  - 話者 `【A】` `【B】`: 行頭に置く。次の印まで同じ人が話す。
+- **送信**: 2 人とも話すときだけ `speech_config: { speakers: [{ speaker, voice }, …] }` とし、**すべての** content の `speech_metadata` に `speaker` を付ける（公式の条件。2 人ちょうど）。片方だけのときは、その人の声で 1 人用の形にする。1 人用の形は以前と同じ。
+- **注意**:
+  - 印を増やすときは `stripDeliveryMarkers`（表示・キャプション）、`buildCaptionSourceText`、`buildGemini38TtsRequest` の 3 つで扱いを決める。`clearAllDeliveryMarkers` と `wrapRangeWithTone` / `unwrapRangeTone` は語り口調と瞬間タグだけを外し、読み方と話者は残す。
+  - キャプションは短いカードを前へまとめる処理（`mergeSmallTail`）がある。句点を補うだけでは話者をまたいでまとまるので、`CAPTION_HARD_BREAK` で分ける。
+  - `AiModal` の `aiVoice` / `onVoiceChange` は「今選んでいる人（A / B）の声」。A の声そのものは `primaryVoice`。
+  - `aiSecondVoice` を扱う所は `aiVoice` と同じ並び（保存・自動保存のハッシュ・再編集・候補の採用）。足し忘れると、掛け合いが 1 人読みで開く。
+  - 2 人読み上げでは「話す人が変わる所で声が入れ替わる」という利用者報告が Google のフォーラムに複数ある（2026-11〜12。Google は解消済みと回答、その後の報告もあり）。画面で聞き比べを案内する。1 セリフずつ別に送ると声は安定するが、会話の流れが途切れるため採らない。
+  - 実際の API での聴き比べは未実施（2026-12-25 時点）。

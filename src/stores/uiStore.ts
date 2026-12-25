@@ -36,8 +36,12 @@ interface UIState {
   // AI Modal
   showAiModal: boolean;
   aiPrompt: string;
+  /** AI原稿の「書いてほしいこと」（複数行） */
+  aiPromptDetail: string;
   aiScript: string;
   aiVoice: string;
+  /** 掛け合いの 2 人目（B）の声。空なら 1 人読み */
+  aiSecondVoice: string;
   aiVoiceStyle: string;
   /** ナレーション全体の場面・状況指示 */
   aiNarrationScene: string;
@@ -72,8 +76,10 @@ interface UIState {
   openAiModal: () => void;
   closeAiModal: () => void;
   setAiPrompt: (prompt: string) => void;
+  setAiPromptDetail: (detail: string) => void;
   setAiScript: (script: string) => void;
   setAiVoice: (voice: string) => void;
+  setAiSecondVoice: (voice: string) => void;
   setAiVoiceStyle: (style: string) => void;
   setAiNarrationScene: (scene: string) => void;
   setAiTtsEngine: (engine: NarrationTtsEngine) => void;
@@ -110,8 +116,10 @@ export const useUIStore = create<UIState>()(
       exportExt: 'mp4' as const,
       showAiModal: false,
       aiPrompt: '',
+      aiPromptDetail: '',
       aiScript: '',
       aiVoice: 'Aoede' as const,
+      aiSecondVoice: '',
       aiVoiceStyle: '',
       aiNarrationScene: '',
       aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
@@ -244,12 +252,20 @@ export const useUIStore = create<UIState>()(
         set({ aiPrompt: prompt });
       },
 
+      setAiPromptDetail: (detail) => {
+        set({ aiPromptDetail: detail });
+      },
+
       setAiScript: (script) => {
         set({ aiScript: script });
       },
 
       setAiVoice: (voice) => {
         set({ aiVoice: voice });
+      },
+
+      setAiSecondVoice: (voice) => {
+        set({ aiSecondVoice: voice });
       },
 
       setAiVoiceStyle: (style) => {
@@ -275,8 +291,10 @@ export const useUIStore = create<UIState>()(
         set({
           showAiModal: false,
           aiPrompt: '',
+          aiPromptDetail: '',
           aiScript: '',
           aiVoice: 'Aoede' as const,
+          aiSecondVoice: '',
           aiVoiceStyle: '',
           aiNarrationScene: '',
           aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
@@ -313,8 +331,10 @@ export const useUIStore = create<UIState>()(
           exportExt: 'mp4' as const,
           showAiModal: false,
           aiPrompt: '',
+          aiPromptDetail: '',
           aiScript: '',
           aiVoice: 'Aoede' as const,
+          aiSecondVoice: '',
           aiVoiceStyle: '',
           aiNarrationScene: '',
           aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,

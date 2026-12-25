@@ -272,6 +272,7 @@ export function useAutoSave() {
         n.isAiEditable,
         n.aiScript ?? '',
         n.aiVoice ?? '',
+        n.aiSecondVoice ?? '',
         n.aiVoiceStyle ?? '',
         n.aiNarrationScene ?? '',
         n.aiTtsEngine ?? 'gemini-3.8-flash-tts',
