@@ -184,6 +184,19 @@ describe('projectStore save behavior', () => {
     }
   });
 
+  it('キャプションとナレーションの紐づけを手動保存/自動保存して復元し、旧データは紐づけなしで読む', async () => {
+    const caption = { id: 'c1', text: 'こんにちは', startTime: 1, endTime: 2, fadeIn: false, fadeOut: false, fadeInDuration: 0.5, fadeOutDuration: 0.5 };
+    const items = [createMediaItem('scene.mp4')];
+    for (const mode of ['manual', 'auto'] as const) {
+      const save = mode === 'manual' ? useProjectStore.getState().saveProjectManual : useProjectStore.getState().saveProjectAuto;
+      await save(items, false, null, false, [], false, [{ ...caption, narrationId: 'n1' }, { ...caption, id: 'c2' }], defaultCaptionSettings, false);
+      const saved = mocks.saveProject.mock.calls[mocks.saveProject.mock.calls.length - 1][0] as ProjectData;
+      mocks.loadProject.mockResolvedValueOnce(saved);
+      const loaded = await useProjectStore.getState().loadProjectFromSlot(mode);
+      expect(loaded!.captions.map((item) => item.narrationId)).toEqual(['n1', undefined]);
+    }
+  });
+
   it('全体の色合い一括設定を手動保存/自動保存して復元し、旧データ未保存時は OFF で読む', async () => {
     const bulkAdjust = { brightness: -8, contrast: 22, saturation: -20, temperature: -30, tint: -65 };
     useMediaStore.setState({ bulkColorEnabled: true, bulkColorAdjust: bulkAdjust });

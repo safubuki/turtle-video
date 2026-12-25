@@ -34,6 +34,7 @@ export type SectionHelpVisualId =
   | 'bgm_auto_adjust_toggle'
   | 'narration_count_label'
   | 'narration_caption_button'
+  | 'ai_captions_checkbox'
   | 'narration_waveform'
   | 'video_title_accordion'
   | 'timeline_waveform'
@@ -1118,6 +1119,12 @@ export function getSectionHelpContent(
             ]
           },
           {
+            "text": "キャプションも付ける: ONにすると、作ったナレーションの声に合わせてキャプションも自動で付きます。選んだ状態は次回も使います。",
+            "visuals": [
+              "ai_captions_checkbox"
+            ]
+          },
+          {
             "text": "音声ファイルのダウンロード保存: 作成したナレーションは、カードの［保存］ボタンや聞き比べ画面の［保存］ボタンから音声ファイルとしてダウンロード保存できます（WAV保存時は再生ソフトで語尾が切れないよう末尾に短い無音余白を自動補完します）。",
             "visuals": [
               "save_button"
@@ -1275,26 +1282,38 @@ export function getSectionHelpContent(
         "visuals": []
       },
       {
-        "title": "AI原稿からキャプションカードを追加",
+        "title": "声に合わせてキャプションを付ける（Android/PC版）",
         "category": "ナレーションカードの設定",
         "isSubAccordion": true,
-        "description": "AIナレーションの原稿から、編集可能な通常キャプションを作成します。",
+        "description": "AIナレーションの原稿と声を照らし合わせ、話すタイミングに合わせたキャプションを作ります。端末の中だけで処理し、AIや通信は使いません。",
         "facts": [
           {
-            "label": "作成方法",
-            "description": "文ごとに分け、長い文は読点や「〜ので」「〜は」などの言葉の切れ目で、なるべく同じ長さになるよう区切ります。単語の途中やカギ括弧の中では区切りません。句読点は除いて画面に収まるキャプションにします。"
+            "label": "自動で付ける",
+            "description": "スタジオの［キャプションも付ける］をONにすると、ナレーションを作るたびに一緒に付きます。同じ所にほかのキャプションがあるときは、重ねずにお知らせします。"
           },
           {
-            "label": "短い無音",
-            "description": "0.3秒未満ではキャプションを消さず、無音の中央で次のカードへ切り替えます。"
+            "label": "後から付ける",
+            "description": "カードの［キャプションを付ける］を押します。すでに付いているときは［キャプションを付け直す］になり、置き換えます。直した文字は原稿の文に戻ります。"
           },
           {
-            "label": "長い無音",
-            "description": "0.3秒以上では発話前後に約0.1秒ずつキャプションを残し、中央だけ非表示にします。"
+            "label": "区切り方",
+            "description": "文ごとに分け、長い文は読点や「〜は」「〜ので」などの切れ目で区切ります。名詞や動詞の途中では区切りません。句読点は出さず、途中の読点は空白にします。"
           },
           {
-            "label": "解析できない場合",
-            "description": "文字数の比率で配置します。追加後は文字と開始・終了を個別編集できます。"
+            "label": "1枚の長さ",
+            "description": "動画の向きと文字の大きさに合わせ、1行で画面に収まる長さにします。長い名前などで収まらない1枚は、文字を小さくします。向きや大きさを変えたら付け直してください。"
+          },
+          {
+            "label": "間（ま）の表示",
+            "description": "0.3秒以上の間では、声の前後に少し残して真ん中だけ消します。"
+          },
+          {
+            "label": "一緒に動く",
+            "description": "ナレーションの開始位置を動かすとキャプションも動き、削除すると一緒に消えます。トリミングしたときは付け直してください。"
+          },
+          {
+            "label": "ずれたとき",
+            "description": "間がほとんど無い話し方などでは、少しずれることがあります。キャプションのカードで、文字と開始・終了を直せます。"
           }
         ],
         "visuals": [
@@ -1804,7 +1823,7 @@ export function getSectionHelpContent(
       'BGMのトリミング（Android/PC版）',
       'コピー（Android/PC版）',
       '現在位置で分割（Android/PC版）',
-      'AI原稿からキャプションカードを追加',
+      '声に合わせてキャプションを付ける（Android/PC版）',
       '音量波形と無音の区切り検出',
       '全体設定',
       'キャプション一括削除（ゴミ箱アイコン）',
@@ -1886,6 +1905,15 @@ export function getSectionHelpContent(
       clipLook.bullets = clipLook.bullets?.filter((bullet) => {
         const text = typeof bullet === 'string' ? bullet : bullet.text;
         return !text.startsWith('ぼかし');
+      });
+    }
+
+    // iPhone / iPad 版には、声に合わせてキャプションを付ける機能が無い
+    const aiSynthesis = content.narration.items.find((item) => item.title === 'Step 4: 音声合成とタイムライン追加');
+    if (aiSynthesis) {
+      aiSynthesis.bullets = aiSynthesis.bullets?.filter((bullet) => {
+        const text = typeof bullet === 'string' ? bullet : bullet.text;
+        return !text.startsWith('キャプションも付ける');
       });
     }
 

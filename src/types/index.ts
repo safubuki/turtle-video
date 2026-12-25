@@ -546,6 +546,8 @@ export interface Caption {
   // 時分割表示（text が複数行のとき）の任意設定（standard フレーバー限定）
   sequentialFadeMode?: 'card' | 'line'; // フェード適用単位: card=カード全体（既定）/ line=行ごと
   sequentialGapSec?: number;            // 行間の無表示間隔（秒、0〜5。既定 0）
+  /** ナレーションの声に合わせて付けたキャプションの、元のナレーション ID。一緒に動かし、付け直すために使う */
+  narrationId?: string;
 }
 
 // キャプション位置

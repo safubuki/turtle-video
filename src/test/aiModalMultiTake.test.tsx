@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AiModal from '../components/modals/AiModal';
 import { VOICE_OPTIONS } from '../constants';
 import type { AiNarrationTakeCandidate } from '../types';
+import { getSavedCaptionsWithNarration, saveCaptionsWithNarration } from '../utils/narrationCaptionPreference';
 
 function createTake(takeNumber: number, overrides: Partial<AiNarrationTakeCandidate> = {}): AiNarrationTakeCandidate {
   return {
@@ -66,6 +67,27 @@ function buildProps(overrides: Partial<ComponentProps<typeof AiModal>> = {}): Co
     ...overrides,
   };
 }
+
+describe('AIナレーションスタジオ キャプションも付ける', () => {
+  it('対応している版だけに出し、切り替えを伝える', () => {
+    const onCaptionsWithNarrationChange = vi.fn();
+    const { rerender } = render(<AiModal {...buildProps({ captionsWithNarration: true, onCaptionsWithNarrationChange })} />);
+    const checkbox = screen.getByRole('checkbox', { name: 'キャプションも付ける' });
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(onCaptionsWithNarrationChange).toHaveBeenCalledWith(false);
+    rerender(<AiModal {...buildProps()} />);
+    expect(screen.queryByRole('checkbox', { name: 'キャプションも付ける' })).toBeNull();
+  });
+
+  it('選んだ状態を端末に覚え、はじめは付ける', () => {
+    localStorage.clear();
+    expect(getSavedCaptionsWithNarration()).toBe(true);
+    saveCaptionsWithNarration(false);
+    expect(getSavedCaptionsWithNarration()).toBe(false);
+    localStorage.clear();
+  });
+});
 
 describe('AIナレーションスタジオ 複数テイク同時生成・聞き比べ・採用・個別保存', () => {
   afterEach(() => {

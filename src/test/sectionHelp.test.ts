@@ -47,7 +47,8 @@ describe('sectionHelp support messaging', () => {
 
     expect(titles).not.toContain('ロゴ表示（ウォーターマーク / エンドロール）');
     expect(titles).not.toContain('現在位置で分割（Android/PC版）');
-    expect(titles).not.toContain('AI原稿からキャプションカードを追加');
+    expect(titles).not.toContain('声に合わせてキャプションを付ける（Android/PC版）');
+    expect(JSON.stringify(help)).not.toContain('キャプションも付ける');
     expect(titles).not.toContain('タイトル（キャプションとは別管理）');
     expect(titles).not.toContain('サムネイル（プロジェクト全体）');
     expect(help.clips.items.find((item) => item.title === '位置・サイズ調整')?.facts)

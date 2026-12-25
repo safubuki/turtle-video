@@ -152,6 +152,9 @@ interface AiModalProps {
   aiTtsPace: NarrationTtsPace;
   aiTtsStyleDetail: string;
   aiTakeCount?: AiNarrationTakeCount;
+  /** キャプションも一緒に付けるか。undefined なら選択肢を出さない */
+  captionsWithNarration?: boolean;
+  onCaptionsWithNarrationChange?: (enabled: boolean) => void;
   isEditingNarration?: boolean;
   aiNarrationTakes?: AiNarrationTakeCandidate[];
   aiTakeGenerationProgress?: AiNarrationTakeProgress | null;
@@ -345,6 +348,8 @@ const AiModal: React.FC<AiModalProps> = ({
   aiTtsPace,
   aiTtsStyleDetail,
   aiTakeCount,
+  captionsWithNarration,
+  onCaptionsWithNarrationChange,
   isEditingNarration = false,
   aiNarrationTakes = [],
   aiTakeGenerationProgress = null,
@@ -2865,13 +2870,29 @@ const AiModal: React.FC<AiModalProps> = ({
                   「① 原稿」で、AとBの両方にセリフを付けると作成できます。
                 </p>
               ) : (
-                <p className="text-xs md:text-sm text-gray-300 truncate">
-                  <span className="text-blue-300 font-bold">{voiceSummaryLabel}</span>
-                  <span>
-                    {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel} · {activeEngineLabel}
-                    {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
-                  </span>
-                </p>
+                <div className="flex flex-1 items-center justify-between gap-3 min-w-0">
+                  <p className="text-xs md:text-sm text-gray-300 truncate">
+                    <span className="text-blue-300 font-bold">{voiceSummaryLabel}</span>
+                    <span>
+                      {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel} · {activeEngineLabel}
+                      {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
+                    </span>
+                  </p>
+                  {captionsWithNarration !== undefined && (
+                    <label
+                      className="min-h-8 shrink-0 inline-flex items-center gap-1.5 text-xs md:text-sm font-semibold text-yellow-100 cursor-pointer"
+                      title="作ったナレーションの声に合わせて、キャプションも自動で付けます"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={captionsWithNarration}
+                        onChange={(event) => onCaptionsWithNarrationChange?.(event.target.checked)}
+                        className="w-4 h-4 accent-yellow-500 cursor-pointer"
+                      />
+                      キャプションも付ける
+                    </label>
+                  )}
+                </div>
               )}
               <button
                 type="button"

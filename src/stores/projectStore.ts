@@ -946,6 +946,7 @@ function serializeCaption(caption: Caption): SerializedCaption {
     overridePositionCustom: caption.overridePositionCustom,
     sequentialFadeMode: caption.sequentialFadeMode,
     sequentialGapSec: caption.sequentialGapSec,
+    narrationId: caption.narrationId,
   };
 }
 
@@ -979,6 +980,7 @@ function deserializeCaption(data: SerializedCaption): Caption {
     overridePositionCustom: data.overridePositionCustom,
     sequentialFadeMode: data.sequentialFadeMode,
     sequentialGapSec: data.sequentialGapSec,
+    narrationId: data.narrationId,
   };
 }
 

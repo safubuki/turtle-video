@@ -68,6 +68,20 @@ interface CaptionState {
    * 開始が 0 未満にならないようクランプし、表示時間（長さ）は維持する。
    */
   shiftCaptions: (deltaSec: number, fromIndex?: number) => void;
+  /**
+   * ナレーションに紐づくキャプションを、新しい内容へ入れ替える。
+   * 文字が同じカードは、個別のデザインを引き継ぐ。removeIds は一緒に消す既存のカード。
+   */
+  replaceNarrationCaptions: (
+    narrationId: string,
+    items: { text: string; startTime: number; endTime: number; overrideFontSizeCustom?: number }[],
+    removeIds?: readonly string[],
+  ) => void;
+  /** ナレーションを動かしたぶん、紐づくキャプションも動かす */
+  shiftNarrationCaptions: (narrationId: string, deltaSec: number) => void;
+  /** ナレーションを分割したとき、分けた位置より後ろのキャプションを後半へ付け替える */
+  relinkNarrationCaptions: (fromId: string, toId: string, splitTime: number) => void;
+  removeNarrationCaptions: (narrationId: string) => void;
   updateCaption: (id: string, updates: Partial<Omit<Caption, 'id'>>) => void;
   removeCaption: (id: string) => void;
   moveCaption: (id: string, direction: 'up' | 'down') => void;
@@ -259,6 +273,66 @@ export const useCaptionStore = create<CaptionState>()(
           'shiftCaptions'
         );
       },
+
+      replaceNarrationCaptions: (narrationId, items, removeIds = []) => {
+        useLogStore.getState().info('MEDIA', 'ナレーションに合わせてキャプションを付ける', { narrationId, count: items.length });
+        const removed = new Set(removeIds);
+        return set(
+          (state) => {
+            const isReplaced = (c: Caption) => c.narrationId === narrationId || removed.has(c.id);
+            const reusable = state.captions.filter(isReplaced);
+            const kept = state.captions.filter((c) => !isReplaced(c));
+            const added = items.map((item): Caption => {
+              const index = reusable.findIndex((c) => c.text === item.text);
+              const base = index >= 0 ? reusable.splice(index, 1)[0] : {
+                id: generateId(),
+                fadeIn: state.settings.bulkFadeIn,
+                fadeOut: state.settings.bulkFadeOut,
+                fadeInDuration: state.settings.bulkFadeInDuration,
+                fadeOutDuration: state.settings.bulkFadeOutDuration,
+              };
+              return { ...base, ...item, narrationId };
+            });
+            const next = items.length > 0 ? kept.findIndex((c) => c.startTime > items[0].startTime) : -1;
+            const at = next >= 0 ? next : kept.length;
+            return { captions: [...kept.slice(0, at), ...added, ...kept.slice(at)] };
+          },
+          false,
+          'replaceNarrationCaptions'
+        );
+      },
+
+      shiftNarrationCaptions: (narrationId, deltaSec) => {
+        if (!Number.isFinite(deltaSec) || deltaSec === 0) return;
+        return set(
+          (state) => ({
+            captions: state.captions.map((c) => {
+              if (c.narrationId !== narrationId) return c;
+              const startTime = Math.max(0, Math.round((c.startTime + deltaSec) * 1000) / 1000);
+              const duration = Math.max(0, c.endTime - c.startTime);
+              return { ...c, startTime, endTime: Math.round((startTime + duration) * 1000) / 1000 };
+            }),
+          }),
+          false,
+          'shiftNarrationCaptions'
+        );
+      },
+
+      relinkNarrationCaptions: (fromId, toId, splitTime) => set(
+        (state) => ({
+          captions: state.captions.map((c) => (
+            c.narrationId === fromId && (c.startTime + c.endTime) / 2 >= splitTime ? { ...c, narrationId: toId } : c
+          )),
+        }),
+        false,
+        'relinkNarrationCaptions'
+      ),
+
+      removeNarrationCaptions: (narrationId) => set(
+        (state) => ({ captions: state.captions.filter((c) => c.narrationId !== narrationId) }),
+        false,
+        'removeNarrationCaptions'
+      ),
 
       updateCaption: (id, updates) =>
         set(

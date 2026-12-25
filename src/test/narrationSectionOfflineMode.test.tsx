@@ -157,10 +157,40 @@ describe('NarrationSection offline mode', () => {
     );
 
     fireEvent.click(screen.getByText('ナレーション'));
-    const addButton = screen.getByRole('button', { name: 'キャプションカードを追加' });
+    const addButton = screen.getByRole('button', { name: 'キャプションを付ける' });
     expect(addButton).toBeEnabled();
     fireEvent.click(addButton);
     expect(onAddCaptionsFromNarration).toHaveBeenCalledWith('ai-caption-source');
+
+    rerender(
+      <NarrationSection
+        narrations={[aiClip]}
+        offlineMode={false}
+        isNarrationLocked={false}
+        isCaptionLocked={false}
+        captionedNarrationIds={new Set(['ai-caption-source'])}
+        totalDuration={0}
+        currentTime={0}
+        onToggleNarrationLock={vi.fn()}
+        onAddAiNarration={vi.fn()}
+        onEditAiNarration={vi.fn()}
+        onNarrationUpload={vi.fn()}
+        onRemoveNarration={vi.fn()}
+        onMoveNarration={vi.fn()}
+        onSaveNarration={vi.fn()}
+        onAddCaptionsFromNarration={onAddCaptionsFromNarration}
+        onUpdateStartTime={vi.fn()}
+        onSetStartTimeToCurrent={vi.fn()}
+        onSetEndTimeToCurrent={vi.fn()}
+        onUpdateVolume={vi.fn()}
+        onToggleMute={vi.fn()}
+        onUpdateTrimStart={vi.fn()}
+        onUpdateTrimEnd={vi.fn()}
+        formatTime={(value) => `${value.toFixed(1)}s`}
+        onOpenHelp={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'キャプションを付け直す' })).toBeEnabled();
 
     rerender(
       <NarrationSection
@@ -190,6 +220,6 @@ describe('NarrationSection offline mode', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'キャプションカードを追加' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'キャプションを付ける' })).toBeDisabled();
   });
 });

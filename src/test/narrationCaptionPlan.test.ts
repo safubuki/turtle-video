@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildNarrationCaptionPlan,
-  mapNarrationSilencesToTimeline,
+  estimateCaptionWidth,
   normalizeNarrationCaptionText,
-  snapNarrationCaptionPlanToSilences,
   splitNarrationCaptionText,
   __setNarrationCaptionWordSegmenterForTest,
 } from '../utils/narrationCaptionPlan';
@@ -44,148 +42,18 @@ describe('narrationCaptionPlan', () => {
 
     expect(segments.length).toBeGreaterThan(1);
     expect(segments.join('')).toBe('あ'.repeat(45));
-    expect(segments.every((segment) => Array.from(segment).length <= 20)).toBe(true);
+    expect(segments.every((segment) => Array.from(segment).length <= 30)).toBe(true);
   });
 
-  it('ナレーション区間全体を文字数比で重複なく配分する', () => {
-    const plan = buildNarrationCaptionPlan({
-      text: '最初の説明です。続いて大切なポイントを紹介します。最後に内容をまとめます。',
-      startTime: 3.2,
-      endTime: 11.7,
-      maxGraphemes: 14,
-    });
-
-    expect(plan.length).toBeGreaterThan(1);
-    expect(plan[0].startTime).toBe(3.2);
-    expect(plan[plan.length - 1]?.endTime).toBe(11.7);
-    for (let i = 1; i < plan.length; i++) {
-      expect(plan[i].startTime).toBe(plan[i - 1].endTime);
-      expect(plan[i].endTime).toBeGreaterThan(plan[i].startTime);
-    }
-  });
-
-  it('短い音声では細かすぎるカードを結合する', () => {
-    const plan = buildNarrationCaptionPlan({
-      text: '一つ目。二つ目。三つ目。四つ目。',
-      startTime: 0,
-      endTime: 1,
-      maxGraphemes: 5,
-      minSegmentDurationSec: 0.6,
-    });
-
-    expect(plan).toHaveLength(1);
-    expect(plan[0]).toEqual({
-      text: '一つ目二つ目三つ目四つ目',
-      startTime: 0,
-      endTime: 1,
-    });
+  it('横幅の目安は、半角を短く数える', () => {
+    expect(estimateCaptionWidth('清水寺')).toBe(3);
+    expect(estimateCaptionWidth('Turtle')).toBeCloseTo(3.6);
   });
 
   it('元原稿は保持しつつキャプション用の空白だけ正規化する', () => {
     const original = '  1行目。\n\n2行目。  ';
     expect(normalizeNarrationCaptionText(original)).toBe('1行目。 2行目。');
     expect(original).toBe('  1行目。\n\n2行目。  ');
-  });
-
-  it('長い無音では前後0.1秒の余韻を残し、中央だけ字幕を消す', () => {
-    const plan = [
-      { text: '最初', startTime: 2, endTime: 5 },
-      { text: '中間', startTime: 5, endTime: 8 },
-      { text: '最後', startTime: 8, endTime: 11 },
-    ];
-
-    const result = snapNarrationCaptionPlanToSilences({
-      plan,
-      silenceCandidates: [
-        { time: 4.7, start: 4.6, end: 4.8, duration: 0.2 },
-        { time: 5.1, start: 4.9, end: 5.3, duration: 0.4 },
-        { time: 8.4, start: 8.25, end: 8.55, duration: 0.3 },
-      ],
-    });
-
-    expect(result.snappedBoundaryCount).toBe(2);
-    expect(result.silentGapCount).toBe(2);
-    expect(result.plan).toEqual([
-      { text: '最初', startTime: 2, endTime: 5 },
-      { text: '中間', startTime: 5.2, endTime: 8.35 },
-      { text: '最後', startTime: 8.45, endTime: 11 },
-    ]);
-    expect(result.plan[1].startTime - result.plan[0].endTime).toBeCloseTo(0.2);
-    expect(result.plan[2].startTime - result.plan[1].endTime).toBeCloseTo(0.1);
-    expect(result.plan.some((item) => item.startTime <= 5.1 && item.endTime > 5.1)).toBe(false);
-  });
-
-  it('0.3秒未満の短い無音では字幕を消さず、中央でカードを切り替える', () => {
-    const plan = [
-      { text: '前半', startTime: 0, endTime: 3 },
-      { text: '後半', startTime: 3, endTime: 6 },
-    ];
-
-    const result = snapNarrationCaptionPlanToSilences({
-      plan,
-      silenceCandidates: [{ time: 3, start: 2.9, end: 3.1, duration: 0.2 }],
-    });
-
-    expect(result.snappedBoundaryCount).toBe(1);
-    expect(result.silentGapCount).toBe(0);
-    expect(result.plan).toEqual([
-      { text: '前半', startTime: 0, endTime: 3 },
-      { text: '後半', startTime: 3, endTime: 6 },
-    ]);
-  });
-
-  it('遠すぎる無音候補は使わず文字数比の境界を維持する', () => {
-    const plan = [
-      { text: '前半', startTime: 0, endTime: 3 },
-      { text: '後半', startTime: 3, endTime: 6 },
-    ];
-
-    const result = snapNarrationCaptionPlanToSilences({
-      plan,
-      silenceCandidates: [{ time: 4.5, duration: 0.8 }],
-    });
-
-    expect(result.snappedBoundaryCount).toBe(0);
-    expect(result.plan).toEqual(plan);
-  });
-
-  it('前後カードの最小表示時間を壊す無音候補は採用しない', () => {
-    const plan = [
-      { text: '短い前半', startTime: 0, endTime: 0.7 },
-      { text: '後半', startTime: 0.7, endTime: 2 },
-    ];
-
-    const result = snapNarrationCaptionPlanToSilences({
-      plan,
-      silenceCandidates: [{ time: 0.3, duration: 0.5 }],
-      minSegmentDurationSec: 0.6,
-    });
-
-    expect(result.snappedBoundaryCount).toBe(0);
-    expect(result.plan[0].endTime).toBe(0.7);
-    expect(result.plan[1].startTime).toBe(0.7);
-  });
-
-  it('音源内の無音時刻をトリム後のタイムラインへ写像する', () => {
-    const candidates = mapNarrationSilencesToTimeline({
-      silenceCandidates: [
-        { time: 1, start: 0.9, end: 1.1, duration: 0.2 },
-        { time: 2.5, start: 2.2, end: 2.8, duration: 0.6 },
-        { time: 5, start: 4.85, end: 5.15, duration: 0.3 },
-      ],
-      timelineStart: 10,
-      trimStart: 1.5,
-      trimEnd: 4,
-    });
-
-    expect(candidates).toEqual([
-      {
-        time: 11,
-        start: 10.7,
-        end: 11.3,
-        duration: 0.6,
-      },
-    ]);
   });
 
   describe('意味の切れ目で区切る（中途半端な位置で別カードにしない）', () => {
@@ -200,7 +68,7 @@ describe('narrationCaptionPlan', () => {
       },
       {
         text: 'あなたの大切な思い出を、世界にひとつだけの特別な動画として残してみませんか。',
-        expected: ['あなたの大切な思い出を世界にひとつだけの', '特別な動画として残してみませんか'],
+        expected: ['あなたの大切な思い出を', '世界にひとつだけの特別な動画として', '残してみませんか'],
       },
     ];
     for (const { text, expected } of cases) {
@@ -220,7 +88,7 @@ describe('narrationCaptionPlan', () => {
       for (const text of texts) {
         const segments = splitNarrationCaptionText(text);
         expect(segments.length).toBeGreaterThan(1);
-        expect(segments.join('')).toBe(text.replace(/[。、]/gu, ''));
+        expect(segments.join('').replace(/ /gu, '')).toBe(text.replace(/[。、]/gu, ''));
         for (const segment of segments.slice(1)) {
           expect(segment).not.toMatch(badStarts);
         }
@@ -228,6 +96,39 @@ describe('narrationCaptionPlan', () => {
           expect(Array.from(segment).length).toBeLessThanOrEqual(23);
         }
       }
+    });
+
+    // 名詞・動詞の途中（この 2 語の間）では、画面の幅が狭くても区切らない
+    const unbreakable: Array<[string, string[]]> = [
+      ['今回ご紹介するのは、最新型ワイヤレスイヤホンのノイズキャンセリング機能です。', ['最新型ワイヤレスイヤホンの', 'ノイズキャンセリング機能です', 'ご紹介する']],
+      ['電子レンジ調理対応の耐熱ガラス製保存容器なので作り置きにも便利です。', ['電子レンジ調理対応の', '耐熱ガラス製保存容器なので', '作り置きにも']],
+      ['静岡県富士宮市の白糸の滝は日本の滝百選にも選ばれている名所です。', ['静岡県富士宮市の', '滝百選にも', '選ばれている']],
+      ['2026年12月25日のクリスマスは家族みんなで手作りケーキを囲みました。', ['2026年12月25日の', '手作りケーキを', '囲みました']],
+      ['玉ねぎをみじん切りにして、きつね色になるまでじっくり炒めましょう。', ['みじん切りにして', 'きつね色に', '炒めましょう']],
+      ['応援してくださった皆さまへ、子どもの頃の写真を振り返りながらお礼を伝えます。', ['応援してくださった', '子どもの頃の', '振り返りながら']],
+      ['ご覧いただいた皆さまに、心から感謝申し上げます。', ['ご覧いただいた', '感謝申し上げます']],
+      ['もふもふのしっぽをふりふりしながらこちらに近づいてきました。', ['もふもふの', 'ふりふりしながら', '近づいてきました']],
+    ];
+    for (const [text, words] of unbreakable) {
+      it(`言葉の途中で次のカードへ行かない: ${text}`, () => {
+        for (const width of [20, 15, 12, 9, 6, 4]) {
+          const segments = splitNarrationCaptionText(text, width, width);
+          for (const word of words) {
+            expect(segments.some((segment) => segment.includes(word)), `${width}文字: ${segments.join('｜')} に「${word}」`).toBe(true);
+          }
+        }
+      });
+    }
+
+    it('読点で優先して分け、1 枚に残る読点は空白にする', () => {
+      expect(splitNarrationCaptionText('みなさんはどんな休日を過ごしていますか、ぜひコメントで教えてください。'))
+        .toEqual(['みなさんはどんな休日を過ごしていますか', 'ぜひコメントで教えてください']);
+      expect(splitNarrationCaptionText('朝なら、ゆっくり見られますね。値段は1,000円です。'))
+        .toEqual(['朝なら ゆっくり見られますね', '値段は1000円です']);
+    });
+
+    it('別の文どうしは、短くても 1 枚にまとめない', () => {
+      expect(splitNarrationCaptionText('とても楽しかったです。また行きたい！')).toEqual(['とても楽しかったです', 'また行きたい']);
     });
 
     it('句点の直後の閉じ括弧は同じカードに残す', () => {

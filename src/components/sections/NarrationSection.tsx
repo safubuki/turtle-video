@@ -71,6 +71,8 @@ interface NarrationSectionProps {
   onSaveNarration: (id: string) => void;
   onAddCaptionsFromNarration: (id: string) => Promise<void>;
   captionGeneratingNarrationId?: string | null;
+  /** 声に合わせたキャプションが付いているナレーション */
+  captionedNarrationIds?: ReadonlySet<string>;
   onUpdateStartTime: (id: string, value: string) => void;
   onSetStartTimeToCurrent: (id: string) => void;
   onSetEndTimeToCurrent: (id: string) => void;
@@ -103,6 +105,7 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
   onSaveNarration,
   onAddCaptionsFromNarration,
   captionGeneratingNarrationId = null,
+  captionedNarrationIds,
   onUpdateStartTime,
   onSetStartTimeToCurrent,
   onSetEndTimeToCurrent,
@@ -278,8 +281,6 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
               : clip.duration;
             const playableDuration = Math.max(0.05, trimEnd - trimStart);
             const rawEndTime = clip.startTime + playableDuration;
-            const canCreateCaptionRange =
-              totalDuration > clip.startTime && Math.min(rawEndTime, totalDuration) > clip.startTime;
             const canSetCurrentAsEnd = currentTime >= clip.startTime + 0.05;
             const canSplitAtCurrent =
               !isNarrationLocked && resolveNarrationSplitSourceTime(clip, currentTime) !== null;
@@ -290,6 +291,7 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
             const endMarkerPercent = hasEndMarker ? (clampedEndTime / totalDuration) * 100 : 0;
             const isEndOverflow = rawEndTime > totalDuration;
             const isGeneratingCaptions = captionGeneratingNarrationId === clip.id;
+            const hasCaptions = captionedNarrationIds?.has(clip.id) ?? false;
 
             return (
               <div
@@ -384,10 +386,12 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <div className="text-[10px] font-semibold text-yellow-200 md:text-xs">
-                          ナレーション原稿をキャプションへ
+                          {hasCaptions ? '声に合わせたキャプションが付いています' : '声に合わせてキャプションを表示'}
                         </div>
                         <p className="mt-0.5 text-[10px] leading-relaxed text-gray-400 md:text-xs">
-                          短い無音は中央で切り替え、0.3秒以上の無音は余韻を残して中央だけキャプションを消します。
+                          {hasCaptions
+                            ? '開始位置を動かすと、一緒に動きます。トリムしたときは付け直してください。'
+                            : '原稿と声を照らし合わせ、話すタイミングで表示します。'}
                         </p>
                       </div>
                       <button
@@ -396,7 +400,6 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                         disabled={
                           isNarrationLocked ||
                           isCaptionLocked ||
-                          !canCreateCaptionRange ||
                           isAnyCaptionGenerationRunning
                         }
                         className="min-h-9 shrink-0 rounded-lg border border-yellow-500/45 bg-yellow-700/70 px-3 py-1.5 text-[10px] font-semibold text-yellow-50 transition hover:bg-yellow-600 disabled:cursor-not-allowed disabled:opacity-40 md:text-xs"
@@ -405,18 +408,16 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                             ? 'ナレーションがロックされています'
                             : isCaptionLocked
                             ? 'キャプションがロックされています'
-                            : !canCreateCaptionRange
-                              ? 'ナレーションを動画の再生範囲内へ配置してください'
                             : isGeneratingCaptions
-                              ? 'ナレーションの無音区間を解析しています'
+                              ? 'ナレーションの声を解析しています'
                             : isAnyCaptionGenerationRunning
                               ? '別のナレーションのキャプションを生成しています'
-                            : '原稿を分割し、ナレーションの再生区間へキャプションカードを追加'
+                            : '声に合わせてキャプションを付ける（通信は使いません）'
                         }
                       >
                         <span className="flex items-center justify-center gap-1.5">
                           <Captions className="h-3.5 w-3.5" />
-                          {isGeneratingCaptions ? '無音区間を解析中…' : 'キャプションカードを追加'}
+                          {isGeneratingCaptions ? '声に合わせています…' : hasCaptions ? 'キャプションを付け直す' : 'キャプションを付ける'}
                         </span>
                       </button>
                     </div>

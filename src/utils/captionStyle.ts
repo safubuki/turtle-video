@@ -362,6 +362,19 @@ export function resolveCaptionBaseFontSize(
   return CAPTION_FONT_SIZE_PRESETS[settings.fontSize] ?? CAPTION_FONT_SIZE_PRESETS.medium;
 }
 
+/** 1 行のキャプションが使ってよい画面の幅（左右に少し余白を残す） */
+const CAPTION_LINE_WIDTH_RATIO = 0.94;
+
+/** この文字の大きさで、1 行に何文字（全角）まで画面に収まるか */
+export function resolveCaptionLineCapacity(
+  canvasWidth: number,
+  canvasHeight: number,
+  baseFontSize: number,
+): number {
+  const fontSize = baseFontSize * resolveCaptionLayoutScale(canvasWidth, canvasHeight);
+  return (canvasWidth * CAPTION_LINE_WIDTH_RATIO) / fontSize;
+}
+
 /**
  * テキスト中心のアンカー座標を解決する。
  * 優先度: 個別カスタム XY > 個別 override（プリセット）> 一括カスタム XY > 一括プリセット
