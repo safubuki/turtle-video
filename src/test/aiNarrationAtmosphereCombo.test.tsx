@@ -5,6 +5,7 @@ import AiModal from '../components/modals/AiModal';
 import { VOICE_OPTIONS } from '../constants';
 import type { NarrationTtsTone } from '../types';
 import {
+  GEMINI_38_ATMOSPHERE_PRESETS,
   buildGemini38TtsRequest,
   composeAtmosphereStyleDetail,
   normalizeGemini38StyleDetail,
@@ -36,18 +37,67 @@ describe('雰囲気の組み合わせ（保存形式は tone + styleDetail の�
     expect(resolveActiveAtmospherePresetIds(afterStyle.tone, afterStyle.styleDetail)).toEqual(['clear', 'excited']);
   });
 
-  it('声の調子は 1 つだけ（選び替え・再タップで標準）、演出は付け外し、自然（標準）で全部戻す', () => {
+  it.each<[string, string, NarrationTtsTone, string]>([
+    ['energetic', 'warm', 'energetic', '温かく親しみのある声の調子で'],
+    ['energetic', 'clear', 'energetic', 'ニュース・解説のような声の調子で'],
+    ['warm', 'clear', 'warm', 'ニュース・解説のような声の調子で'],
+  ])('声の調子 %s と %s は、押す順によらず両方選べて片方だけ外せる', (first, second, tone, styleDetail) => {
+    const start = { tone: 'natural' as const, styleDetail: '' };
+    const both = toggleAtmospherePreset(toggleAtmospherePreset(start, first), second);
+    expect(both).toEqual({ tone, styleDetail });
+    expect(toggleAtmospherePreset(toggleAtmospherePreset(start, second), first)).toEqual(both);
+    expect(resolveActiveAtmospherePresetIds(both.tone, both.styleDetail)).toEqual([first, second]);
+
+    expect(toggleAtmospherePreset(both, first)).toEqual({ tone: second, styleDetail: '' });
+    expect(toggleAtmospherePreset(both, second)).toEqual({ tone: first, styleDetail: '' });
+  });
+
+  it('自然（標準）以外の 8 種をすべて重ねられ、保存内容から同じ選択と補足を読み戻せる', () => {
+    const ids = GEMINI_38_ATMOSPHERE_PRESETS.map((preset) => preset.id).filter((id) => id !== 'natural');
+    const all = [...ids].reverse().reduce<{ tone: NarrationTtsTone; styleDetail: string }>(
+      toggleAtmospherePreset,
+      { tone: 'natural', styleDetail: '早口で' },
+    );
+    expect(resolveActiveAtmospherePresetIds(all.tone, all.styleDetail)).toEqual(ids);
+    expect(parseAtmosphereStyleDetail(all.styleDetail).freeText).toBe('早口で');
+    expect(ids.reduce(toggleAtmospherePreset, all)).toEqual({ tone: 'natural', styleDetail: '早口で' });
+  });
+
+  it('再タップで外れ、自然（標準）で補足だけ残して全部戻す', () => {
     let state: { tone: NarrationTtsTone; styleDetail: string } = { tone: 'clear', styleDetail: '熱血・ハイテンションに、早口で' };
     state = toggleAtmospherePreset(state, 'warm');
-    expect(state.tone).toBe('warm');
-    state = toggleAtmospherePreset(state, 'warm');
-    expect(state.tone).toBe('natural');
+    expect(resolveActiveAtmospherePresetIds(state.tone, state.styleDetail)).toEqual(['warm', 'clear', 'excited']);
+    expect(toggleAtmospherePreset(state, 'natural')).toEqual({ tone: 'natural', styleDetail: '早口で' });
     state = toggleAtmospherePreset(state, 'excited');
-    expect(state.styleDetail).toBe('早口で');
-    state = toggleAtmospherePreset({ tone: 'clear', styleDetail: '熱血・ハイテンションに、早口で' }, 'natural');
+    state = toggleAtmospherePreset(state, 'warm');
+    state = toggleAtmospherePreset(state, 'clear');
     expect(state).toEqual({ tone: 'natural', styleDetail: '早口で' });
     expect(resolveActiveAtmospherePresetIds('natural', '')).toEqual(['natural']);
+    expect(resolveActiveAtmospherePresetIds('natural', '早口で')).toEqual(['natural']);
     expect(resolveActiveAtmospherePresetIds('natural', '熱血・ハイテンションに')).toEqual(['excited']);
+  });
+
+  it('旧データの calm（ボタンに無い調子）は、演出の付け外しでは残し、声の調子を選ぶと置き換える', () => {
+    const calm = { tone: 'calm' as const, styleDetail: '' };
+    expect(resolveActiveAtmospherePresetIds('calm', '')).toEqual([]);
+    expect(toggleAtmospherePreset(calm, 'excited')).toEqual({ tone: 'calm', styleDetail: '熱血・ハイテンションに' });
+    expect(toggleAtmospherePreset(calm, 'warm')).toEqual({ tone: 'warm', styleDetail: '' });
+  });
+
+  it('音声生成では選んだ声の調子をすべて英語 style にして送る', () => {
+    const styleOf = (tone: NarrationTtsTone, styleDetail: string) => buildGemini38TtsRequest({
+      engine: 'gemini-3.8-flash-tts',
+      script: '今日のニュースです。',
+      voice: 'Charon',
+      tone,
+      pace: 'normal',
+      styleDetail,
+    }).input[0].content[0].annotations?.[0].style;
+    const tones = composeAtmosphereStyleDetail(['warm', 'clear'], '');
+    expect(styleOf('energetic', tones)).toBe('cheerful and energetic, warm and friendly, clear and articulate');
+    // 英語の補足が長くても、定型句が日本語のまま混ざらない
+    expect(styleOf('warm', composeAtmosphereStyleDetail(['clear'], 'like a late night radio host talking to a friend')))
+      .toBe('warm and friendly, clear and articulate, like a late night radio host talking to a friend');
   });
 
   it('音声生成では演出と補足の両方を英語 style にして送る（補足を捨てない）', () => {
@@ -130,5 +180,26 @@ describe('AIナレーションスタジオ: 全体の話し方を組み合わせ
     fireEvent.click(within(group).getByRole('button', { name: '熱血・盛り上げ' }));
     expect(screen.getByTestId('stored-style').textContent).toBe('clear|語尾をはっきり');
     expect(input.value).toBe('語尾をはっきり ');
+  });
+
+  it('明るく元気・温かく親しみ・ニュース・解説を同時に選んだまま、補足欄に追記できる', () => {
+    render(<StatefulAiModal />);
+    const group = screen.getByRole('group', { name: '全体の雰囲気' });
+    const names = ['明るく元気', '温かく親しみ', 'ニュース・解説'];
+    for (const name of names) fireEvent.click(within(group).getByRole('button', { name }));
+
+    const input = screen.getByLabelText('細かい話し方の補足（任意）') as HTMLInputElement;
+    expect(input.value).toBe('');
+    fireEvent.change(input, { target: { value: '語尾をはっきり' } });
+    for (const name of names) {
+      expect(within(group).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    // 1 つ外しても残りの選択と補足はそのまま
+    fireEvent.click(within(group).getByRole('button', { name: '明るく元気' }));
+    expect(within(group).getByRole('button', { name: '明るく元気' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(group).getByRole('button', { name: '温かく親しみ' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'ニュース・解説' })).toHaveAttribute('aria-pressed', 'true');
+    expect(input.value).toBe('語尾をはっきり');
   });
 });
