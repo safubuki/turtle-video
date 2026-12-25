@@ -21,8 +21,8 @@ import {
 } from './geminiErrors';
 import { buildNarrationScriptRequest, normalizeGeneratedScript } from './narrationScript';
 
-/** 1 つの AI の返事を待つ上限。過ぎたら次の AI へ切り替える */
-export const SCRIPT_TIMEOUT_MS = 25_000;
+/** 1 つの AI の返事を待つ上限。過ぎたら次の AI へ切り替える。長い原稿や混雑時は時間がかかるので、余裕を持たせる */
+export const SCRIPT_TIMEOUT_MS = 60_000;
 export const SCRIPT_MODEL_STORAGE_KEY = 'turtle-video-ai-script-model';
 
 export interface ScriptModelFailure {
@@ -92,6 +92,7 @@ async function requestScript(
   signal: AbortSignal,
 ): Promise<string> {
   const controller = new AbortController();
+  const startedAt = Date.now();
   let isTimedOut = false;
   const abort = () => controller.abort();
   const timerId = setTimeout(() => {
@@ -110,7 +111,9 @@ async function requestScript(
     if (!response.ok) throw await readGeminiHttpError(response);
     return readScript((await response.json()) as ScriptResponse, Boolean(request.dialogue));
   } catch (error) {
-    if (isTimedOut) {
+    // iPhone / iPad の Safari は、返事が無いと約 60 秒で自分から通信を切る（TypeError）。通信エラーではなく「返事なし」とみなす
+    const isCutByBrowser = error instanceof TypeError && Date.now() - startedAt >= timeoutMs * 0.9;
+    if (isTimedOut || isCutByBrowser) {
       throw new GeminiRequestError(createGeminiErrorInfo('timeout', { detail: `${timeoutMs / 1000}秒以内に応答なし` }));
     }
     throw error;

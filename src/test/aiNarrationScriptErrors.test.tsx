@@ -75,7 +75,7 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
   const fetchMock = vi.fn<typeof fetch>();
   const modelsCalled = () => fetchMock.mock.calls.map(([url]) => /models\/([^:]+):/.exec(String(url))?.[1]);
   const run = (overrides: Partial<Parameters<typeof generateNarrationScript>[0]> = {}) => generateNarrationScript({
-    apiKey: 'k', model: 'gemini-3.8-flash', signal: new AbortController().signal,
+    apiKey: 'k', model: 'gemini-helium', signal: new AbortController().signal,
     request: { theme: '京都', detail: '', length: 'short' }, ...overrides,
   });
   /** 返事をせず、中断だけに応じる fetch */
@@ -94,10 +94,10 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
 
   it('選んだ AI で作れたら、ほかの AI は呼ばない', async () => {
     fetchMock.mockResolvedValueOnce(ok('朝の京都。'));
-    expect(await run({ model: 'gemini-helium' })).toEqual({
-      status: 'done', script: '朝の京都。', model: 'gemini-helium', failures: [],
+    expect(await run({ model: 'gemini-3.5-flash-lite' })).toEqual({
+      status: 'done', script: '朝の京都。', model: 'gemini-3.5-flash-lite', failures: [],
     });
-    expect(modelsCalled()).toEqual(['gemini-helium']);
+    expect(modelsCalled()).toEqual(['gemini-3.5-flash-lite']);
   });
 
   it('返事が来ないときは上限で打ち切り、次の AI で作る', async () => {
@@ -109,8 +109,20 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     const result = await promise;
-    expect(result).toMatchObject({ status: 'done', model: 'gemini-helium', failures: [{ error: { kind: 'timeout' } }] });
-    expect(onAttempt.mock.calls.map(([model]) => model)).toEqual(['gemini-3.8-flash', 'gemini-helium']);
+    expect(result).toMatchObject({ status: 'done', model: 'gemini-3.8-flash', failures: [{ error: { kind: 'timeout' } }] });
+    expect(onAttempt.mock.calls.map(([model]) => model)).toEqual(['gemini-helium', 'gemini-3.8-flash']);
+  });
+
+  it('長く待った末にブラウザが通信を切ったときも、返事なしとして次の AI へ進む', async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => {
+        setTimeout(() => reject(new TypeError('Load failed')), SCRIPT_TIMEOUT_MS - 500);
+      }))
+      .mockResolvedValueOnce(ok('できました'));
+    const promise = run();
+    await vi.advanceTimersByTimeAsync(SCRIPT_TIMEOUT_MS - 500);
+    expect(await promise).toMatchObject({ status: 'done', model: 'gemini-3.8-flash', failures: [{ error: { kind: 'timeout' } }] });
   });
 
   it('混雑・上限・空の返事では切り替え、全部だめなら AI ごとの理由を返す', async () => {
@@ -119,9 +131,9 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
       .mockResolvedValueOnce(failed(429))
       .mockResolvedValueOnce(ok(''));
     const result = await run();
-    expect(modelsCalled()).toEqual(['gemini-3.8-flash', 'gemini-helium', 'gemini-3.5-flash-lite']);
+    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     expect(result.status === 'failed' && result.failures.map(({ label, error }) => [label, error.kind])).toEqual([
-      ['3.8 Flash', 'busy'], ['Helium', 'quota'], ['3.5 Flash-Lite', 'empty'],
+      ['Helium', 'busy'], ['3.8 Flash', 'quota'], ['3.5 Flash-Lite', 'empty'],
     ]);
   });
 
@@ -151,13 +163,13 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('選んだ AI を次回も使い、既定は 3.8 Flash。知らない値は既定に戻す', () => {
+  it('選んだ AI を次回も使い、既定は Helium。知らない値は既定に戻す', () => {
     localStorage.clear();
-    expect(getSavedScriptModel()).toBe('gemini-3.8-flash');
-    saveScriptModel('gemini-helium');
     expect(getSavedScriptModel()).toBe('gemini-helium');
+    saveScriptModel('gemini-3.5-flash-lite');
+    expect(getSavedScriptModel()).toBe('gemini-3.5-flash-lite');
     localStorage.setItem('turtle-video-ai-script-model', 'gemini-unknown');
-    expect(getSavedScriptModel()).toBe('gemini-3.8-flash');
+    expect(getSavedScriptModel()).toBe('gemini-helium');
   });
 });
 
@@ -185,14 +197,14 @@ describe('AIナレーションスタジオの表示', () => {
     localStorage.clear();
   });
 
-  it('原稿を作る AI を選べる（既定は 3.8 Flash）', () => {
+  it('原稿を作る AI を選べる（既定は Helium）', () => {
     const onScriptModelChange = vi.fn();
     renderModal({ onScriptModelChange });
     const group = within(screen.getByRole('group', { name: '作るAI' }));
     expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['Helium', '3.8 Flash', '3.5 Flash-Lite']);
-    expect(group.getByRole('button', { name: '3.8 Flash' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(group.getByRole('button', { name: 'Helium' }));
-    expect(onScriptModelChange).toHaveBeenCalledWith('gemini-helium');
+    expect(group.getByRole('button', { name: 'Helium' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(group.getByRole('button', { name: '3.8 Flash' }));
+    expect(onScriptModelChange).toHaveBeenCalledWith('gemini-3.8-flash');
   });
 
   it('作成中は経過秒数と切り替えの理由を出し、中止できる', () => {
