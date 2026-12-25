@@ -30,11 +30,17 @@ export function snapScriptSeconds(seconds: number): number {
   return Math.min(SCRIPT_SECONDS_MAX, Math.max(SCRIPT_SECONDS_MIN, snapped));
 }
 
-/** 秒数に合う文字数の範囲（例: 20 秒 → 「95〜115文字」） */
-export function getScriptCharRange(seconds: number): string {
+/** 秒数に合う文字数の範囲（例: 20 秒 → 95〜115） */
+export function getScriptCharBounds(seconds: number): { min: number; max: number } {
   const roundTo5 = (value: number) => Math.round(value / 5) * 5;
   const target = seconds * CHARS_PER_SECOND;
-  return `${roundTo5(target * 0.88)}〜${roundTo5(target * 1.06)}文字`;
+  return { min: roundTo5(target * 0.88), max: roundTo5(target * 1.06) };
+}
+
+/** AI への指示に使う文字数の範囲（例: 20 秒 → 「95〜115文字」） */
+export function getScriptCharRange(seconds: number): string {
+  const { min, max } = getScriptCharBounds(seconds);
+  return `${min}〜${max}文字`;
 }
 
 /** 文章のスタイル。hint は画面の説明、direction は AI への指示（標準は追加の指示なし） */
