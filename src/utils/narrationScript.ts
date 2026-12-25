@@ -12,6 +12,8 @@ export const SCRIPT_SECONDS_MIN = 5;
 export const SCRIPT_SECONDS_MAX = 60;
 export const SCRIPT_SECONDS_STEP = 5;
 export const DEFAULT_SCRIPT_SECONDS = 10;
+/** 長さのスライダーの目盛り。等間隔に置くため、スライダーの左端は 0 秒にする（選べる最短は 5 秒） */
+export const SCRIPT_SECONDS_TICKS = [0, 15, 30, 45, 60].map((value) => ({ value, label: `${value}秒` }));
 
 /** 読み上げの速さの目安（1 秒あたりの文字数）。原稿の長さの指定と、できた原稿の秒数の表示で同じ値を使う */
 const CHARS_PER_SECOND = 5.5;

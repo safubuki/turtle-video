@@ -254,7 +254,11 @@ describe('AIナレーションスタジオの操作', () => {
   it('文章の長さは 5〜60 秒を 5 秒刻みのスライダーと −/＋ で選べる', () => {
     render(<StatefulAiModal />);
     const slider = screen.getByRole('slider', { name: '文章の長さ（秒）' });
-    expect(slider).toHaveAttribute('min', '5');
+    // 目盛りを等間隔に置くため、左端は 0。選べる最短は 5 秒
+    expect(slider).toHaveAttribute('min', '0');
+    for (const [label, ratio] of [['0秒', 0], ['15秒', 0.25], ['30秒', 0.5], ['45秒', 0.75], ['60秒', 1]] as const) {
+      expect(screen.getByText(label).getAttribute('style')).toContain(`7px + ${ratio} * (100% - 14px)`);
+    }
     expect(slider).toHaveAttribute('max', '60');
     expect(slider).toHaveAttribute('step', '5');
     expect(screen.getByText('約10秒')).toBeInTheDocument();
@@ -262,6 +266,9 @@ describe('AIナレーションスタジオの操作', () => {
     expect(screen.getByText('約45秒').parentElement).toHaveTextContent('約45秒 · 220〜260文字');
     fireEvent.click(screen.getByRole('button', { name: '文章の長さ（秒）を5増やす' }));
     expect(slider).toHaveValue('50');
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(slider).toHaveValue('5');
+    expect(screen.getByRole('button', { name: '文章の長さ（秒）を5減らす' })).toBeDisabled();
   });
 
   it('文章のスタイルを 1 つ選べ、説明が切り替わる', () => {

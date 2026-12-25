@@ -75,7 +75,7 @@ import {
   type SectionHelpItem,
 } from '../../constants/sectionHelp';
 import type { AppFlavor } from '../../app/resolveAppFlavor';
-import { SCRIPT_STYLE_OPTIONS } from '../../utils/narrationScript';
+import { SCRIPT_SECONDS_TICKS, SCRIPT_STYLE_OPTIONS } from '../../utils/narrationScript';
 
 interface SectionHelpModalProps {
   appFlavor: AppFlavor;
@@ -1807,10 +1807,22 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                 </span>
               ))}
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="shrink-0 font-bold text-purple-200">約30秒</span>
-              <span className="relative h-1 flex-1 rounded bg-gray-600">
-                <span className="absolute left-[45%] top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400" />
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-semibold text-gray-200">文章の長さ</span>
+              <span className="font-bold text-purple-200">約30秒</span>
+            </div>
+            <div className="flex items-center gap-1.5 pb-1">
+              <span className="relative ml-2 mr-3 h-1 flex-1 rounded bg-gray-600">
+                <span className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+                {SCRIPT_SECONDS_TICKS.map(({ value, label }) => (
+                  <span
+                    key={value}
+                    className="absolute top-2.5 -translate-x-1/2 text-[9px] leading-none text-gray-400 whitespace-nowrap"
+                    style={{ left: `${(value / 60) * 100}%` }}
+                  >
+                    {label}
+                  </span>
+                ))}
               </span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-gray-600 bg-gray-800"><Minus className="w-3 h-3" /></span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-gray-600 bg-gray-800"><Plus className="w-3 h-3" /></span>

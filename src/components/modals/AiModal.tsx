@@ -99,6 +99,7 @@ import {
   SCRIPT_SECONDS_MAX,
   SCRIPT_SECONDS_MIN,
   SCRIPT_SECONDS_STEP,
+  SCRIPT_SECONDS_TICKS,
   SCRIPT_STYLE_OPTIONS,
 } from '../../utils/narrationScript';
 import {
@@ -1632,6 +1633,8 @@ const AiModal: React.FC<AiModalProps> = ({
                           min={SCRIPT_SECONDS_MIN}
                           max={SCRIPT_SECONDS_MAX}
                           step={SCRIPT_SECONDS_STEP}
+                          sliderMin={0}
+                          sliderTicks={SCRIPT_SECONDS_TICKS}
                           onChange={onScriptSecondsChange}
                           sliderClassName="flex-1 min-w-0 accent-purple-500 h-1.5 bg-gray-600 rounded appearance-none"
                         />
