@@ -36,6 +36,8 @@ interface UIState {
   // AI Modal
   showAiModal: boolean;
   aiPrompt: string;
+  /** AI原稿の「書いてほしいこと」（複数行） */
+  aiPromptDetail: string;
   aiScript: string;
   aiVoice: string;
   aiVoiceStyle: string;
@@ -72,6 +74,7 @@ interface UIState {
   openAiModal: () => void;
   closeAiModal: () => void;
   setAiPrompt: (prompt: string) => void;
+  setAiPromptDetail: (detail: string) => void;
   setAiScript: (script: string) => void;
   setAiVoice: (voice: string) => void;
   setAiVoiceStyle: (style: string) => void;
@@ -110,6 +113,7 @@ export const useUIStore = create<UIState>()(
       exportExt: 'mp4' as const,
       showAiModal: false,
       aiPrompt: '',
+      aiPromptDetail: '',
       aiScript: '',
       aiVoice: 'Aoede' as const,
       aiVoiceStyle: '',
@@ -244,6 +248,10 @@ export const useUIStore = create<UIState>()(
         set({ aiPrompt: prompt });
       },
 
+      setAiPromptDetail: (detail) => {
+        set({ aiPromptDetail: detail });
+      },
+
       setAiScript: (script) => {
         set({ aiScript: script });
       },
@@ -275,6 +283,7 @@ export const useUIStore = create<UIState>()(
         set({
           showAiModal: false,
           aiPrompt: '',
+          aiPromptDetail: '',
           aiScript: '',
           aiVoice: 'Aoede' as const,
           aiVoiceStyle: '',
@@ -313,6 +322,7 @@ export const useUIStore = create<UIState>()(
           exportExt: 'mp4' as const,
           showAiModal: false,
           aiPrompt: '',
+          aiPromptDetail: '',
           aiScript: '',
           aiVoice: 'Aoede' as const,
           aiVoiceStyle: '',

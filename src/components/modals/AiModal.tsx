@@ -34,6 +34,7 @@ import {
 import type {
   VoiceOption,
   NarrationScriptLength,
+  NarrationScriptModel,
   VoiceGenderFilter,
   NarrationTtsEngine,
   NarrationTtsTone,
@@ -42,6 +43,7 @@ import type {
   AiNarrationTakeCandidate,
 } from '../../types';
 import {
+  NARRATION_SCRIPT_MODEL_OPTIONS,
   formatVoiceOptionLabel,
   getVoiceOption,
   isVoiceId,
@@ -103,8 +105,10 @@ interface AiModalProps {
   offlineMode?: boolean;
   onClose: () => void;
   aiPrompt: string;
+  aiPromptDetail: string;
   aiScript: string;
   aiScriptLength: NarrationScriptLength;
+  aiScriptModel: NarrationScriptModel;
   aiVoice: string;
   aiVoiceStyle: string;
   aiNarrationScene: string;
@@ -120,8 +124,10 @@ interface AiModalProps {
   isAiLoading: boolean;
   voiceOptions: VoiceOption[];
   onPromptChange: (value: string) => void;
+  onPromptDetailChange: (value: string) => void;
   onScriptChange: (value: string) => void;
   onScriptLengthChange: (value: NarrationScriptLength) => void;
+  onScriptModelChange: (model: NarrationScriptModel) => void;
   onVoiceChange: (value: string) => void;
   onVoiceStyleChange: (value: string) => void;
   onNarrationSceneChange: (scene: string) => void;
@@ -223,8 +229,10 @@ const AiModal: React.FC<AiModalProps> = ({
   onClose,
   onOpenHelp,
   aiPrompt,
+  aiPromptDetail,
   aiScript,
   aiScriptLength,
+  aiScriptModel,
   aiVoice,
   aiVoiceStyle: _aiVoiceStyle,
   aiNarrationScene: _aiNarrationScene,
@@ -240,8 +248,10 @@ const AiModal: React.FC<AiModalProps> = ({
   isAiLoading,
   voiceOptions,
   onPromptChange,
+  onPromptDetailChange,
   onScriptChange,
   onScriptLengthChange,
+  onScriptModelChange,
   onVoiceChange,
   onVoiceStyleChange: _onVoiceStyleChange,
   onNarrationSceneChange: _onNarrationSceneChange,
@@ -337,7 +347,7 @@ const AiModal: React.FC<AiModalProps> = ({
       setShowDetailedExtraFilters(false);
       setIsExtraInlineEventsOpen(false);
       // 既存原稿の再編集（テーマ空・原稿あり）は原稿欄を広く見せるため初期折りたたみ
-      setIsPromptPanelOpen(!aiScript.trim() || Boolean(aiPrompt.trim()));
+      setIsPromptPanelOpen(!aiScript.trim() || Boolean(aiPrompt.trim() || aiPromptDetail.trim()));
       setVoiceSource(!isVoiceId(aiVoice) ? 'library' : 'basic');
     } else {
       stopPreviewPlayback(true);
@@ -1347,14 +1357,58 @@ const AiModal: React.FC<AiModalProps> = ({
 
                   {isPromptPanelOpen && (
                     <div className="px-3 pb-2.5 pt-1 space-y-2 border-t border-purple-500/20">
-                      <input
-                        type="text"
-                        aria-label="テーマ入力"
-                        value={aiPrompt}
-                        onChange={(e) => onPromptChange(e.target.value)}
-                        placeholder="テーマを入力（例: 京都旅行の動画）"
-                        className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-purple-400"
-                      />
+                      <div className="space-y-1">
+                        <label htmlFor="ai-script-theme" className="block text-xs md:text-sm font-semibold text-gray-200">
+                          テーマ
+                        </label>
+                        <input
+                          id="ai-script-theme"
+                          type="text"
+                          value={aiPrompt}
+                          onChange={(e) => onPromptChange(e.target.value)}
+                          placeholder="例: 京都旅行の動画"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="ai-script-detail" className="block text-xs md:text-sm font-semibold text-gray-200">
+                          書いてほしいこと（任意・改行OK）
+                        </label>
+                        {/* 書いた量に合わせて伸び、上限からは欄の中でスクロールする（未対応ブラウザでは rows の高さ） */}
+                        <textarea
+                          id="ai-script-detail"
+                          rows={4}
+                          value={aiPromptDetail}
+                          onChange={(e) => onPromptDetailChange(e.target.value)}
+                          placeholder={'例:\n・朝の清水寺は人が少なくて静かだった\n・抹茶パフェがおいしかった\n・最後は「また行きたい」で締める'}
+                          className="block w-full field-sizing-content min-h-24 max-h-60 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-purple-400 resize-none leading-relaxed"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs md:text-sm font-semibold text-gray-200">使うAI (Gemini)</span>
+                        <div
+                          role="group"
+                          aria-label="原稿を作るAI"
+                          className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-gray-950/80 border border-gray-700"
+                        >
+                          {NARRATION_SCRIPT_MODEL_OPTIONS.map((opt) => {
+                            const active = aiScriptModel === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => onScriptModelChange(opt.value)}
+                                className={`min-h-8 px-3 rounded-md text-xs md:text-sm font-semibold transition whitespace-nowrap ${
+                                  active ? 'bg-purple-600 text-white shadow-xs' : 'text-gray-300 hover:text-white'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5" role="group" aria-label="文章の長さ">
                           {SCRIPT_LENGTH_OPTIONS.map((opt) => {
@@ -1379,7 +1433,7 @@ const AiModal: React.FC<AiModalProps> = ({
                         <button
                           type="button"
                           onClick={onGenerateScript}
-                          disabled={!hasApiKey || isAiLoading || !aiPrompt.trim()}
+                          disabled={!hasApiKey || isAiLoading || (!aiPrompt.trim() && !aiPromptDetail.trim())}
                           className="min-h-8 bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-1 rounded-lg text-xs md:text-sm font-bold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition"
                           title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
                         >

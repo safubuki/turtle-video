@@ -43,6 +43,8 @@ export type VoiceId =
   | 'Sadaltager'
   | 'Sulafat';
 export type NarrationScriptLength = 'short' | 'medium' | 'long';
+/** AIナレーション原稿の作成で選べる Gemini モデル */
+export type NarrationScriptModel = 'gemini-3.5-flash-lite' | 'gemini-helium';
 /** Gemini 3.8 TTS 音声エンジン（旧保存データの 'legacy' は読込・編集時に既定へ移行する） */
 export type NarrationTtsEngine = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
 export type NarrationTtsTone = 'natural' | 'warm' | 'calm' | 'energetic' | 'clear';

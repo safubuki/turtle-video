@@ -17,6 +17,7 @@ import type {
   AudioTrack,
   NarrationClip,
   NarrationScriptLength,
+  NarrationScriptModel,
   AiNarrationTakeCandidate,
   AiNarrationTakeCount,
   WatermarkOverlay,
@@ -30,8 +31,6 @@ import type { SaveRuntime } from './turtle-video/saveRuntime';
 import {
   VOICE_OPTIONS,
   GEMINI_API_BASE_URL,
-  GEMINI_SCRIPT_MODEL,
-  GEMINI_SCRIPT_FALLBACK_MODELS,
   DEFAULT_NARRATION_TTS_ENGINE,
   IMAGE_DURATION_STEP,
 } from '../constants';
@@ -70,6 +69,12 @@ import {
   type AiNarrationTakeProgress,
 } from '../utils/aiNarrationTakes';
 import { fetchGeminiWithRetry } from '../utils/geminiRetry';
+import {
+  buildNarrationScriptRequest,
+  loadNarrationScriptModel,
+  resolveNarrationScriptModels,
+  saveNarrationScriptModel,
+} from '../utils/narrationScript';
 import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
 import {
@@ -368,6 +373,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const exportExt = useUIStore((s) => s.exportExt);
   const showAiModal = useUIStore((s) => s.showAiModal);
   const aiPrompt = useUIStore((s) => s.aiPrompt);
+  const aiPromptDetail = useUIStore((s) => s.aiPromptDetail);
   const aiScript = useUIStore((s) => s.aiScript);
   const aiVoice = useUIStore((s) => s.aiVoice);
   const aiVoiceStyle = useUIStore((s) => s.aiVoiceStyle);
@@ -402,6 +408,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const openAiModal = useUIStore((s) => s.openAiModal);
   const closeAiModal = useUIStore((s) => s.closeAiModal);
   const setAiPrompt = useUIStore((s) => s.setAiPrompt);
+  const setAiPromptDetail = useUIStore((s) => s.setAiPromptDetail);
   const setAiScript = useUIStore((s) => s.setAiScript);
   const setAiVoice = useUIStore((s) => s.setAiVoice);
   const setAiVoiceStyle = useUIStore((s) => s.setAiVoiceStyle);
@@ -497,6 +504,11 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [showProjectManager, setShowProjectManager] = useState(false);
   const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
   const [aiScriptLength, setAiScriptLength] = useState<NarrationScriptLength>('medium');
+  const [aiScriptModel, setAiScriptModel] = useState<NarrationScriptModel>(loadNarrationScriptModel);
+  const handleAiScriptModelChange = useCallback((model: NarrationScriptModel) => {
+    setAiScriptModel(model);
+    saveNarrationScriptModel(model);
+  }, []);
   const [aiTakeCount, setAiTakeCount] = useState<AiNarrationTakeCount>(1);
   const [aiNarrationTakes, setAiNarrationTakes] = useState<AiNarrationTakeCandidate[]>([]);
   const [aiTakeGenerationProgress, setAiTakeGenerationProgress] = useState<AiNarrationTakeProgress | null>(null);
@@ -2169,8 +2181,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
   // --- Gemini API Helpers ---
   const generateScript = useCallback(async () => {
-    const trimmedPrompt = aiPrompt.trim();
-    if (!trimmedPrompt) return;
+    if (!aiPrompt.trim() && !aiPromptDetail.trim()) return;
     if (offlineMode) return;
     const apiKey = getApiKey();
     if (!apiKey) {
@@ -2179,30 +2190,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     }
     setAiLoading(true);
     try {
-      const modelsToTry = [GEMINI_SCRIPT_MODEL, ...GEMINI_SCRIPT_FALLBACK_MODELS]
-        .filter((model, idx, arr) => arr.indexOf(model) === idx);
-      const lengthTargetByMode: Record<NarrationScriptLength, string> = {
-        short: '約5秒（20〜35文字）',
-        medium: '約10秒（35〜60文字）',
-        long: '約20秒（100〜140文字）',
-      };
-      const selectedLengthTarget = lengthTargetByMode[aiScriptLength];
-
-      const systemInstruction = [
-        'あなたは日本語の動画ナレーション原稿を作るプロです。',
-        '出力は読み上げる本文のみ、1段落、1つだけ返してください。',
-        '挨拶・見出し・箇条書き・注釈・引用符・絵文字は禁止です。',
-        'テーマに沿って、短尺動画で使える自然な口語文にしてください。',
-        '選択された長さ（短め=約5秒 / 中くらい=約10秒 / 長め=約20秒）を優先してください。',
-        `文字数は${selectedLengthTarget}を目安にし、聞き取りやすい短文中心にしてください。`,
-      ].join('\n');
-
-      const userPrompt = [
-        `テーマ: ${trimmedPrompt}`,
-        '用途: 短い動画のナレーション',
-        `希望する長さ: ${selectedLengthTarget}`,
-        '出力: ナレーション本文のみ',
-      ].join('\n');
+      const modelsToTry = resolveNarrationScriptModels(aiScriptModel);
 
       type ScriptPart = { text?: string; thought?: boolean };
       type ScriptCandidate = { content?: { parts?: ScriptPart[] } };
@@ -2231,16 +2219,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
             'x-goog-api-key': apiKey,
           },
           referrerPolicy: 'no-referrer',
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: systemInstruction }],
-            },
-            contents: [
-              {
-                parts: [{ text: userPrompt }],
-              },
-            ],
-          }),
+          body: JSON.stringify(buildNarrationScriptRequest({
+            model,
+            theme: aiPrompt,
+            detail: aiPromptDetail,
+            length: aiScriptLength,
+          })),
         });
 
         if (!response.ok) {
@@ -2266,7 +2250,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
         if (script) {
           setAiScript(script);
-          if (model !== GEMINI_SCRIPT_MODEL) {
+          if (model !== aiScriptModel) {
             showToast('スクリプト生成モデルを自動切替して生成しました。');
           }
           return;
@@ -2298,7 +2282,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     } finally {
       setAiLoading(false);
     }
-  }, [aiPrompt, aiScriptLength, offlineMode, setAiLoading, setAiScript, setError, showToast]);
+  }, [aiPrompt, aiPromptDetail, aiScriptLength, aiScriptModel, offlineMode, setAiLoading, setAiScript, setError, showToast]);
 
   const commitAiNarrationTake = useCallback((take: AiNarrationTakeCandidate) => {
     const narrationFile = new File([take.blob], take.baseFileName, { type: 'audio/wav' });
@@ -3763,12 +3747,13 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setEditingNarrationId(null);
     setAiScript('');
     setAiPrompt('');
+    setAiPromptDetail('');
     setAiScriptLength('medium');
     setAiVoiceStyle('');
     setAiNarrationScene('');
     setAiTtsEngine(DEFAULT_NARRATION_TTS_ENGINE);
     openAiModal();
-  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiScript, setAiTtsEngine, setAiVoiceStyle]);
+  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiTtsEngine, setAiVoiceStyle]);
 
   const handleEditAiNarration = useCallback((id: string) => {
     if (offlineMode) return;
@@ -3782,6 +3767,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiTakePartialFailureNotice('');
     setEditingNarrationId(id);
     setAiPrompt('');
+    setAiPromptDetail('');
     setAiScript(currentScript);
     setAiScriptLength(inferredLength);
     setAiVoice(target.aiVoice ?? 'Aoede');
@@ -3792,7 +3778,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiTtsPace(target.aiTtsPace ?? 'normal');
     setAiTtsStyleDetail(target.aiTtsStyleDetail ?? '');
     openAiModal();
-  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiScript, setAiVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
+  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
 
   const handleOpenSettingsModal = useCallback(() => {
     pausePreviewBeforeHeaderModal();
@@ -5025,8 +5011,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         offlineMode={offlineMode}
         onClose={handleCloseAiModal}
         aiPrompt={aiPrompt}
+        aiPromptDetail={aiPromptDetail}
         aiScript={aiScript}
         aiScriptLength={aiScriptLength}
+        aiScriptModel={aiScriptModel}
         aiVoice={aiVoice}
         aiVoiceStyle={aiVoiceStyle}
         aiNarrationScene={aiNarrationScene}
@@ -5042,8 +5030,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         isAiLoading={isAiLoading}
         voiceOptions={VOICE_OPTIONS}
         onPromptChange={setAiPrompt}
+        onPromptDetailChange={setAiPromptDetail}
         onScriptChange={setAiScript}
         onScriptLengthChange={setAiScriptLength}
+        onScriptModelChange={handleAiScriptModelChange}
         onVoiceChange={setAiVoice}
         onVoiceStyleChange={setAiVoiceStyle}
         onNarrationSceneChange={setAiNarrationScene}
