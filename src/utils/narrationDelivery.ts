@@ -549,6 +549,17 @@ export function stripDeliveryMarkers(script: string): string {
   return stripReadingMarkers(stripSpeakerMarkers(stripInlineEventMarkers(stripToneMarkers(script))));
 }
 
+/** 聞き比べ画面で読む原稿。演出の印は外し、話す人は「A：」、指定した読みは（ ）で見せる */
+export function buildScriptReviewText(script: string, isDialogue: boolean): string {
+  const withoutEvents = stripInlineEventMarkers(stripToneMarkers(script));
+  const withSpeakers = isDialogue
+    ? withoutEvents.replace(SPEAKER_MARKER_RE, (_match, speaker: string, offset: number, whole: string) => (
+      `${offset > 0 && whole[offset - 1] !== '\n' ? '\n' : ''}${speaker}：`
+    ))
+    : stripSpeakerMarkers(withoutEvents);
+  return withSpeakers.replace(READING_MARKER_RE, '$1（$2）').trim();
+}
+
 /** キャプション作成用の平文。掛け合いで話す人が変わる所には、必ずカードを分ける印を入れる */
 export function buildCaptionSourceText(script: string): string {
   const withoutEvents = stripInlineEventMarkers(stripToneMarkers(script));

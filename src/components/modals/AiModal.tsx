@@ -54,6 +54,7 @@ import {
 import NumericSliderField from '../common/NumericSliderField';
 import { AiErrorNotice, AiScriptStatusPanel } from './AiRequestStatus';
 import NarrationReadingPanel from './NarrationReadingPanel';
+import TakeScriptPanel from './TakeScriptPanel';
 import { getStoredApiKey } from './SettingsModal';
 import { listGemini38Voices, type Gemini38Voice } from '../../utils/gemini38Voices';
 import type { GeminiErrorInfo } from '../../utils/geminiErrors';
@@ -515,6 +516,12 @@ const AiModal: React.FC<AiModalProps> = ({
     }
   }, [takeIdsKey, aiNarrationTakes.length]);
 
+  const isTakeCompareVisible = isTakeCompareOpen && aiNarrationTakes.length > 0 && !isVoiceExplorerOpen;
+  // 前の画面のスクロール位置を引き継ぐと、小さい画面では原稿が最初から隠れてしまう
+  useLayoutEffect(() => {
+    if (isTakeCompareVisible && sheetScrollRef.current) sheetScrollRef.current.scrollTop = 0;
+  }, [isTakeCompareVisible, takeIdsKey]);
+
   useEffect(() => {
     return () => {
       stopPreviewPlayback(false);
@@ -964,8 +971,6 @@ const AiModal: React.FC<AiModalProps> = ({
     onAdoptTake?.(takeId);
   };
 
-  const isTakeCompareVisible = isTakeCompareOpen && aiNarrationTakes.length > 0 && !isVoiceExplorerOpen;
-
   const applyTextareaRestore = (ta: HTMLTextAreaElement, caret: number, scrollTop: number) => {
     const safeCaret = Math.max(0, Math.min(caret, ta.value.length));
     ta.setSelectionRange(safeCaret, safeCaret);
@@ -1380,14 +1385,14 @@ const AiModal: React.FC<AiModalProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-gray-300 leading-relaxed">
-                  1 つを採用すると残りの候補は自動で破棄されます。念のため手元に残したい音声は、各カードの「保存」から個別にダウンロードできます。
+                  採用しない案は消えます。残したい案は「保存」を。
                 </p>
-                {aiNarrationTakes[0]?.script && (
-                  <p className="text-xs text-gray-400 bg-gray-950/55 border border-gray-700/70 rounded-lg px-2.5 py-1.5 line-clamp-2">
-                    原稿: {stripDeliveryMarkers(aiNarrationTakes[0].script)}
-                  </p>
-                )}
               </div>
+
+              <TakeScriptPanel
+                script={aiNarrationTakes[0].script}
+                isDialogue={Boolean(aiNarrationTakes[0].secondVoice)}
+              />
 
               {aiTakePartialFailureNotice && (
                 <div

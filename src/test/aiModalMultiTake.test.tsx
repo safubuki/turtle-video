@@ -215,6 +215,38 @@ describe('AIナレーションスタジオ 複数テイク同時生成・聞き�
     expect(onAdoptTake).toHaveBeenCalledWith('take-2');
   });
 
+  it('聞き比べ画面で原稿の全文を読め、欄の中のスクロールではスタジオを閉じない', () => {
+    // スマホ幅として扱う（下へスワイプで閉じるのはスマホだけ）
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const script = `${'朝の京都はとても静かです。\n'.repeat(20)}最後の一文です。`;
+    const onClose = vi.fn();
+    render(<AiModal {...buildProps({ onClose, aiTakeCount: 2, aiNarrationTakes: [createTake(1, { script }), createTake(2, { script })] })} />);
+
+    const panel = screen.getByRole('region', { name: '読み上げた原稿' });
+    expect(panel.textContent).toBe(script);
+    expect(screen.queryByText('スクロールで続きを表示')).not.toBeInTheDocument();
+
+    const swipeDown = () => {
+      fireEvent.touchStart(panel, { touches: [{ clientX: 100, clientY: 200 }] });
+      fireEvent.touchMove(panel, { touches: [{ clientX: 100, clientY: 320 }] });
+      fireEvent.touchEnd(panel, { changedTouches: [{ clientX: 100, clientY: 320 }] });
+    };
+    Object.defineProperties(panel, { scrollHeight: { value: 600, configurable: true }, clientHeight: { value: 240, configurable: true } });
+    fireEvent.scroll(panel);
+    expect(screen.getByText('スクロールで続きを表示')).toBeInTheDocument();
+    swipeDown();
+    expect(onClose).not.toHaveBeenCalled();
+
+    panel.scrollTop = 360;
+    fireEvent.scroll(panel);
+    expect(screen.queryByText('スクロールで続きを表示')).not.toBeInTheDocument();
+
+    // スクロールの要らない短い原稿なら、これまでどおり下へスワイプで閉じられる
+    Object.defineProperty(panel, 'scrollHeight', { value: 240, configurable: true });
+    swipeDown();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('設定画面に戻っても生成済み候補へ再アクセスでき、破棄ボタンで全候補を破棄できる', () => {
     localStorage.setItem('turtle-video-gemini-api-key', 'test-key');
     const onDiscardTakes = vi.fn();
