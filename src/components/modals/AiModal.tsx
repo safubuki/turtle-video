@@ -81,9 +81,11 @@ import {
 import {
   GEMINI_38_ATMOSPHERE_PRESETS,
   TONE_FALLBACK_LABELS,
+  GEMINI_38_VOICE_ADJUSTMENTS,
   composeAtmosphereStyleDetail,
   parseAtmosphereStyleDetail,
   resolveActiveAtmospherePresetIds,
+  setVoiceAdjustment,
   toggleAtmospherePreset,
   type Gemini38AtmospherePreset,
 } from '../../utils/gemini38Tts';
@@ -138,6 +140,44 @@ interface AiModalProps {
   onSaveTake?: (takeId: string) => void | Promise<void>;
   onDiscardTakes?: () => void;
   onOpenHelp?: () => void;
+}
+
+/** 「話す速さ」「声の高さ」「抑揚」の 1 行 3 択 */
+function VoiceArrangeRow<T extends string>({ label, options, value, onChange }: {
+  label: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="text-xs md:text-sm font-semibold text-gray-200 shrink-0 w-18">{label}</span>
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-3 gap-1 flex-1 p-0.5 rounded-lg bg-gray-900/90 border border-gray-700"
+      >
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(opt.value)}
+              className={`min-h-8 rounded-md text-xs md:text-sm font-semibold transition ${
+                active
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 const PACE_OPTIONS: ReadonlyArray<{ value: NarrationTtsPace; label: string }> = [
@@ -658,6 +698,12 @@ const AiModal: React.FC<AiModalProps> = ({
   }, [activeAtmosphereIds, aiTtsTone, parsedAtmosphereStyle.freeText]);
 
   const activePaceLabel = PACE_OPTIONS.find((opt) => opt.value === aiTtsPace)?.label ?? '標準';
+  // 標準以外の「声の高さ」「抑揚」だけを、選択中の設定の表示に足す
+  const activeAdjustmentLabel = GEMINI_38_VOICE_ADJUSTMENTS.map((entry) => {
+    const value = parsedAtmosphereStyle.adjustments[entry.id];
+    const option = entry.options.find((candidate) => candidate.value === value);
+    return option && value !== 'normal' ? ` · ${entry.shortLabel}:${option.label}` : '';
+  }).join('');
   const activeEngineLabel = aiTtsEngine === 'gemini-3.8-flash-lite-tts' ? '高速 Lite' : '高音質 Flash';
 
   const selectVoiceWithTracking = (
@@ -698,7 +744,11 @@ const AiModal: React.FC<AiModalProps> = ({
 
   const handleStyleFreeTextChange = (value: string) => {
     setStyleFreeTextDraft(value);
-    onTtsStyleDetailChange(composeAtmosphereStyleDetail(parsedAtmosphereStyle.stylePresetIds, value));
+    onTtsStyleDetailChange(composeAtmosphereStyleDetail(
+      parsedAtmosphereStyle.stylePresetIds,
+      value,
+      parsedAtmosphereStyle.adjustments,
+    ));
   };
 
   const handleGenerateSpeechClick = (overrideTakeCount?: AiNarrationTakeCount) => {
@@ -1174,7 +1224,7 @@ const AiModal: React.FC<AiModalProps> = ({
                     再生して聞き比べ、気に入った 1 つを採用してください
                   </p>
                   <span className="text-xs text-blue-200 font-semibold">
-                    {selectedVoiceDisplayName} · {activeAtmosphereLabel} · 速さ:{activePaceLabel}
+                    {selectedVoiceDisplayName} · {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel}
                   </span>
                 </div>
                 <p className="text-xs text-gray-300 leading-relaxed">
@@ -1730,7 +1780,7 @@ const AiModal: React.FC<AiModalProps> = ({
                   </div>
                 </div>
 
-                {/* 全体の話し方（雰囲気9種統合 ＋ 速さ3択 ＋ 補足1行） */}
+                {/* 全体の話し方（雰囲気9種統合 ＋ 声のアレンジ ＋ 補足1行） */}
                 <div className="rounded-xl border border-indigo-500/30 bg-linear-to-br from-indigo-950/30 via-purple-950/20 to-gray-900/65 p-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs md:text-sm font-bold text-indigo-200 flex items-center gap-1.5">
@@ -1768,33 +1818,27 @@ const AiModal: React.FC<AiModalProps> = ({
                     </div>
                   </div>
 
-                  {/* 話す速さ（1行3択ボタン） */}
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-xs md:text-sm font-semibold text-gray-200 shrink-0 w-18">話す速さ</span>
-                    <div
-                      role="group"
-                      aria-label="話す速さ"
-                      className="grid grid-cols-3 gap-1 flex-1 p-0.5 rounded-lg bg-gray-900/90 border border-gray-700"
-                    >
-                      {PACE_OPTIONS.map((opt) => {
-                        const active = aiTtsPace === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => onTtsPaceChange(opt.value)}
-                            className={`min-h-8 rounded-md text-xs md:text-sm font-semibold transition ${
-                              active
-                                ? 'bg-indigo-600 text-white shadow-xs'
-                                : 'text-gray-300 hover:text-white'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
+                  {/* 声のアレンジ（速さ・高さ・抑揚。各 1 行 3 択） */}
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-semibold text-gray-300">声のアレンジ</span>
+                      <span className="text-[10px] md:text-[11px] text-gray-400">選んだ声をもとに調整</span>
                     </div>
+                    <VoiceArrangeRow
+                      label="話す速さ"
+                      options={PACE_OPTIONS}
+                      value={aiTtsPace}
+                      onChange={onTtsPaceChange}
+                    />
+                    {GEMINI_38_VOICE_ADJUSTMENTS.map((entry) => (
+                      <VoiceArrangeRow
+                        key={entry.id}
+                        label={entry.label}
+                        options={entry.options}
+                        value={parsedAtmosphereStyle.adjustments[entry.id]}
+                        onChange={(value) => onTtsStyleDetailChange(setVoiceAdjustment(aiTtsStyleDetail, entry.id, value))}
+                      />
+                    ))}
                   </div>
 
                   {/* 細かい補足（任意1行） */}
@@ -2516,7 +2560,7 @@ const AiModal: React.FC<AiModalProps> = ({
               <p className="text-xs md:text-sm text-gray-300 truncate">
                 <span className="text-blue-300 font-bold">{selectedVoiceDisplayName}</span>
                 <span>
-                  {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel} · {activeEngineLabel}
+                  {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel} · {activeEngineLabel}
                   {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
                 </span>
               </p>

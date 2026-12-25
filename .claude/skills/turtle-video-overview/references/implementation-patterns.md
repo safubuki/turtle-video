@@ -5894,3 +5894,12 @@ export 終了（成功/失敗/中断）
   - 正規表現の後読み（`(?<!…)`）は古い Safari で構文エラーになるので使わない。
   - `narrationDelivery.ts` の `toneTag`（1 語の英語）は、競合判定と英語の手がかりにだけ使う。送る文の本体にしない。
   - 実際の API での聴き比べは未実施（2026-12-25 時点）。
+
+### 13-353. AIナレーションの「声のアレンジ」（声の高さ・抑揚）
+
+- **ファイル**: `src/utils/gemini38Tts.ts`（`GEMINI_38_VOICE_ADJUSTMENTS` / `setVoiceAdjustment`）, `src/components/modals/AiModal.tsx`（`VoiceArrangeRow`）, `src/constants/sectionHelp.ts`, テスト `aiNarrationAtmosphereCombo.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **経緯**: 利用者の希望は Google の voice remixing（`POST /v1beta/voices` の `prompted.base_voice`）だったが、公式ドキュメントで有料プラン（Tier 1 以上）専用と分かり、利用者の判断で「無料でできる形」にした（2026-12-25）。無料枠でも使える `speech_metadata.style` の指示（`low pitch` 等）で行う。
+- **保存**: 新しい保存項目は増やさず、`aiTtsStyleDetail` の定型句「声の高さ：低め」「抑揚：豊か」として残す。読み取りは「、」区切りの 1 句が完全一致のときだけ。`composeAtmosphereStyleDetail` を呼ぶ所は、必ず `adjustments` も渡す（渡し忘れると選択が消える）。
+- **競合**: 補足 ＞ ボタン。部分アクセントの区間では、高さはそろえ、抑揚は外す（速さだけのアクセントは除く）。
+- **注意**: 定型句の文言を変えるときは旧文言も読めるようにする。年齢・性別・訛りは公式指針で style に書かないよう案内されているので、ボタンとして足さない。
