@@ -5953,3 +5953,15 @@ export 終了（成功/失敗/中断）
   - スタイルは「標準」だけ指示を足さない。他のスタイルでは基本の指示の「自然な口語文」を外す（「ナレーション」の文体とぶつかるため）。
   - 文章のスタイル（書き方）と、全体の話し方の雰囲気（声）は別の設定。名前や選択肢を混ぜない。
   - 文字数は「目安」と伝える。厳密に守らせる書き方は、考える AI の待ち時間を延ばすおそれがある。
+
+### 13-357. AI原稿を作ったときの入力（テーマ・書いてほしいことなど）を、再編集で元に戻す
+
+- **ファイル**: `src/types/index.ts`（`NarrationScriptPrompt`・`NarrationClip.aiScriptPrompt`）, `src/utils/narrationScript.ts`（`normalizeScriptPrompt`）, `src/components/TurtleVideo.tsx`, `src/stores/audioStore.ts`, `src/stores/projectStore.ts`, `src/utils/indexedDB.ts`, `src/hooks/useAutoSave.ts`
+- **対象 flavor**: 共通（standard / apple-safari）。保存形式は任意項目 `aiScriptPrompt` の追加だけ（DB のバージョンは据え置き。旧データは未設定として読む）。
+- **問題**: 再編集で開くたびにテーマと書いてほしいことを空にしていたため、少し直して作り直したいときに、入力し直す必要があった。
+- **対策**: 4 項目を 1 つのオブジェクトにまとめてクリップに持たせる。候補（`AiNarrationTakeCandidate.scriptPrompt`）→ 採用 → 保存・読込・自動保存のハッシュ → 再編集、の順に通す。
+- **注意**:
+  - 原稿の作り方に項目を足すときは、`NarrationScriptPrompt` と `normalizeScriptPrompt` に加えれば、保存・読込・複製・分割には自動で付いてくる。
+  - `replaceNarrationAudio` は項目を 1 つずつ写すので、クリップに新しい AI 項目を足すときはここにも足す。
+  - 残すのは音声を作った時点の入力。原稿だけ作って閉じた場合は残らない。
+  - 不具合解析用のデータ（`projectDiagnostics`）には利用者が書いた文章を出さない。

@@ -271,6 +271,7 @@ export function useAutoSave() {
         n.trimEnd,
         n.isAiEditable,
         n.aiScript ?? '',
+        n.aiScriptPrompt ? JSON.stringify(n.aiScriptPrompt) : '',
         n.aiVoice ?? '',
         n.aiSecondVoice ?? '',
         n.aiVoiceStyle ?? '',

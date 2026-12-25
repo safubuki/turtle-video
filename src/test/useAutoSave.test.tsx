@@ -4,7 +4,7 @@ import {
   AUTO_SAVE_INTERVAL_KEY,
   useAutoSave,
 } from '../hooks/useAutoSave';
-import { useAudioStore } from '../stores/audioStore';
+import { createNarrationClip, useAudioStore } from '../stores/audioStore';
 import { useCaptionStore } from '../stores/captionStore';
 import { useMediaStore } from '../stores/mediaStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -770,6 +770,32 @@ describe('useAutoSave', () => {
       await result.current.performAutoSave();
     });
 
+    expect(saveProjectAuto).toHaveBeenCalledTimes(2);
+  });
+
+  it('AI原稿を作ったときの入力の変更も自動保存の差分として検知する', async () => {
+    const saveProjectAuto = vi.fn().mockResolvedValue(true);
+    const clip = createNarrationClip({
+      file: new File(['voice'], 'voice.wav', { type: 'audio/wav' }), url: 'blob:voice', duration: 5, startTime: 0,
+      sourceType: 'ai', aiScript: '朝の京都。',
+      aiScriptPrompt: { theme: '京都', detail: '・朝の清水寺', style: 'standard', seconds: 10 },
+    });
+    act(() => {
+      useProjectStore.setState({
+        refreshSaveInfo: vi.fn().mockResolvedValue(undefined), saveProjectAuto, isSaving: false, lastManualSave: null,
+      });
+      useAudioStore.setState({ narrations: [clip] });
+    });
+    const { result } = renderHook(() => useAutoSave());
+    const save = () => act(async () => { await result.current.performAutoSave(); });
+    await save();
+    await save();
+    expect(saveProjectAuto).toHaveBeenCalledTimes(1);
+
+    act(() => useAudioStore.getState().updateNarrationMeta(clip.id, {
+      aiScriptPrompt: { ...clip.aiScriptPrompt!, detail: '・夜の祇園' },
+    }));
+    await save();
     expect(saveProjectAuto).toHaveBeenCalledTimes(2);
   });
 

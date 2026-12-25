@@ -8,6 +8,7 @@ import {
   buildNarrationScriptRequest,
   estimateNarrationSeconds,
   getScriptCharRange,
+  normalizeScriptPrompt,
   SCRIPT_STYLE_OPTIONS,
   snapScriptSeconds,
 } from '../utils/narrationScript';
@@ -81,6 +82,15 @@ describe('AI原稿の作成で送る内容', () => {
     expect(estimateNarrationSeconds('')).toBe(0);
     expect(estimateNarrationSeconds('［清水寺｜きよみずでら］へ。')).toBe(estimateNarrationSeconds('清水寺へ。'));
     expect([0, 7, 8, 29, 58, 200].map(snapScriptSeconds)).toEqual([5, 5, 10, 30, 60, 60]);
+  });
+
+  it('ナレーションに残す入力は、中身があるときだけ作り、壊れた値は既定に戻す', () => {
+    const prompt = { theme: '', detail: '・朝の清水寺\n・抹茶パフェ', style: 'comical', seconds: 45 };
+    expect(normalizeScriptPrompt(prompt)).toEqual(prompt);
+    expect(normalizeScriptPrompt({ ...prompt, detail: ' \n ' })).toBeUndefined();
+    expect(normalizeScriptPrompt(undefined)).toBeUndefined();
+    expect(normalizeScriptPrompt({ theme: '京都', detail: 1, style: 'x', seconds: Number.NaN }))
+      .toEqual({ theme: '京都', detail: '', style: 'standard', seconds: 10 });
   });
 });
 

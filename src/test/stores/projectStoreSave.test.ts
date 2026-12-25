@@ -143,6 +143,7 @@ function createNarrationClip(id: string, overrides: Partial<NarrationClip> = {})
     duration,
     isAiEditable: overrides.isAiEditable ?? false,
     aiScript: overrides.aiScript,
+    aiScriptPrompt: overrides.aiScriptPrompt,
     aiVoice: overrides.aiVoice,
     aiVoiceStyle: overrides.aiVoiceStyle,
     aiTtsEngine: overrides.aiTtsEngine,
@@ -1242,6 +1243,7 @@ describe('projectStore save behavior', () => {
         aiTtsPace: 'slow',
         aiTtsStyleDetail: 'gentle intonation',
         aiSecondVoice: 'Puck',
+        aiScriptPrompt: { theme: '京都旅行', detail: '・朝の清水寺\n・抹茶パフェ', style: 'emotional', seconds: 30 },
       }),
     ];
     const captions = [{
@@ -1331,6 +1333,9 @@ describe('projectStore save behavior', () => {
     expect(loaded.narrations[0].aiTtsPace).toBe('slow');
     expect(loaded.narrations[0].aiTtsStyleDetail).toBe('gentle intonation');
     expect(loaded.narrations[0].aiSecondVoice).toBe('Puck');
+    expect(loaded.narrations[0].aiScriptPrompt).toEqual({
+      theme: '京都旅行', detail: '・朝の清水寺\n・抹茶パフェ', style: 'emotional', seconds: 30,
+    });
     expect(loaded.narrations[0].trimStart).toBeCloseTo(0.25);
     expect(loaded.narrations[0].trimEnd).toBeCloseTo(3.75);
     expect(loaded.isNarrationLocked).toBe(true);

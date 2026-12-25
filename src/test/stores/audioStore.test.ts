@@ -54,6 +54,7 @@ const createMockNarrationClip = (
 
   if (overrides.blobUrl !== undefined) clip.blobUrl = overrides.blobUrl;
   if (overrides.aiScript !== undefined) clip.aiScript = overrides.aiScript;
+  if (overrides.aiScriptPrompt !== undefined) clip.aiScriptPrompt = overrides.aiScriptPrompt;
   if (overrides.aiVoice !== undefined) clip.aiVoice = overrides.aiVoice;
   if (overrides.aiVoiceStyle !== undefined) clip.aiVoiceStyle = overrides.aiVoiceStyle;
 
@@ -514,6 +515,20 @@ describe('audioStore', () => {
       expect(copy.trimStart).toBe(5);
       expect(copy.trimEnd).toBe(20);
       expect(copy.volume).toBeCloseTo(1.2);
+    });
+
+    it('原稿を作ったときの入力は、複製に引き継ぎ、音声の作り直しで入れ替わる', () => {
+      const prompt = { theme: '京都旅行', detail: '・朝の清水寺', style: 'emotional' as const, seconds: 30 };
+      useAudioStore.setState({ narrations: [createMockNarrationClip({ id: 'nar-src', aiScriptPrompt: prompt })] });
+      useAudioStore.getState().duplicateNarration('nar-src');
+      expect(useAudioStore.getState().narrations[1].aiScriptPrompt).toEqual(prompt);
+
+      const next = { ...prompt, detail: '・夜の祇園' };
+      useAudioStore.getState().replaceNarrationAudio('nar-src', {
+        file: new File([''], 'next.wav', { type: 'audio/wav' }), url: 'blob:next', duration: 5,
+        sourceType: 'ai', isAiEditable: true, aiScript: '夜の祇園。', aiScriptPrompt: next,
+      });
+      expect(useAudioStore.getState().narrations.map((clip) => clip.aiScriptPrompt)).toEqual([next, prompt]);
     });
 
     it('should skip duplication when file is not a File instance', () => {

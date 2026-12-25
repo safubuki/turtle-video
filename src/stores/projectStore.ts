@@ -44,6 +44,7 @@ import { createDiagnosticId } from '../utils/diagnostics';
 import versionData from '../../version.json';
 import { useUIStore } from './uiStore';
 import { normalizeNarrationTtsEngine } from '../utils/gemini38Tts';
+import { normalizeScriptPrompt } from '../utils/narrationScript';
 import { useCanvasStore, normalizeAspectRatio, type AspectRatio } from './canvasStore';
 import { normalizeExportFrameInterpolation, normalizeExportFrameRate } from '../utils/exportFrameRate';
 import { useMediaStore } from './mediaStore';
@@ -823,6 +824,7 @@ async function serializeNarrationClip(clip: NarrationClip): Promise<SerializedNa
     duration: clip.duration,
     isAiEditable: clip.isAiEditable,
     aiScript: clip.aiScript,
+    aiScriptPrompt: clip.aiScriptPrompt,
     aiVoice: clip.aiVoice,
     aiSecondVoice: clip.aiSecondVoice,
     aiVoiceStyle: clip.aiVoiceStyle,
@@ -878,6 +880,7 @@ function deserializeNarrationClip(data: SerializedNarrationClip): NarrationClip 
     duration,
     isAiEditable: data.isAiEditable,
     aiScript: data.aiScript,
+    aiScriptPrompt: normalizeScriptPrompt(data.aiScriptPrompt),
     aiVoice: data.aiVoice as NarrationClip['aiVoice'],
     aiSecondVoice: data.aiSecondVoice,
     aiVoiceStyle: data.aiVoiceStyle,
