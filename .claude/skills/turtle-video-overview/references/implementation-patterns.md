@@ -5874,7 +5874,7 @@ export 終了（成功/失敗/中断）
   - テーマは 1 行のまま、複数行の「書いてほしいこと（任意）」を追加。片方だけでも作成できる。改行はそのまま送る。テーマだけのときの指示文は以前と同じ。
   - `GEMINI_SCRIPT_MODEL` を `gemini-helium`（無料枠あり）に更新。使えないときの予備への切り替えと通知は従来どおり（13-5）。
 - **注意**:
-  - （→ 13-355 で選択式に戻し、既定を 3.8 Flash にした）モデルの選択欄は置かない。一度 Flash-Lite / Helium / Neon の選択式を作ったが、`gemini-4-neon` / `gemini-4-carbon` は有料プラン専用で無料では使えないため、利用者の判断で Helium だけにした（2026-12-25）。
+  - （→ 13-355 で選択式に戻した）モデルの選択欄は置かない。一度 Flash-Lite / Helium / Neon の選択式を作ったが、`gemini-4-neon` / `gemini-4-carbon` は有料プラン専用で無料では使えないため、利用者の判断で Helium だけにした（2026-12-25）。
   - Helium は既定の考える深さが HIGH なので `thinkingLevel: 'LOW'` を付ける。Gemini 4 系・Helium では `MINIMAL` や `thinkingBudget` は 400 になる。`temperature` / `topP` / `topK` も付けない。予備モデルには何も付けない。
   - TTS は `gemini-3.8-flash-tts` / `-lite-tts` が最新のため据え置き（2026-12-25 確認）。
   - 新規作成・既存ナレーションの再編集を開くときは、テーマと一緒に `aiPromptDetail` も空にする。
@@ -5930,13 +5930,15 @@ export 終了（成功/失敗/中断）
   - 通信エラー（`fetch` の `TypeError`）は、何も表示せずに終わっていた。
   - 予備の AI へ切り替えるのは「モデルが見つからない」と空の返事のときだけで、混雑（503）や上限（429）では止まっていた。
 - **対策**:
-  - 1 つの AI につき 25 秒（`SCRIPT_TIMEOUT_MS`。本文を読み終わるまで）で打ち切り、`canTryAnotherModel` の失敗なら次の AI へ進む。
+  - 1 つの AI につき 60 秒（`SCRIPT_TIMEOUT_MS`。はじめは 25 秒だったが、利用者の環境で Helium が 25 秒を超えたため延ばした。本文を読み終わるまで）で打ち切り、`canTryAnotherModel` の失敗なら次の AI へ進む。
   - `describeGeminiHttpError` / `describeGeminiException` で種類に分け、日本語の見出しと対処を出す。原文は折りたたみに入れる。
   - 原稿は `aiScriptStatus`、音声は `aiSpeechError` で、スタジオの中に表示する。
 - **注意**:
   - **スタジオを開いている間の失敗を `setError` で出さない**（見えない）。
   - 429 は `details[].violations[]` の `quotaId`（PerDay / PerMinute）と `quotaValue` で見分ける。`0` は「無料枠なし」で、待っても使えない。新しい API の `quota_exceeded`（1 日）/ `rate_limit_exceeded`（短時間）にも対応する。
-  - 選択肢の並び順（Helium → 3.8 Flash → 3.5 Flash-Lite。利用者の指定）が、そのまま切り替えの順番になる。既定は 3.8 Flash なので、失敗すると Helium → 3.5 Flash-Lite の順に試す。Helium は利用者の環境で「返ってくるときと来ないときがある」（原因は未特定）。
+  - 選択肢の並び順（Helium → 3.8 Flash → 3.5 Flash-Lite。利用者の指定）が、そのまま切り替えの順番になる。既定は Helium。
   - 3.8 Flash は既定の考える深さが MEDIUM なので、Helium と同じく `thinkingLevel: 'LOW'` を付ける（`minimal` は非対応）。3.5 Flash-Lite は既定が minimal なので付けない。
   - 中止・画面を閉じた後に結果が届いても反映しない（`aiScriptAbortRef` が自分のものかを確かめる）。スタジオを開くときは `cancelAiScript` で前回の表示も消す。
-  - 実際の API でのエラー再現は未実施（2026-12-25 時点。公式の説明と SDK の型から分類）。
+  - iPhone / iPad の Safari は、返事が無いと約 60 秒で自分から通信を切り、`TypeError` になる。上限の 9 割以上待った後の `TypeError` は `network` ではなく `timeout` とみなし、次の AI へ進める。
+  - **返事が来ない主因は Google 側の混雑**（2026-12-25 22:40 JST に実 API で各 4 回計測。長めの原稿・OpenAI 互換の窓口）: 3.5 Flash-Lite は 4/4 成功で 1.5〜5 秒、Helium は 4/4 成功で 5〜18 秒、3.8 Flash は 0/4（503 が 2 回、60 秒待っても返事なしが 2 回）。3.8 Flash は `thinkingLevel` を外しても失敗したので、この設定は原因ではない。Helium の `LOW` は考える量を約 2,400 → 約 290 トークンに減らしていた。
+  - 実 API での計測は利用者の無料枠を使う。回数を先に伝え、数回にとどめる。

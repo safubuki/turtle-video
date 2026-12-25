@@ -40,7 +40,7 @@ describe('AI原稿の作成で送る内容', () => {
     const configOf = (model: string) => buildNarrationScriptRequest({
       model, theme: '京都旅行', detail: '', length: 'short',
     }).generationConfig;
-    expect(GEMINI_SCRIPT_MODEL).toBe('gemini-3.8-flash');
+    expect(GEMINI_SCRIPT_MODEL).toBe('gemini-helium');
     for (const model of ['gemini-helium', 'gemini-3.8-flash']) {
       expect(configOf(model)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
     }
