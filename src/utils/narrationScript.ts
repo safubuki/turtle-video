@@ -5,28 +5,91 @@
  * @license GPL-3.0-or-later
  * @description AIナレーション原稿の作成（Gemini generateContent）へ送る内容の組み立て。
  */
-import type { NarrationScriptLength } from '../types';
-import { normalizeSpeakerMarkers } from './narrationDelivery';
+import type { NarrationScriptStyle } from '../types';
+import { normalizeSpeakerMarkers, stripDeliveryMarkers } from './narrationDelivery';
 
-const LENGTH_TARGETS: Record<NarrationScriptLength, string> = {
-  short: '約5秒（20〜35文字）',
-  medium: '約10秒（35〜60文字）',
-  long: '約20秒（100〜140文字）',
-  xlong: '約45秒（220〜280文字）',
-};
+export const SCRIPT_SECONDS_MIN = 5;
+export const SCRIPT_SECONDS_MAX = 60;
+export const SCRIPT_SECONDS_STEP = 5;
+export const DEFAULT_SCRIPT_SECONDS = 10;
+
+/** 読み上げの速さの目安（1 秒あたりの文字数）。原稿の長さの指定と、できた原稿の秒数の表示で同じ値を使う */
+const CHARS_PER_SECOND = 5.5;
+
+/** 原稿を読み上げる秒数の目安。演出・読み方・話者の印は数えない。空なら 0 */
+export function estimateNarrationSeconds(script: string): number {
+  const length = stripDeliveryMarkers(script).trim().length;
+  return length > 0 ? Math.max(1, Math.round(length / CHARS_PER_SECOND)) : 0;
+}
+
+/** スライダーで選べる秒数（5〜60 秒・5 秒刻み）にそろえる */
+export function snapScriptSeconds(seconds: number): number {
+  const snapped = Math.round(seconds / SCRIPT_SECONDS_STEP) * SCRIPT_SECONDS_STEP;
+  return Math.min(SCRIPT_SECONDS_MAX, Math.max(SCRIPT_SECONDS_MIN, snapped));
+}
+
+/** 秒数に合う文字数の範囲（例: 20 秒 → 「95〜115文字」） */
+export function getScriptCharRange(seconds: number): string {
+  const roundTo5 = (value: number) => Math.round(value / 5) * 5;
+  const target = seconds * CHARS_PER_SECOND;
+  return `${roundTo5(target * 0.88)}〜${roundTo5(target * 1.06)}文字`;
+}
+
+/** 文章のスタイル。hint は画面の説明、direction は AI への指示（標準は追加の指示なし） */
+export const SCRIPT_STYLE_OPTIONS: ReadonlyArray<{
+  value: NarrationScriptStyle;
+  label: string;
+  hint: string;
+  direction?: string;
+}> = [
+  { value: 'standard', label: '標準', hint: '自然で聞き取りやすい文章' },
+  {
+    value: 'narration',
+    label: 'ナレーション',
+    hint: '番組のような落ち着いた語り',
+    direction: 'テレビ番組のナレーションのように、落ち着いた「です・ます」調で語ってください。情景が目に浮かぶ描写と、ところどころの体言止めで余韻を出してください。視聴者への呼びかけと「！」は使わないでください。',
+  },
+  {
+    value: 'emotional',
+    label: '感情を込めて',
+    hint: '気持ちや情景が伝わる文章',
+    direction: '話し手の気持ちが伝わるように語ってください。心の動きを、音・光・香りなどの具体的な描写に重ね、短い文で余韻を残してください。「感動」「最高」などの決まり文句だけで済ませないでください。',
+  },
+  {
+    value: 'friendly',
+    label: '語りかけ',
+    hint: '友だちに話すような文章',
+    direction: '友だちに話すように、視聴者へ語りかけてください。「〜なんです」「〜ですよね」のようなやわらかい話し言葉を使い、共感や軽い問いかけを入れてください。',
+  },
+  {
+    value: 'explain',
+    label: '解説・紹介',
+    hint: '要点がわかりやすい文章',
+    direction: '要点を先に伝え、順を追ってわかりやすく説明してください。難しい言葉は言い換えてください。渡された内容に無い事実や数字は作らないでください。',
+  },
+  {
+    value: 'comical',
+    label: 'コミカル',
+    hint: 'くすっと笑える楽しい文章',
+    direction: 'テンポよく、くすっと笑える文章にしてください。軽いツッコミや意外なたとえを入れてください。人を傷つける笑いは使わないでください。',
+  },
+];
 
 /** 原稿作成の generateContent へ送る本文を組み立てる。theme / detail はどちらか片方だけでもよい */
 export function buildNarrationScriptRequest(input: {
   model: string;
   theme: string;
   detail: string;
-  length: NarrationScriptLength;
+  /** 読み上げの長さの目安（秒） */
+  seconds: number;
+  style?: NarrationScriptStyle;
   /** 2 人の掛け合いの原稿にする */
   dialogue?: boolean;
 }) {
   const theme = input.theme.trim();
   const detail = input.detail.trim();
-  const lengthTarget = LENGTH_TARGETS[input.length];
+  const lengthTarget = `約${input.seconds}秒（${getScriptCharRange(input.seconds)}）`;
+  const style = SCRIPT_STYLE_OPTIONS.find((option) => option.value === input.style);
 
   const systemInstruction = [
     'あなたは日本語の動画ナレーション原稿を作るプロです。',
@@ -38,18 +101,21 @@ export function buildNarrationScriptRequest(input: {
         ]
       : ['出力は読み上げる本文のみ、1段落、1つだけ返してください。']),
     '挨拶・見出し・箇条書き・注釈・引用符・絵文字は禁止です。',
-    `${theme ? 'テーマ' : '「書いてほしいこと」'}に沿って、短尺動画で使える自然な口語文にしてください。`,
+    `${theme ? 'テーマ' : '「書いてほしいこと」'}に沿って、動画で使える${style?.direction ? '、声に出して読みやすい文章' : '自然な口語文'}にしてください。`,
+    ...(style?.direction
+      ? [`文章のスタイルは「${style.label}」です。${style.direction}${input.dialogue ? 'このスタイルを、2人の会話で表現してください。' : ''}`]
+      : []),
     ...(detail
       ? ['「書いてほしいこと」の内容や要望を原稿に反映してください。文字数に収まらないときは、大事な内容を優先してまとめてください。']
       : []),
-    '選択された長さ（短め=約5秒 / 中くらい=約10秒 / 長め=約20秒 / さらに長め=約45秒）を優先してください。',
-    `文字数は${lengthTarget}を目安にし、聞き取りやすい短文中心にしてください。`,
+    `長さは${lengthTarget}を目安にし、長くなりすぎないようにしてください。${input.dialogue ? '【A】【B】は文字数に含めません。' : ''}聞き取りやすい短文中心にしてください。`,
   ].join('\n');
 
   const userPrompt = [
     ...(theme ? [`テーマ: ${theme}`] : []),
     ...(detail ? [`書いてほしいこと:\n${detail}`] : []),
-    '用途: 短い動画のナレーション',
+    '用途: 動画のナレーション',
+    ...(style?.direction ? [`文章のスタイル: ${style.label}`] : []),
     `希望する長さ: ${lengthTarget}`,
     input.dialogue ? '出力: 【A】【B】を行頭に付けたセリフのみ' : '出力: ナレーション本文のみ',
   ].join('\n');

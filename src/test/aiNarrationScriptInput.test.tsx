@@ -3,18 +3,25 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AiModal from '../components/modals/AiModal';
 import { GEMINI_SCRIPT_MODEL, VOICE_OPTIONS } from '../constants';
-import { buildNarrationScriptRequest } from '../utils/narrationScript';
+import type { NarrationScriptStyle } from '../types';
+import {
+  buildNarrationScriptRequest,
+  estimateNarrationSeconds,
+  getScriptCharRange,
+  SCRIPT_STYLE_OPTIONS,
+  snapScriptSeconds,
+} from '../utils/narrationScript';
 
 const systemText = (request: ReturnType<typeof buildNarrationScriptRequest>) => request.systemInstruction.parts[0].text;
 const userText = (request: ReturnType<typeof buildNarrationScriptRequest>) => request.contents[0].parts[0].text;
 
 describe('AI原稿の作成で送る内容', () => {
-  it('テーマだけなら従来と同じ内容を送る', () => {
+  it('テーマだけなら、書いてほしいことには触れない', () => {
     const request = buildNarrationScriptRequest({
-      model: 'gemini-helium', theme: ' 京都旅行 ', detail: ' \n ', length: 'medium',
+      model: 'gemini-helium', theme: ' 京都旅行 ', detail: ' \n ', seconds: 10,
     });
     expect(userText(request)).toBe(
-      'テーマ: 京都旅行\n用途: 短い動画のナレーション\n希望する長さ: 約10秒（35〜60文字）\n出力: ナレーション本文のみ',
+      'テーマ: 京都旅行\n用途: 動画のナレーション\n希望する長さ: 約10秒（50〜60文字）\n出力: ナレーション本文のみ',
     );
     expect(systemText(request)).toContain('テーマに沿って');
     expect(systemText(request)).not.toContain('書いてほしいこと');
@@ -22,7 +29,7 @@ describe('AI原稿の作成で送る内容', () => {
 
   it('書いてほしいことは改行を保ったまま送り、原稿へ反映するよう指示する', () => {
     const request = buildNarrationScriptRequest({
-      model: 'gemini-helium', theme: '京都旅行', detail: '・朝の清水寺\n・抹茶パフェ\n', length: 'long',
+      model: 'gemini-helium', theme: '京都旅行', detail: '・朝の清水寺\n・抹茶パフェ\n', seconds: 20,
     });
     expect(userText(request)).toContain('テーマ: 京都旅行\n書いてほしいこと:\n・朝の清水寺\n・抹茶パフェ\n用途:');
     expect(systemText(request)).toContain('「書いてほしいこと」の内容や要望を原稿に反映');
@@ -30,7 +37,7 @@ describe('AI原稿の作成で送る内容', () => {
 
   it('テーマが空でも、書いてほしいことだけで作れる', () => {
     const request = buildNarrationScriptRequest({
-      model: 'gemini-helium', theme: '', detail: '抹茶パフェの紹介', length: 'short',
+      model: 'gemini-helium', theme: '', detail: '抹茶パフェの紹介', seconds: 5,
     });
     expect(userText(request)).not.toContain('テーマ:');
     expect(systemText(request)).toContain('「書いてほしいこと」に沿って');
@@ -38,13 +45,42 @@ describe('AI原稿の作成で送る内容', () => {
 
   it('既定で深く考える Helium と 3.8 Flash は LOW にし、Flash-Lite には付けない', () => {
     const configOf = (model: string) => buildNarrationScriptRequest({
-      model, theme: '京都旅行', detail: '', length: 'short',
+      model, theme: '京都旅行', detail: '', seconds: 5,
     }).generationConfig;
     expect(GEMINI_SCRIPT_MODEL).toBe('gemini-helium');
     for (const model of ['gemini-helium', 'gemini-3.8-flash']) {
       expect(configOf(model)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
     }
     expect(configOf('gemini-3.5-flash-lite')).toBeUndefined();
+  });
+
+  it('長さは秒数に合う文字数で頼む', () => {
+    expect([5, 10, 20, 45, 60].map(getScriptCharRange)).toEqual([
+      '25〜30文字', '50〜60文字', '95〜115文字', '220〜260文字', '290〜350文字',
+    ]);
+    const request = buildNarrationScriptRequest({ model: 'gemini-helium', theme: '京都旅行', detail: '', seconds: 60 });
+    expect(systemText(request)).toContain('約60秒（290〜350文字）');
+    expect(userText(request)).toContain('約60秒（290〜350文字）');
+  });
+
+  it('選んだスタイルだけを指示し、標準では何も足さない', () => {
+    const build = (style: NarrationScriptStyle, dialogue = false) => buildNarrationScriptRequest({
+      model: 'gemini-helium', theme: '京都旅行', detail: '', seconds: 10, style, dialogue,
+    });
+    expect(systemText(build('standard'))).toContain('自然な口語文');
+    expect(systemText(build('standard')) + userText(build('standard'))).not.toContain('文章のスタイル');
+    for (const { value, label, direction } of SCRIPT_STYLE_OPTIONS.filter((option) => option.direction)) {
+      expect(systemText(build(value))).toContain(`文章のスタイルは「${label}」です。${direction}`);
+      expect(systemText(build(value))).not.toContain('自然な口語文');
+      expect(userText(build(value))).toContain(`文章のスタイル: ${label}`);
+    }
+    expect(systemText(build('emotional', true))).toContain('2人の会話で表現');
+  });
+
+  it('再編集では、印を除いた原稿の長さをスライダーの刻みにそろえる', () => {
+    expect(estimateNarrationSeconds('')).toBe(0);
+    expect(estimateNarrationSeconds('［清水寺｜きよみずでら］へ。')).toBe(estimateNarrationSeconds('清水寺へ。'));
+    expect([0, 7, 8, 29, 58, 200].map(snapScriptSeconds)).toEqual([5, 5, 10, 30, 60, 60]);
   });
 });
 
@@ -57,7 +93,7 @@ function StatefulAiModal({ onGenerateScript }: { onGenerateScript: () => void })
     aiPrompt: theme,
     aiPromptDetail: detail,
     aiScript: '',
-    aiScriptLength: 'short',
+    aiScriptSeconds: 5,
     aiVoice: 'Aoede',
     aiVoiceStyle: '',
     aiNarrationScene: '',
@@ -70,7 +106,7 @@ function StatefulAiModal({ onGenerateScript }: { onGenerateScript: () => void })
     onPromptChange: setTheme,
     onPromptDetailChange: setDetail,
     onScriptChange: vi.fn(),
-    onScriptLengthChange: vi.fn(),
+    onScriptSecondsChange: vi.fn(),
     onVoiceChange: vi.fn(),
     onVoiceStyleChange: vi.fn(),
     onNarrationSceneChange: vi.fn(),

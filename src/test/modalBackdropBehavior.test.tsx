@@ -72,7 +72,7 @@ const renderAiModal = (onClose = vi.fn()) => {
       aiPrompt=""
       aiPromptDetail=""
       aiScript=""
-      aiScriptLength="short"
+      aiScriptSeconds={5}
       aiVoice="Aoede"
       aiVoiceStyle=""
       aiNarrationScene=""
@@ -93,7 +93,7 @@ const renderAiModal = (onClose = vi.fn()) => {
       onPromptChange={() => {}}
       onPromptDetailChange={() => {}}
       onScriptChange={() => {}}
-      onScriptLengthChange={() => {}}
+      onScriptSecondsChange={() => {}}
       onVoiceChange={() => {}}
       onVoiceStyleChange={() => {}}
       onNarrationSceneChange={() => {}}

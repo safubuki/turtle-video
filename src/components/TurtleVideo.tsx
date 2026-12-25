@@ -16,7 +16,7 @@ import type {
   MediaColorPresetId,
   AudioTrack,
   NarrationClip,
-  NarrationScriptLength,
+  NarrationScriptStyle,
   NarrationScriptModel,
   AiNarrationTakeCandidate,
   AiNarrationTakeCount,
@@ -76,6 +76,7 @@ import {
   saveScriptModel,
   type AiScriptStatus,
 } from '../utils/narrationScriptGeneration';
+import { DEFAULT_SCRIPT_SECONDS, estimateNarrationSeconds, snapScriptSeconds } from '../utils/narrationScript';
 import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
 import {
@@ -506,7 +507,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [showSettings, setShowSettings] = useState(false);
   const [showProjectManager, setShowProjectManager] = useState(false);
   const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
-  const [aiScriptLength, setAiScriptLength] = useState<NarrationScriptLength>('medium');
+  const [aiScriptSeconds, setAiScriptSeconds] = useState(DEFAULT_SCRIPT_SECONDS);
+  const [aiScriptStyle, setAiScriptStyle] = useState<NarrationScriptStyle>('standard');
   const [aiScriptModel, setAiScriptModel] = useState<NarrationScriptModel>(getSavedScriptModel);
   const [aiScriptStatus, setAiScriptStatus] = useState<AiScriptStatus | null>(null);
   const aiScriptAbortRef = useRef<AbortController | null>(null);
@@ -2201,7 +2203,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       request: {
         theme: aiPrompt,
         detail: aiPromptDetail,
-        length: aiScriptLength,
+        seconds: aiScriptSeconds,
+        style: aiScriptStyle,
         dialogue: Boolean(aiSecondVoice),
       },
       signal: controller.signal,
@@ -2222,7 +2225,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiScriptStatus(result.failures.length > 0
       ? { phase: 'switched', label: getScriptModelLabel(result.model), failures: result.failures }
       : null);
-  }, [aiPrompt, aiPromptDetail, aiScriptLength, aiScriptModel, aiSecondVoice, logWarn, offlineMode, setAiLoading, setAiScript, setError]);
+  }, [aiPrompt, aiPromptDetail, aiScriptSeconds, aiScriptStyle, aiScriptModel, aiSecondVoice, logWarn, offlineMode, setAiLoading, setAiScript, setError]);
 
   /** 作成中の原稿を中止し、状態の表示も消す */
   const cancelAiScript = useCallback(() => {
@@ -3703,7 +3706,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiScript('');
     setAiPrompt('');
     setAiPromptDetail('');
-    setAiScriptLength('medium');
+    setAiScriptSeconds(DEFAULT_SCRIPT_SECONDS);
     setAiSecondVoice('');
     setAiVoiceStyle('');
     setAiNarrationScene('');
@@ -3716,10 +3719,6 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     const target = narrations.find((clip) => clip.id === id);
     if (!target || !target.isAiEditable) return;
     const currentScript = target.aiScript ?? '';
-    const inferredLength: NarrationScriptLength =
-      currentScript.length <= 70 ? 'short'
-        : currentScript.length <= 120 ? 'medium'
-          : currentScript.length <= 180 ? 'long' : 'xlong';
     pausePreviewBeforeEdit('edit-ai-narration');
     discardAiNarrationTakes();
     setAiTakePartialFailureNotice('');
@@ -3729,7 +3728,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiPrompt('');
     setAiPromptDetail('');
     setAiScript(currentScript);
-    setAiScriptLength(inferredLength);
+    setAiScriptSeconds(snapScriptSeconds(estimateNarrationSeconds(currentScript)));
     setAiVoice(target.aiVoice ?? 'Aoede');
     setAiSecondVoice(target.aiSecondVoice ?? '');
     setAiVoiceStyle(target.aiVoiceStyle ?? '');
@@ -4974,7 +4973,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiPrompt={aiPrompt}
         aiPromptDetail={aiPromptDetail}
         aiScript={aiScript}
-        aiScriptLength={aiScriptLength}
+        aiScriptSeconds={aiScriptSeconds}
+        aiScriptStyle={aiScriptStyle}
         aiScriptModel={aiScriptModel}
         aiScriptStatus={aiScriptStatus}
         aiSpeechError={aiSpeechError}
@@ -4996,7 +4996,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         onPromptChange={setAiPrompt}
         onPromptDetailChange={setAiPromptDetail}
         onScriptChange={setAiScript}
-        onScriptLengthChange={setAiScriptLength}
+        onScriptSecondsChange={setAiScriptSeconds}
+        onScriptStyleChange={setAiScriptStyle}
         onScriptModelChange={handleAiScriptModelChange}
         onCancelScript={cancelAiScript}
         onDismissSpeechError={() => setAiSpeechError(null)}

@@ -5942,3 +5942,14 @@ export 終了（成功/失敗/中断）
   - iPhone / iPad の Safari は、返事が無いと約 60 秒で自分から通信を切り、`TypeError` になる。上限の 9 割以上待った後の `TypeError` は `network` ではなく `timeout` とみなし、次の AI へ進める。
   - **返事が来ない主因は Google 側の混雑**（2026-12-25 22:40 JST に実 API で各 4 回計測。長めの原稿・OpenAI 互換の窓口）: 3.5 Flash-Lite は 4/4 成功で 1.5〜5 秒、Helium は 4/4 成功で 5〜18 秒、3.8 Flash は 0/4（503 が 2 回、60 秒待っても返事なしが 2 回）。3.8 Flash は `thinkingLevel` を外しても失敗したので、この設定は原因ではない。Helium の `LOW` は考える量を約 2,400 → 約 290 トークンに減らしていた。
   - 実 API での計測は利用者の無料枠を使う。回数を先に伝え、数回にとどめる。
+
+### 13-356. AI原稿の「文章のスタイル」と、長さのスライダー（5〜60 秒）
+
+- **ファイル**: `src/utils/narrationScript.ts`（スタイルの一覧と指示・秒数と文字数の換算）, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/types/index.ts`（`NarrationScriptStyle`。`NarrationScriptLength` は廃止）, テスト `aiNarrationScriptInput.test.tsx`・`aiNarrationDialogueAndReadings.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。プロジェクトの保存形式は変更なし。
+- **要点**:
+  - 長さは秒数（number）で持つ。文字数の範囲は `getScriptCharRange` で求め、**画面の表示・AI への指示・できた原稿の秒数の目安（`estimateNarrationSeconds`）で同じ換算（1 秒 5.5 文字）を使う**。以前は指示が「約20秒＝100〜140 文字」、表示が 5.5 文字/秒で、指示どおりの原稿でも「約25秒」と表示されていた。
+  - スライダーは `NumericSliderField`（`hideInput`）を使う。縦スクロール中の誤操作を防ぎ、−/＋ で 5 秒ずつ動かせる。生の `<input type="range">` を置かない。
+  - スタイルは「標準」だけ指示を足さない。他のスタイルでは基本の指示の「自然な口語文」を外す（「ナレーション」の文体とぶつかるため）。
+  - 文章のスタイル（書き方）と、全体の話し方の雰囲気（声）は別の設定。名前や選択肢を混ぜない。
+  - 文字数は「目安」と伝える。厳密に守らせる書き方は、考える AI の待ち時間を延ばすおそれがある。

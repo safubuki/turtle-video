@@ -76,7 +76,7 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
   const modelsCalled = () => fetchMock.mock.calls.map(([url]) => /models\/([^:]+):/.exec(String(url))?.[1]);
   const run = (overrides: Partial<Parameters<typeof generateNarrationScript>[0]> = {}) => generateNarrationScript({
     apiKey: 'k', model: 'gemini-helium', signal: new AbortController().signal,
-    request: { theme: '京都', detail: '', length: 'short' }, ...overrides,
+    request: { theme: '京都', detail: '', seconds: 5 }, ...overrides,
   });
   /** 返事をせず、中断だけに応じる fetch */
   const neverRespond: typeof fetch = (_url, init) => new Promise((_resolve, reject) => {
@@ -176,10 +176,10 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
 describe('AIナレーションスタジオの表示', () => {
   const renderModal = (overrides: Partial<ComponentProps<typeof AiModal>> = {}) => {
     const props: ComponentProps<typeof AiModal> = {
-      isOpen: true, onClose: vi.fn(), aiPrompt: '京都', aiPromptDetail: '', aiScript: 'こんにちは', aiScriptLength: 'short',
+      isOpen: true, onClose: vi.fn(), aiPrompt: '京都', aiPromptDetail: '', aiScript: 'こんにちは', aiScriptSeconds: 5,
       aiVoice: 'Aoede', aiVoiceStyle: '', aiNarrationScene: '', aiTtsEngine: 'gemini-3.8-flash-tts', aiTtsTone: 'natural',
       aiTtsPace: 'normal', aiTtsStyleDetail: '', isAiLoading: false, voiceOptions: VOICE_OPTIONS,
-      onPromptChange: vi.fn(), onPromptDetailChange: vi.fn(), onScriptChange: vi.fn(), onScriptLengthChange: vi.fn(),
+      onPromptChange: vi.fn(), onPromptDetailChange: vi.fn(), onScriptChange: vi.fn(), onScriptSecondsChange: vi.fn(),
       onVoiceChange: vi.fn(), onVoiceStyleChange: vi.fn(), onNarrationSceneChange: vi.fn(), onTtsEngineChange: vi.fn(),
       onTtsToneChange: vi.fn(), onTtsPaceChange: vi.fn(), onTtsStyleDetailChange: vi.fn(),
       onGenerateScript: vi.fn(), onGenerateSpeech: vi.fn(), ...overrides,
