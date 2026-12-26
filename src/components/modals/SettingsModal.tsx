@@ -38,6 +38,7 @@ import { useOfflineModeStore } from '../../stores/offlineModeStore';
 import { useUpdateStore } from '../../stores/updateStore';
 import { useCanvasStore, type ExportQuality } from '../../stores/canvasStore';
 import type { LogEntry } from '../../stores';
+import StableLabel from '../common/StableLabel';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
 import { getEndrollDuration } from '../../utils/endrollOverlay';
 import { buildProjectDiagnostics } from '../../utils/projectDiagnostics';
@@ -571,7 +572,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
       onClick={onClose}
     >
       <div
-        className="bg-gray-900 rounded-t-2xl md:rounded-2xl border border-gray-700 w-full max-w-lg md:max-w-xl shadow-2xl max-h-[calc(100dvh-0.5rem)] md:max-h-[90vh] flex flex-col overflow-hidden animate-ai-modal-sheet"
+        className="bg-gray-900 rounded-t-2xl md:rounded-2xl border border-gray-700 w-full max-w-lg md:max-w-xl shadow-2xl h-[85dvh] md:h-[min(90vh,46rem)] flex flex-col overflow-hidden animate-ai-modal-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 上部（ドラッグハンドル + ヘッダー）だけ下スワイプで閉じる。ヘルプ/履歴本文とは競合させない */}
@@ -890,14 +891,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                 </p>
               </div>
 
-              {/* 保存成功メッセージ */}
-              {saved && (
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 flex items-center gap-2 text-green-400">
-                  <CheckCircle className="w-4 h-4 shrink-0" />
-                  <span className="text-sm md:text-[15px] font-bold">保存しました！</span>
-                </div>
-              )}
-
               {/* フッター */}
               <div className="flex gap-3 pt-2">
                 <button
@@ -914,6 +907,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                   保存
                 </button>
               </div>
+
+              {/* 保存成功メッセージ（ボタンを押し下げないよう、ボタンの下に出す） */}
+              {saved && (
+                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 flex items-center gap-2 text-green-400">
+                  <CheckCircle className="w-4 h-4 shrink-0" />
+                  <span className="text-sm md:text-[15px] font-bold">保存しました！</span>
+                </div>
+              )}
             </div>
           ) : activeTab === 'settings' ? (
             <div className="p-4 md:p-5 space-y-4 overflow-y-auto">
@@ -1229,7 +1230,7 @@ const UpdateStatus: React.FC = () => {
         disabled={isApplyingUpdate}
         className="bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900/60 disabled:text-blue-200/70 text-white px-3 py-1.5 rounded text-xs font-bold transition"
       >
-        {isApplyingUpdate ? '更新中...' : '更新'}
+        <StableLabel reserve={['更新中...']} className="text-center">{isApplyingUpdate ? '更新中...' : '更新'}</StableLabel>
       </button>
     </div>
   );

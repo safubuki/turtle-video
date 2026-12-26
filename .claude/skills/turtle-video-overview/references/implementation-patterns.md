@@ -6042,3 +6042,20 @@ export 終了（成功/失敗/中断）
   - 「A・A・B・A」のような並びの見本は指示に入れない。毎回同じ並びを写しやすい。
   - 同じ人の行が続く原稿は正しい形。`normalizeGeneratedScript` などで交互に直さない。
   - 実際の AI での書きぶりは未確認（2026-12-26 時点）。
+
+### 13-364. 状態が変わってもボタンの位置と大きさを変えない（全画面の点検）
+
+- **ファイル**: `src/components/common/StableLabel.tsx`（新規）, `src/utils/keepPressedPosition.ts`（新規）, `src/components/common/SettingsAccordionHeader.tsx`, `src/components/modals/AiModal.tsx`, `src/components/modals/SettingsModal.tsx`, `src/components/modals/CaptionBulkAddModal.tsx`, `src/components/modals/ExportStatusModal.tsx`, `src/components/sections/PreviewSection.tsx`, `src/components/sections/ClipsSection.tsx`, `src/components/sections/BgmClipList.tsx`, `src/components/sections/NarrationSection.tsx`, `src/components/sections/CaptionSection.tsx`, `src/components/media/TimelineWaveform.tsx`, `src/components/media/ClipItem.tsx`, `src/components/media/CaptionItem.tsx`, テスト `buttonPositionStability.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **問題**: 聞き比べで「再生中」の札が増えるとボタンが次の行へ落ちた。ほかにも、声を押すたびに「最近使用した声」が並び替わって押したボタンが動く、BGM の「＋」を続けて押すと注記が出て下がる、再生と一時停止で両隣が 1px 動く、などがあった。
+- **対策（どれを使うか）**:
+  - 文字が替わるボタン: `StableLabel` で、出る可能性のある一番長い文字の場所を取る。場所取りの文字は `::before` で描くので、DOM の文字・読み上げ・テストの検索には出ない。
+  - 出たり消えたりする注記: 無いときも 1 行出す、同じ場所で入れ替える、またはボタンの下に置く。
+  - 使えないときだけ消すボタン: 消さずに `disabled` で薄くする。
+  - アイコンの見た目の補正: `margin` ではなく `translate` を使い、ボタンは `h-*` / `w-*` で固定する。
+  - 上の内容が増減するのが避けられない欄: スクロールする欄の `onClickCapture` に `keepPressedPosition` を渡す（今は AI スタジオだけ）。
+- **注意**:
+  - 「最近使用した声」の並びは `voiceChipIds`。`frequentVoices` から毎回作り直さない。
+  - `flex-wrap` は、狭い画面や大きい文字のために残してよい。状態で中身の幅が変わらなければ、折り返し方も変わらない。
+  - プレビューの操作部は `flex-col` で、音割れの注意は `order-1`、下の欄は `order-2`。間に部品を足すときは順番を確かめる。
+  - 確かめ方: 同じ画面幅で、押す前と後・再生前と再生中のボタンの座標を比べる（幅 360 / 412 / PC）。jsdom では座標を測れない。

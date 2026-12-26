@@ -28,6 +28,7 @@ import {
 import type { BgmKeepPoint, MediaColorAdjust, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoPlaybackSpeed } from '../../types';
 import ClipThumbnail from '../common/ClipThumbnail';
 import ClipFileNameButton from './ClipFileNameButton';
+import StableLabel from '../common/StableLabel';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
 import PresetFadeDurationField from '../common/PresetFadeDurationField';
 import NumericSliderField from '../common/NumericSliderField';
@@ -854,7 +855,9 @@ const ClipItem: React.FC<ClipItemProps> = ({
                 title={imageEndFromPreviewTitle}
               >
                 <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                {imageEndFromPreviewButtonLabel}
+                <StableLabel reserve={['終了位置を反映', 'ここまで延長']} className="text-center">
+                  {imageEndFromPreviewButtonLabel}
+                </StableLabel>
               </button>
             </div>
           )}

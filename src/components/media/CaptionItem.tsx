@@ -202,22 +202,14 @@ const CaptionItem: React.FC<CaptionItemProps> = ({
               <Edit2 className="w-3 h-3" />
             </button>
           ) : (
-            <>
-              <button
-                onClick={handleSave}
-                className="px-2 py-1 bg-green-900/30 hover:bg-green-900/50 text-green-300 rounded border border-green-700/50 text-[10px] transition"
-                title="保存"
-              >
-                <Check className="w-3 h-3" />
-              </button>
-              <button
-                onClick={handleCancel}
-                className="px-2 py-1 bg-gray-700 hover:bg-gray-600 rounded border border-gray-600 text-gray-300 text-[10px] transition"
-                title="キャンセル"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </>
+            // 編集ボタンと同じ場所・同じ大きさで入れ替える（隣のボタンを動かさない）。やめるボタンは入力欄の下に置く
+            <button
+              onClick={handleSave}
+              className="px-2 py-1 bg-green-900/30 hover:bg-green-900/50 text-green-300 rounded border border-green-700/50 flex items-center gap-0.5 text-[10px] transition"
+              title="保存"
+            >
+              <Check className="w-3 h-3" />
+            </button>
           )}
           {/* 削除ボタン */}
           <button
@@ -246,9 +238,18 @@ const CaptionItem: React.FC<CaptionItemProps> = ({
             className="w-full bg-gray-700 border border-yellow-500 rounded px-2 py-1 text-sm text-white focus:outline-none resize-y"
             autoFocus
           />
-          <p className="text-[9px] text-gray-500 mt-0.5">
-            改行して複数行にすると、表示時間内で 1 行ずつ順番に表示されます（文字数で自動配分）。Ctrl+Enter で確定
-          </p>
+          <div className="mt-0.5 flex items-start justify-between gap-2">
+            <p className="text-[9px] text-gray-500">
+              改行して複数行にすると、表示時間内で 1 行ずつ順番に表示されます（文字数で自動配分）。Ctrl+Enter で確定
+            </p>
+            <button
+              onClick={handleCancel}
+              className="min-h-8 shrink-0 px-2 bg-gray-700 hover:bg-gray-600 rounded border border-gray-600 text-gray-300 flex items-center gap-1 text-[10px] md:text-xs transition"
+              title="編集をやめて元に戻す"
+            >
+              <X className="w-3 h-3" /> キャンセル
+            </button>
+          </div>
         </div>
       ) : isSequential ? (
         <div className="mb-2 space-y-0.5">

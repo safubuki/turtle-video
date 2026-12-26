@@ -49,8 +49,15 @@ import { getAppFlavorUiCapabilities } from '../../app/appFlavorUi';
 import { resolveNarrationSplitSourceTime, useAudioStore } from '../../stores/audioStore';
 import NarrationWaveform from '../media/NarrationWaveform';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
+import StableLabel from '../common/StableLabel';
 
 import { MEDIA_VOLUME_MAX } from '../../utils/mediaVolume';
+/** キャプションの欄の説明（まだ付いていないとき / 付いているとき） */
+const NARRATION_CAPTION_NOTES = [
+  '原稿と声を照らし合わせ、話すタイミングで表示します。',
+  '開始位置を動かすと、一緒に動きます。トリムしたときは付け直してください。',
+] as const;
+
 interface NarrationSectionProps {
   audioSettingsPanel?: React.ReactNode;
   bulkVolumeEnabled?: boolean;
@@ -389,9 +396,9 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                           {hasCaptions ? '声に合わせたキャプションが付いています' : '声に合わせてキャプションを表示'}
                         </div>
                         <p className="mt-0.5 text-[10px] leading-relaxed text-gray-400 md:text-xs">
-                          {hasCaptions
-                            ? '開始位置を動かすと、一緒に動きます。トリムしたときは付け直してください。'
-                            : '原稿と声を照らし合わせ、話すタイミングで表示します。'}
+                          <StableLabel wrap reserve={NARRATION_CAPTION_NOTES}>
+                            {NARRATION_CAPTION_NOTES[hasCaptions ? 1 : 0]}
+                          </StableLabel>
                         </p>
                       </div>
                       <button
@@ -416,8 +423,10 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                         }
                       >
                         <span className="flex items-center justify-center gap-1.5">
-                          <Captions className="h-3.5 w-3.5" />
-                          {isGeneratingCaptions ? '声に合わせています…' : hasCaptions ? 'キャプションを付け直す' : 'キャプションを付ける'}
+                          <Captions className="h-3.5 w-3.5 shrink-0" />
+                          <StableLabel reserve={['キャプションを付け直す']} className="text-center">
+                            {isGeneratingCaptions ? '声に合わせています…' : hasCaptions ? 'キャプションを付け直す' : 'キャプションを付ける'}
+                          </StableLabel>
                         </span>
                       </button>
                     </div>

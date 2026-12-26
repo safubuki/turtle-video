@@ -855,7 +855,8 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
           </button>
         )}
       </div>
-      <div className="p-4 lg:p-5 bg-gray-900 border-t border-gray-800">
+      {/* 音割れの注意は、出たときに再生ボタンを押し下げないよう order で再生ボタンの下へ置く */}
+      <div className="flex flex-col p-4 lg:p-5 bg-gray-900 border-t border-gray-800">
         {/* 現在位置・総尺とも 1/100 秒まで表示する。
             ・「分:秒」だけだと 3.00〜3.99 秒がすべて 0:03 に潰れ、スライダーを動かしても
               数字が変わらないように見える。
@@ -1050,9 +1051,9 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
             onClick={onTogglePlay}
             disabled={mediaItems.length === 0 || isLoading}
             aria-label={isPlaying ? 'プレビューを一時停止' : 'プレビューを再生'}
-            className={`p-3 lg:p-4 rounded-full transition shadow-lg ${isLoading ? 'bg-gray-700 text-gray-400 cursor-wait' : isPlaying ? 'bg-gray-700 text-white hover:bg-gray-600' : 'bg-blue-600 text-white hover:bg-blue-500'}`}
+            className={`flex h-11 w-11 lg:h-14 lg:w-14 shrink-0 items-center justify-center rounded-full transition shadow-lg ${isLoading ? 'bg-gray-700 text-gray-400 cursor-wait' : isPlaying ? 'bg-gray-700 text-white hover:bg-gray-600' : 'bg-blue-600 text-white hover:bg-blue-500'}`}
           >
-            {isLoading ? <Loader className="w-5 h-5 lg:w-6 lg:h-6 animate-spin" /> : isPlaying ? <Pause className="w-5 h-5 lg:w-6 lg:h-6" /> : <Play className="w-5 h-5 lg:w-6 lg:h-6 ml-0.5" />}
+            {isLoading ? <Loader className="w-5 h-5 lg:w-6 lg:h-6 animate-spin" /> : isPlaying ? <Pause className="w-5 h-5 lg:w-6 lg:h-6" /> : <Play className="w-5 h-5 lg:w-6 lg:h-6 translate-x-px" />}
           </button>
           <button
             type="button"
@@ -1088,7 +1089,7 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
           </button>
         </div>
         {hasLowerFooterContent && (
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="order-2 mt-5 flex flex-col gap-4">
           {/* サムネイルと動画書き出し設定を一か所にまとめる */}
           {mediaItems.length > 0 && (
             <div className="overflow-hidden rounded-lg border border-gray-700/70 bg-gray-850/80">

@@ -99,7 +99,8 @@ describe('AIナレーションスタジオ刷新UIと音声エンジン設定', 
     expect(onVoiceChange).toHaveBeenCalledWith('Leda');
     const frequentAfterClick = screen.getByRole('group', { name: 'よく使う声' });
     expect(within(frequentAfterClick).getByRole('button', { name: /Aoede/ })).toBeInTheDocument();
-    expect(within(frequentAfterClick).getByRole('button', { name: /Leda/ })).toBeInTheDocument();
+    // 開いている間は並びも数も変えない（押したボタンが下へ押し出されないように）。次に開いたときに反映する
+    expect(within(frequentAfterClick).getAllByRole('button')).toHaveLength(1);
 
     const maleGroup = screen.getByRole('group', { name: '男性の代表的な声' });
     fireEvent.click(within(maleGroup).getByRole('button', { name: /渋い・低め/ }));

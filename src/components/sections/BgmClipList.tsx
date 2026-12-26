@@ -297,6 +297,12 @@ const BgmClipList: React.FC<BgmClipListProps> = ({
                   有効区間は動画末尾まで
                 </span>
               )}
+              {/* 注記が出たり消えたりして下の「−」「＋」が動かないよう、注記が無いときも 1 行出す */}
+              {!effective.isDisabled && !effective.isClampedByTimeline && !(
+                bgmAutoAdjustToTimeline && effective.isTailFitToTimeline && effective.isExtendedByTimeline
+              ) && (
+                <span className="text-gray-400">設定した区間のまま再生します</span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[10px] md:text-xs">

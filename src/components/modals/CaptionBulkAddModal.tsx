@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { X, ListPlus, Minus, Plus, CircleHelp, Copy, Check, Clock, CornerDownRight } from 'lucide-react';
 import type { Caption } from '../../types';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
+import StableLabel from '../common/StableLabel';
 import {
   BULK_CAPTION_DEFAULT_GAP_SEC,
   BULK_CAPTION_DURATION_MAX_SEC,
@@ -38,6 +39,13 @@ export interface BulkCaptionApplyItem {
   startTime: number;
   endTime: number;
 }
+
+/** 区切り方の説明の文（場所取り用。表示する文は、色分けのため本体側で組む） */
+const SPLIT_MODE_NOTES = [
+  '1 行が 1 キャプションです（空行は無視）。',
+  '通常は1 行が 1 キャプション、「+ 」で始めた行だけ直前カードの時分割になります。',
+  '空行までのまとまりが 1 キャプションです。 まとまり内の複数行は表示時間を分け合い、1 行ずつ順番に表示されます（時分割）。',
+] as const;
 
 interface CaptionBulkAddModalProps {
   captions: Caption[];
@@ -309,6 +317,10 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
       : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
     }`;
 
+  const splitModeNoteTail = isEditing
+    ? ' 追加・削除・文言や時間の変更がそのままキャプションに反映されます。'
+    : ' 歌詞やキャプションを貼り付けてください。';
+
   return (
     <div className="fixed inset-0 bg-black/70 flex items-end md:items-center justify-center z-[300] md:p-4">
       {/* 誤操作防止のため、モーダル外のクリック/ドロップでは閉じない（× かキャンセルで閉じる） */}
@@ -351,7 +363,8 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
         {/* コンテンツ */}
         <div className="p-4 space-y-3 overflow-y-auto custom-scrollbar">
           <div className="text-[10px] md:text-xs text-gray-400 flex items-start gap-1.5">
-            <span>
+            {/* 区切り方を替えると行数が変わる説明。下のボタンが動かないよう、一番長いものの場所を取る */}
+            <StableLabel wrap reserve={SPLIT_MODE_NOTES.map((note) => `${note}${splitModeNoteTail}`)}>
               {splitMode === 'line' ? (
                 <>
                   <span className="text-yellow-300">1 行が 1 キャプション</span>です（空行は無視）。
@@ -367,10 +380,8 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
                   まとまり内の複数行は表示時間を分け合い、1 行ずつ順番に表示されます（時分割）。
                 </>
               )}
-              {isEditing
-                ? ' 追加・削除・文言や時間の変更がそのままキャプションに反映されます。'
-                : ' 歌詞やキャプションを貼り付けてください。'}
-            </span>
+              {splitModeNoteTail}
+            </StableLabel>
             <button
               onClick={() => setShowFormatHelp((prev) => !prev)}
               className="p-0.5 rounded text-blue-300 hover:text-blue-200 shrink-0"
@@ -459,7 +470,7 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
                     }`}
                 >
                   {promptCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                  {promptCopied ? 'コピーしました' : 'プロンプトをコピー'}
+                  <StableLabel reserve={['プロンプトをコピー']} className="text-center">{promptCopied ? 'コピーしました' : 'プロンプトをコピー'}</StableLabel>
                 </button>
               </div>
             </div>
@@ -581,25 +592,24 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
                 >
                   カスタム
                 </button>
-                {isCustomGap && (
-                  <>
-                    <input
-                      type="number"
-                      min={0}
-                      max={BULK_CAPTION_GAP_MAX_SEC}
-                      step={0.1}
-                      value={gapSec}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (!Number.isNaN(val)) {
-                          setGapSec(Math.max(0, Math.min(BULK_CAPTION_GAP_MAX_SEC, val)));
-                        }
-                      }}
-                      className="w-14 h-8 bg-gray-800 border border-gray-700 rounded-lg px-1 text-center text-sm focus:outline-none focus:border-yellow-500"
-                    />
-                    <span className="text-gray-500 shrink-0">秒</span>
-                  </>
-                )}
+                {/* 選んだときだけ出すと隣のボタンが縮むので、いつも場所を取る */}
+                <input
+                  type="number"
+                  min={0}
+                  max={BULK_CAPTION_GAP_MAX_SEC}
+                  step={0.1}
+                  value={gapSec}
+                  disabled={!isCustomGap}
+                  title="カスタムを選ぶと入力できます"
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (!Number.isNaN(val)) {
+                      setGapSec(Math.max(0, Math.min(BULK_CAPTION_GAP_MAX_SEC, val)));
+                    }
+                  }}
+                  className="w-14 h-8 bg-gray-800 border border-gray-700 rounded-lg px-1 text-center text-sm focus:outline-none focus:border-yellow-500 disabled:opacity-40"
+                />
+                <span className="text-gray-500 shrink-0">秒</span>
               </div>
             </div>
 
