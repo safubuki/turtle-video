@@ -187,20 +187,35 @@ describe('AI原稿: 掛け合い', () => {
     expect(requestText(true)).not.toContain('1段落');
   });
 
-  it('掛け合いを交互に返すだけの問答にせず、長さと要望に合わせて頼み方を変える', () => {
+  it('掛け合いは話のつながりを最優先に頼み、長さと要望に合わせて頼み方を変える', () => {
     const build = (seconds: number, detail = '', dialogue = true) => (
       buildNarrationScriptRequest({ model: 'gemini-helium', theme: '京都旅行', detail, seconds, dialogue }).systemInstruction.parts[0].text
     );
-    expect(build(30)).toContain('同じ人が2〜3文続けて話す所');
+    // 話のつながり・立場・口調は、どの長さでも頼む
+    for (const seconds of [5, 10, 30, 60]) {
+      expect(build(seconds)).toContain('直前までの話を受けた内容');
+      expect(build(seconds)).toContain('立場（体験した人か、話を聞く人かなど）と口調は、最初から最後まで変えない');
+    }
+    // 変化を付ける指示より、つながりの指示を先に置く
+    expect(build(30).indexOf('話がつながっている')).toBeLessThan(build(30).indexOf('単調なやりとり'));
+    expect(build(30)).toContain('同じ人が2〜3文続けて話し');
+    expect(build(30)).toContain('理由のない話し手の交代は入れない');
     expect(build(30)).toContain('単調なやりとりにはしない');
-    expect(build(30)).not.toContain('Bは感想や質問を返す人');
     // 短い原稿では、続けて話す所まで求めない
-    expect(build(10)).toContain('セリフは2〜4個');
+    expect(build(10)).toContain('話題は1つ、セリフは2〜4個');
     expect(build(10)).not.toContain('2〜3文続けて');
     // 利用者が役割を書いたときは、そちらを優先する
     expect(build(30, 'Aは先生、Bは生徒')).toContain('そちらを優先');
     expect(build(30)).not.toContain('そちらを優先');
-    expect(build(30, '', false)).not.toContain('単調なやりとり');
+    expect(build(30, '', false)).not.toContain('話がつながっている');
+  });
+
+  it('文章のスタイルを選んでも、視聴者にではなく2人で話させる', () => {
+    const build = (dialogue: boolean) => buildNarrationScriptRequest({
+      model: 'gemini-helium', theme: '京都旅行', detail: '', seconds: 30, style: 'friendly', dialogue,
+    }).systemInstruction.parts[0].text;
+    expect(build(true)).toContain('視聴者にではなく、お互いに話しかける2人の会話');
+    expect(build(false)).not.toContain('お互いに話しかける');
   });
 
   it('同じ人が続けて話す原稿を、そのまま残して 1 つのセリフとして読み上げる', () => {
