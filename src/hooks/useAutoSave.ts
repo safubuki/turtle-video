@@ -274,6 +274,7 @@ export function useAutoSave() {
         n.aiScriptPrompt ? JSON.stringify(n.aiScriptPrompt) : '',
         n.aiVoice ?? '',
         n.aiSecondVoice ?? '',
+        n.aiSecondDelivery ? JSON.stringify(n.aiSecondDelivery) : '',
         n.aiVoiceStyle ?? '',
         n.aiNarrationScene ?? '',
         n.aiTtsEngine ?? 'gemini-3.8-flash-tts',

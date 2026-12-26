@@ -59,6 +59,13 @@ export type NarrationScriptModel = 'gemini-helium' | 'gemini-3.8-flash' | 'gemin
 export type NarrationTtsEngine = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
 export type NarrationTtsTone = 'natural' | 'warm' | 'calm' | 'energetic' | 'clear';
 export type NarrationTtsPace = 'normal' | 'slow' | 'fast';
+/** 1 人分の「全体の話し方」（雰囲気・速さ・高さ・抑揚・補足） */
+export interface NarrationDeliverySettings {
+  tone: NarrationTtsTone;
+  pace: NarrationTtsPace;
+  /** 雰囲気の定型句・声のアレンジ・利用者が書いた補足をつないだ文 */
+  styleDetail: string;
+}
 /** AI ナレーションスタジオで 1 回に同時生成するパターン数 */
 export type AiNarrationTakeCount = 1 | 2 | 3;
 
@@ -77,6 +84,8 @@ export interface AiNarrationTakeCandidate {
   voice: string;
   /** 掛け合いの 2 人目（B）の声。1 人読みでは空か未設定 */
   secondVoice?: string;
+  /** 掛け合いの 2 人目（B）の話し方。1 人読みでは未設定 */
+  secondDelivery?: NarrationDeliverySettings;
   voiceLabel: string;
   script: string;
   scriptPrompt?: NarrationScriptPrompt;
@@ -415,6 +424,8 @@ export interface NarrationClip {
   aiVoice?: string;
   /** 掛け合いの 2 人目（B）の声。未設定なら 1 人読み */
   aiSecondVoice?: string;
+  /** 掛け合いの 2 人目（B）の話し方。掛け合いで未設定なら A と同じ（話し方が 2 人共通だった頃のデータ） */
+  aiSecondDelivery?: NarrationDeliverySettings;
   /** 全体の話し方ニュアンス（旧。場面指定 aiNarrationScene と併用可） */
   aiVoiceStyle?: string;
   /**

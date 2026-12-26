@@ -7,7 +7,7 @@
  */
 
 import { useLogStore } from '../stores/logStore';
-import type { CaptionFontStyle, CaptionTextAlign, NarrationScriptPrompt, SplitCompareSettings } from '../types';
+import type { CaptionFontStyle, CaptionTextAlign, NarrationDeliverySettings, NarrationScriptPrompt, SplitCompareSettings } from '../types';
 import { calculateTotalDurationWithTransitions } from './transitionTimeline';
 
 const DB_NAME = 'turtle-video-db';
@@ -189,6 +189,8 @@ export interface SerializedNarrationClip {
   aiVoice?: string;
   /** 掛け合いの 2 人目（B）の声（任意・旧データには無い） */
   aiSecondVoice?: string;
+  /** 掛け合いの 2 人目（B）の話し方（任意・旧データには無い） */
+  aiSecondDelivery?: NarrationDeliverySettings;
   aiVoiceStyle?: string;
   /** ナレーション全体の場面・状況（任意・旧データ互換） */
   aiNarrationScene?: string;

@@ -3,8 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AiModal from '../components/modals/AiModal';
 import { VOICE_OPTIONS } from '../constants';
-import type { NarrationScriptStyle } from '../types';
-import { buildGemini38TtsRequest } from '../utils/gemini38Tts';
+import type { NarrationDeliverySettings, NarrationScriptStyle } from '../types';
+import { DEFAULT_NARRATION_DELIVERY, buildGemini38TtsRequest } from '../utils/gemini38Tts';
 import {
   alternateLineSpeakers,
   applyNarrationReading,
@@ -98,7 +98,34 @@ describe('2人の掛け合い 【A】【B】', () => {
     ]);
   });
 
+  it('AとBの話し方を別々に送り、相手のセリフには混ぜない', () => {
+    const script = '【A】はい。\n【B】どうも。《悲しそうに》残念です。《/》\n【A】では。';
+    const styles = (request: ReturnType<typeof buildRequest>) => request.input[0].content.map((part) => [
+      part.annotations?.[0].speaker, part.annotations?.[0].style,
+    ]);
+    const first = { tone: 'energetic', pace: 'fast', styleDetail: '声の高さ：低め' } as const;
+    expect(styles(buildRequest(script, {
+      secondVoice: 'Puck', ...first, secondDelivery: { tone: 'warm', pace: 'normal', styleDetail: '声の高さ：高め、関西弁で' },
+    }))).toEqual([
+      ['A', 'cheerful and energetic, speaking rapidly, low pitch'],
+      ['B', 'warm and friendly, high pitch, 関西弁で'],
+      ['B', 'high pitch, 関西弁で, gentle, melancholic, and poignant tone'],
+      ['A', 'cheerful and energetic, speaking rapidly, low pitch'],
+    ]);
+    // B を標準にしたとき、A の話し方が B に付かない
+    expect(styles(buildRequest('【A】はい。\n【B】どうも。', {
+      secondVoice: 'Puck', ...first, secondDelivery: { tone: 'natural', pace: 'normal', styleDetail: '' },
+    }))).toEqual([['A', 'cheerful and energetic, speaking rapidly, low pitch'], ['B', undefined]]);
+    // B の話し方が無い（2 人共通だった頃の）データは、A と同じ
+    expect(styles(buildRequest('【A】はい。\n【B】どうも。', { secondVoice: 'Puck', tone: 'warm' })))
+      .toEqual([['A', 'warm and friendly'], ['B', 'warm and friendly']]);
+  });
+
   it('片方しか話さないときはその人の声で、1人読みでは印を読まずに送る', () => {
+    const onlyBStyled = buildRequest('【B】こんにちは。', {
+      secondVoice: 'Puck', tone: 'warm', secondDelivery: { tone: 'energetic', pace: 'normal', styleDetail: '' },
+    });
+    expect(onlyBStyled.input[0].content[0].annotations?.[0].style).toBe('cheerful and energetic');
     const onlyB = buildRequest('【B】こんにちは。', { secondVoice: 'Puck' });
     expect(onlyB.generation_config.speech_config).toEqual([{ voice: 'Puck' }]);
     expect(onlyB.input[0].content).toEqual([{ type: 'text', text: 'こんにちは。' }]);
@@ -160,6 +187,32 @@ describe('AI原稿: 掛け合い', () => {
     expect(requestText(true)).not.toContain('1段落');
   });
 
+  it('掛け合いを交互に返すだけの問答にせず、長さと要望に合わせて頼み方を変える', () => {
+    const build = (seconds: number, detail = '', dialogue = true) => (
+      buildNarrationScriptRequest({ model: 'gemini-helium', theme: '京都旅行', detail, seconds, dialogue }).systemInstruction.parts[0].text
+    );
+    expect(build(30)).toContain('同じ人が2〜3文続けて話す所');
+    expect(build(30)).toContain('単調なやりとりにはしない');
+    expect(build(30)).not.toContain('Bは感想や質問を返す人');
+    // 短い原稿では、続けて話す所まで求めない
+    expect(build(10)).toContain('セリフは2〜4個');
+    expect(build(10)).not.toContain('2〜3文続けて');
+    // 利用者が役割を書いたときは、そちらを優先する
+    expect(build(30, 'Aは先生、Bは生徒')).toContain('そちらを優先');
+    expect(build(30)).not.toContain('そちらを優先');
+    expect(build(30, '', false)).not.toContain('単調なやりとり');
+  });
+
+  it('同じ人が続けて話す原稿を、そのまま残して 1 つのセリフとして読み上げる', () => {
+    const script = normalizeGeneratedScript('【A】清水寺に行ってきました。\n【A】朝の空気が最高で。\n【B】いいなあ。\n【B】私は抹茶が気になります。\n【A】もちろん食べました。', true);
+    expect(script.split('\n').map((line) => line.slice(0, 3))).toEqual(['【A】', '【A】', '【B】', '【B】', '【A】']);
+    expect(buildRequest(script, { secondVoice: 'Puck' }).input[0].content.map((part) => [part.annotations?.[0].speaker, part.text])).toEqual([
+      ['A', '清水寺に行ってきました。\n朝の空気が最高で。'],
+      ['B', 'いいなあ。\n私は抹茶が気になります。'],
+      ['A', 'もちろん食べました。'],
+    ]);
+  });
+
   it('1人読みは 1 段落に、掛け合いは 1 行 1 セリフに整える', () => {
     expect(normalizeGeneratedScript('「朝の京都。\n静かでした。」')).toBe('朝の京都。 静かでした。');
     expect(normalizeGeneratedScript('```\nA：行ってきました！\n\n【B】いいですね。【A】はい！\n```', true))
@@ -171,22 +224,29 @@ function StatefulAiModal({ initialScript = '', onSpeech = vi.fn() }: { initialSc
   const [script, setScript] = useState(initialScript);
   const [voice, setVoice] = useState('Aoede');
   const [secondVoice, setSecondVoice] = useState('');
+  const [first, setFirst] = useState<NarrationDeliverySettings>(DEFAULT_NARRATION_DELIVERY);
+  const [second, setSecond] = useState<NarrationDeliverySettings>(DEFAULT_NARRATION_DELIVERY);
   const [seconds, setSeconds] = useState(10);
   const [style, setStyle] = useState<NarrationScriptStyle>('standard');
   const props: ComponentProps<typeof AiModal> = {
     isOpen: true, onClose: vi.fn(), aiPrompt: '', aiPromptDetail: '', aiScript: script, aiScriptSeconds: seconds, aiScriptStyle: style,
     aiVoice: voice, aiSecondVoice: secondVoice, aiVoiceStyle: '', aiNarrationScene: '',
-    aiTtsEngine: 'gemini-3.8-flash-tts', aiTtsTone: 'natural', aiTtsPace: 'normal', aiTtsStyleDetail: '',
+    aiTtsEngine: 'gemini-3.8-flash-tts', aiTtsTone: first.tone, aiTtsPace: first.pace, aiTtsStyleDetail: first.styleDetail,
+    aiSecondDelivery: second, onSecondDeliveryChange: setSecond,
     isAiLoading: false, voiceOptions: VOICE_OPTIONS,
     onPromptChange: vi.fn(), onPromptDetailChange: vi.fn(), onScriptChange: setScript, onScriptSecondsChange: setSeconds, onScriptStyleChange: setStyle,
     onVoiceChange: setVoice, onSecondVoiceChange: setSecondVoice, onVoiceStyleChange: vi.fn(), onNarrationSceneChange: vi.fn(),
-    onTtsEngineChange: vi.fn(), onTtsToneChange: vi.fn(), onTtsPaceChange: vi.fn(), onTtsStyleDetailChange: vi.fn(),
+    onTtsEngineChange: vi.fn(), 
+    onTtsToneChange: (tone) => setFirst((current) => ({ ...current, tone })),
+    onTtsPaceChange: (pace) => setFirst((current) => ({ ...current, pace })),
+    onTtsStyleDetailChange: (styleDetail) => setFirst((current) => ({ ...current, styleDetail })),
     onGenerateScript: vi.fn(), onGenerateSpeech: onSpeech,
   };
   return (
     <>
       <AiModal {...props} />
       <output data-testid="voices">{`${voice}|${secondVoice}`}</output>
+      <output data-testid="deliveries">{[first, second].map((d) => [d.tone, d.pace, d.styleDetail].join('/')).join('|')}</output>
     </>
   );
 }
@@ -224,6 +284,44 @@ describe('AIナレーションスタジオの操作', () => {
     expect(screen.getByTestId('voices').textContent).toBe('Kore|Charon');
     fireEvent.click(create);
     expect(onSpeech).toHaveBeenCalledTimes(1);
+  });
+
+  it('2人のときは、雰囲気・声のアレンジ・補足をAとBで別々に決められる', () => {
+    render(<StatefulAiModal initialScript={'【A】はい\n【B】どうも'} />);
+    const deliveries = () => screen.getByTestId('deliveries').textContent;
+    // 1 人のときは切り替えを出さない
+    expect(screen.getByText('全体の話し方')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '話し方を決める人' })).toBeNull();
+    fireEvent.click(group('読み手').getByRole('button', { name: '2人の掛け合い' }));
+    expect(screen.getByText('AとBは同じ話し方です')).toBeInTheDocument();
+
+    fireEvent.click(group('Aの雰囲気').getByRole('button', { name: '明るく元気' }));
+    fireEvent.click(group('Aの雰囲気').getByRole('button', { name: '楽しくコミカル' }));
+    fireEvent.click(group('声の高さ').getByRole('button', { name: '低め' }));
+    const onlyA = 'energetic/normal/アニメ調でコミカルに、声の高さ：低め';
+    expect(deliveries()).toBe(`${onlyA}|natural/normal/`);
+
+    // B に切り替えると B の設定（標準）が出て、変えても A は変わらない
+    fireEvent.click(group('話し方を決める人').getByRole('button', { name: /Bの話し方/ }));
+    expect(group('Bの雰囲気').getByRole('button', { name: '自然（標準）' })).toHaveAttribute('aria-pressed', 'true');
+    expect(group('声の高さ').getByRole('button', { name: '標準' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(group('話す速さ').getByRole('button', { name: 'ゆっくり' }));
+    fireEvent.change(screen.getByLabelText('細かい話し方の補足（任意）'), { target: { value: '関西弁で' } });
+    expect(deliveries()).toBe(`${onlyA}|natural/slow/関西弁で`);
+    // 声の切り替えも同じ人を指す
+    expect(group('声を選ぶ人').getByRole('button', { name: /Bの声/ })).toHaveAttribute('aria-pressed', 'true');
+    // 2 人の設定を、押す前に見比べられる
+    expect(group('話し方を決める人').getByRole('button', { name: /Aの話し方/ })).toHaveTextContent('明るく元気＋楽しくコミカル · 高さ:低め');
+    expect(group('話し方を決める人').getByRole('button', { name: /Bの話し方/ })).toHaveTextContent('自然（標準）（関西弁で） · 速さ:ゆっくり');
+
+    // A に戻すと、補足の欄も A のものになる
+    fireEvent.click(group('話し方を決める人').getByRole('button', { name: /Aの話し方/ }));
+    expect(screen.getByLabelText('細かい話し方の補足（任意）')).toHaveValue('');
+    // まとめて同じにでき、押し間違えても戻せる
+    fireEvent.click(screen.getByRole('button', { name: 'この話し方をBにも使う' }));
+    expect(deliveries()).toBe(`${onlyA}|${onlyA}`);
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(deliveries()).toBe(`${onlyA}|natural/slow/関西弁で`);
   });
 
   it('1人に戻すと印が消え、すぐ2人へ戻すと割り当てとBの声が復元される', () => {
