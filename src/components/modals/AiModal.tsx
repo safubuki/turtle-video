@@ -40,6 +40,7 @@ import type {
   NarrationTtsEngine,
   NarrationTtsTone,
   NarrationTtsPace,
+  NarrationDeliverySettings,
   AiNarrationTakeCount,
   AiNarrationTakeCandidate,
 } from '../../types';
@@ -107,7 +108,9 @@ import {
   GEMINI_38_ATMOSPHERE_PRESETS,
   TONE_FALLBACK_LABELS,
   GEMINI_38_VOICE_ADJUSTMENTS,
+  DEFAULT_NARRATION_DELIVERY,
   composeAtmosphereStyleDetail,
+  isSameNarrationDelivery,
   parseAtmosphereStyleDetail,
   resolveActiveAtmospherePresetIds,
   setVoiceAdjustment,
@@ -145,6 +148,8 @@ interface AiModalProps {
   aiVoice: string;
   /** 掛け合いの 2 人目（B）の声。空なら 1 人読み */
   aiSecondVoice?: string;
+  /** 掛け合いの 2 人目（B）の話し方 */
+  aiSecondDelivery?: NarrationDeliverySettings;
   aiVoiceStyle: string;
   aiNarrationScene: string;
   aiTtsEngine: NarrationTtsEngine;
@@ -171,6 +176,7 @@ interface AiModalProps {
   onDismissSpeechError?: () => void;
   onVoiceChange: (value: string) => void;
   onSecondVoiceChange?: (value: string) => void;
+  onSecondDeliveryChange?: (value: NarrationDeliverySettings) => void;
   onVoiceStyleChange: (value: string) => void;
   onNarrationSceneChange: (scene: string) => void;
   onTtsEngineChange: (engine: NarrationTtsEngine) => void;
@@ -276,17 +282,44 @@ const READER_OPTIONS: ReadonlyArray<{ value: 'single' | 'dialogue'; label: strin
   { value: 'dialogue', label: '2人の掛け合い' },
 ];
 
+/**
+ * 話し方の設定を 1 行で表す（例「明るく元気＋楽しくコミカル · 高さ:低め」）。
+ * 速さは、alwaysShowPace のときだけ標準でも出す。
+ */
+function describeDelivery(delivery: NarrationDeliverySettings, alwaysShowPace = false): string {
+  const { adjustments, freeText } = parseAtmosphereStyleDetail(delivery.styleDetail);
+  const activeIds = resolveActiveAtmospherePresetIds(delivery.tone, delivery.styleDetail);
+  const labels = GEMINI_38_ATMOSPHERE_PRESETS
+    .filter((preset) => activeIds.includes(preset.id))
+    .map((preset) => preset.label);
+  // 旧データの calm など、ボタンに無い声の調子
+  if (labels.length === 0 && delivery.tone !== 'natural') labels.push(TONE_FALLBACK_LABELS[delivery.tone]);
+  const base = labels.join('＋') || '自然（標準）';
+  const parts = [freeText ? `${base}（${freeText}）` : base];
+  if (alwaysShowPace || delivery.pace !== 'normal') {
+    parts.push(`速さ:${PACE_OPTIONS.find((opt) => opt.value === delivery.pace)?.label ?? '標準'}`);
+  }
+  for (const entry of GEMINI_38_VOICE_ADJUSTMENTS) {
+    const value = adjustments[entry.id];
+    const option = entry.options.find((candidate) => candidate.value === value);
+    if (option && value !== 'normal') parts.push(`${entry.shortLabel}:${option.label}`);
+  }
+  return parts.join(' · ');
+}
+
 /** 掛け合いの A / B を見分ける色（原稿欄のボタンと声の切り替えで共通） */
-const SPEAKER_STYLES: Record<NarrationSpeaker, { badge: string; active: string; idle: string }> = {
+const SPEAKER_STYLES: Record<NarrationSpeaker, { badge: string; active: string; idle: string; text: string }> = {
   A: {
     badge: 'bg-sky-500 text-white',
     active: 'bg-sky-600/30 border-sky-400 text-white ring-1 ring-sky-400/70',
     idle: 'bg-sky-950/40 border-sky-500/40 text-sky-100 hover:border-sky-400',
+    text: 'text-sky-300',
   },
   B: {
     badge: 'bg-amber-500 text-gray-950',
     active: 'bg-amber-500/25 border-amber-400 text-white ring-1 ring-amber-400/70',
     idle: 'bg-amber-950/30 border-amber-500/40 text-amber-100 hover:border-amber-400',
+    text: 'text-amber-300',
   },
 };
 
@@ -295,6 +328,40 @@ function SpeakerBadge({ speaker }: { speaker: NarrationSpeaker }) {
     <span className={`w-5 h-5 rounded-full text-xs font-bold inline-flex items-center justify-center shrink-0 ${SPEAKER_STYLES[speaker].badge}`}>
       {speaker}
     </span>
+  );
+}
+
+/** 掛け合いで、どちらの人（A / B）の設定を変えるかの切り替え。今の設定も見せる */
+function SpeakerSwitch({ label, value, onChange, items }: {
+  label: string;
+  value: NarrationSpeaker;
+  onChange: (speaker: NarrationSpeaker) => void;
+  items: ReadonlyArray<{ speaker: NarrationSpeaker; title: string; summary: string }>;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={label}>
+      {items.map(({ speaker, title, summary }) => {
+        const active = value === speaker;
+        return (
+          <button
+            key={speaker}
+            type="button"
+            aria-pressed={active}
+            title={summary}
+            onClick={() => onChange(speaker)}
+            className={`min-h-11 px-2.5 py-1 rounded-lg border text-left transition flex items-center gap-2 min-w-0 ${
+              active ? SPEAKER_STYLES[speaker].active : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-gray-500'
+            }`}
+          >
+            <SpeakerBadge speaker={speaker} />
+            <span className="min-w-0 flex flex-col">
+              <span className="text-xs md:text-sm font-bold leading-tight truncate">{title}</span>
+              <span className="text-[11px] md:text-xs text-gray-300 leading-tight truncate">{summary}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -341,12 +408,13 @@ const AiModal: React.FC<AiModalProps> = ({
   aiSpeechError = null,
   aiVoice: primaryVoice,
   aiSecondVoice = '',
+  aiSecondDelivery = DEFAULT_NARRATION_DELIVERY,
   aiVoiceStyle: _aiVoiceStyle,
   aiNarrationScene: _aiNarrationScene,
   aiTtsEngine,
-  aiTtsTone,
-  aiTtsPace,
-  aiTtsStyleDetail,
+  aiTtsTone: primaryTone,
+  aiTtsPace: primaryPace,
+  aiTtsStyleDetail: primaryStyleDetail,
   aiTakeCount,
   captionsWithNarration,
   onCaptionsWithNarrationChange,
@@ -366,6 +434,7 @@ const AiModal: React.FC<AiModalProps> = ({
   onDismissSpeechError,
   onVoiceChange: onPrimaryVoiceChange,
   onSecondVoiceChange,
+  onSecondDeliveryChange,
   onVoiceStyleChange: _onVoiceStyleChange,
   onNarrationSceneChange: _onNarrationSceneChange,
   onTtsEngineChange,
@@ -381,7 +450,7 @@ const AiModal: React.FC<AiModalProps> = ({
 }) => {
   useDisableBodyScroll(isOpen);
 
-  /** 2 人の掛け合い。声の選択欄は、選んでいる人（A / B）の声だけを読み書きする */
+  /** 2 人の掛け合い。声と話し方の欄は、選んでいる人（A / B）の分だけを読み書きする */
   const isDialogue = Boolean(aiSecondVoice);
   const [voiceSlot, setVoiceSlot] = useState<NarrationSpeaker>('A');
   const isEditingSecondVoice = isDialogue && voiceSlot === 'B';
@@ -389,6 +458,32 @@ const AiModal: React.FC<AiModalProps> = ({
   const onVoiceChange = (value: string) => {
     if (isEditingSecondVoice) onSecondVoiceChange?.(value);
     else onPrimaryVoiceChange(value);
+  };
+  const primaryDelivery: NarrationDeliverySettings = {
+    tone: primaryTone, pace: primaryPace, styleDetail: primaryStyleDetail,
+  };
+  const { tone: aiTtsTone, pace: aiTtsPace, styleDetail: aiTtsStyleDetail } = isEditingSecondVoice
+    ? aiSecondDelivery
+    : primaryDelivery;
+  const writeDelivery = (speaker: NarrationSpeaker, next: NarrationDeliverySettings) => {
+    if (speaker === 'B') {
+      onSecondDeliveryChange?.(next);
+      return;
+    }
+    if (next.tone !== primaryTone) onTtsToneChange(next.tone);
+    if (next.pace !== primaryPace) onTtsPaceChange(next.pace);
+    if (next.styleDetail !== primaryStyleDetail) onTtsStyleDetailChange(next.styleDetail);
+  };
+  /** 「この設定をBにも使う」で上書きする前の設定。押し間違えたときに戻せるようにする */
+  const [copiedDelivery, setCopiedDelivery] = useState<{
+    speaker: NarrationSpeaker;
+    previous: NarrationDeliverySettings;
+  } | null>(null);
+  const changeDelivery = (patch: Partial<NarrationDeliverySettings>) => {
+    setCopiedDelivery(null);
+    writeDelivery(isEditingSecondVoice ? 'B' : 'A', {
+      tone: aiTtsTone, pace: aiTtsPace, styleDetail: aiTtsStyleDetail, ...patch,
+    });
   };
   /** 1 人に戻したときの控え。すぐ 2 人へ戻せば、割り当てと B の声をそのまま復元する */
   const lastDialogueRef = useRef<{ marked: string; plain: string; secondVoice: string } | null>(null);
@@ -472,6 +567,7 @@ const AiModal: React.FC<AiModalProps> = ({
       setIsTakeCompareOpen(aiNarrationTakes.length > 0);
       setActiveMobileTab('script');
       setVoiceSlot('A');
+      setCopiedDelivery(null);
       setSelectedWord('');
       lastDialogueRef.current = null;
       setShowDetailedExtraFilters(false);
@@ -807,31 +903,30 @@ const AiModal: React.FC<AiModalProps> = ({
         ? selectedFrequentEntry.label
         : '';
 
-  const activeAtmosphereLabel = useMemo(() => {
-    const labels = GEMINI_38_ATMOSPHERE_PRESETS
-      .filter((preset) => activeAtmosphereIds.includes(preset.id))
-      .map((preset) => preset.label);
-    // 旧データの calm など、ボタンに無い声の調子
-    if (labels.length === 0 && aiTtsTone !== 'natural') labels.push(TONE_FALLBACK_LABELS[aiTtsTone]);
-    const base = labels.join('＋') || '自然（標準）';
-    const free = parsedAtmosphereStyle.freeText;
-    return free ? `${base}（${free}）` : base;
-  }, [activeAtmosphereIds, aiTtsTone, parsedAtmosphereStyle.freeText]);
-
-  const activePaceLabel = PACE_OPTIONS.find((opt) => opt.value === aiTtsPace)?.label ?? '標準';
-  // 標準以外の「声の高さ」「抑揚」だけを、選択中の設定の表示に足す
-  const activeAdjustmentLabel = GEMINI_38_VOICE_ADJUSTMENTS.map((entry) => {
-    const value = parsedAtmosphereStyle.adjustments[entry.id];
-    const option = entry.options.find((candidate) => candidate.value === value);
-    return option && value !== 'normal' ? ` · ${entry.shortLabel}:${option.label}` : '';
-  }).join('');
   /** 掛け合いなのに、A か B のどちらかのセリフがまだ無い */
   const needsSpeakerAssignment = isDialogue && Boolean(aiScript.trim()) && !hasBothSpeakers(aiScript);
   const describeVoice = (id: string) => resolveVoiceChipMeta(id, frequentVoices.find((entry) => entry.id === id));
-  /** 選択中の設定の表示に使う声の名前（掛け合いでは 2 人分） */
-  const voiceSummaryLabel = isDialogue
-    ? `A:${describeVoice(primaryVoice).label} · B:${describeVoice(aiSecondVoice).label}`
-    : selectedVoiceDisplayName;
+  /** 掛け合いの 2 人分の声と話し方。1 人読みでは空 */
+  const speakerSettings = isDialogue
+    ? [
+        { speaker: 'A' as const, voice: describeVoice(primaryVoice), delivery: primaryDelivery },
+        { speaker: 'B' as const, voice: describeVoice(aiSecondVoice), delivery: aiSecondDelivery },
+      ]
+    : [];
+  const otherSpeaker: NarrationSpeaker = voiceSlot === 'A' ? 'B' : 'A';
+  const hasSameDelivery = isSameNarrationDelivery(primaryDelivery, aiSecondDelivery);
+  const copyDeliveryToOther = () => {
+    setCopiedDelivery({
+      speaker: otherSpeaker,
+      previous: otherSpeaker === 'B' ? aiSecondDelivery : primaryDelivery,
+    });
+    writeDelivery(otherSpeaker, { tone: aiTtsTone, pace: aiTtsPace, styleDetail: aiTtsStyleDetail });
+  };
+  const undoCopyDelivery = () => {
+    if (!copiedDelivery) return;
+    writeDelivery(copiedDelivery.speaker, copiedDelivery.previous);
+    setCopiedDelivery(null);
+  };
   const activeEngineLabel = aiTtsEngine === 'gemini-3.8-flash-lite-tts' ? '高速 Lite' : '高音質 Flash';
 
   const selectVoiceWithTracking = (
@@ -866,17 +961,18 @@ const AiModal: React.FC<AiModalProps> = ({
 
   const handleAtmospherePresetClick = (preset: Gemini38AtmospherePreset) => {
     const next = toggleAtmospherePreset({ tone: aiTtsTone, styleDetail: aiTtsStyleDetail }, preset.id);
-    if (next.tone !== aiTtsTone) onTtsToneChange(next.tone);
-    if (next.styleDetail !== aiTtsStyleDetail) onTtsStyleDetailChange(next.styleDetail);
+    changeDelivery(next);
   };
 
   const handleStyleFreeTextChange = (value: string) => {
     setStyleFreeTextDraft(value);
-    onTtsStyleDetailChange(composeAtmosphereStyleDetail(
-      parsedAtmosphereStyle.stylePresetIds,
-      value,
-      parsedAtmosphereStyle.adjustments,
-    ));
+    changeDelivery({
+      styleDetail: composeAtmosphereStyleDetail(
+        parsedAtmosphereStyle.stylePresetIds,
+        value,
+        parsedAtmosphereStyle.adjustments,
+      ),
+    });
   };
 
   const handleGenerateSpeechClick = (overrideTakeCount?: AiNarrationTakeCount) => {
@@ -1385,10 +1481,18 @@ const AiModal: React.FC<AiModalProps> = ({
                   <p className="text-xs md:text-sm font-bold text-indigo-100">
                     再生して聞き比べ、気に入った 1 つを採用してください
                   </p>
-                  <span className="text-xs text-blue-200 font-semibold">
-                    {voiceSummaryLabel} · {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel}
-                  </span>
+                  {!isDialogue && (
+                    <span className="text-xs text-blue-200 font-semibold">
+                      {selectedVoiceDisplayName} · {describeDelivery(primaryDelivery, true)}
+                    </span>
+                  )}
                 </div>
+                {speakerSettings.map(({ speaker, voice, delivery }) => (
+                  <p key={speaker} className="flex items-start gap-1.5 text-xs text-blue-200 font-semibold">
+                    <SpeakerBadge speaker={speaker} />
+                    <span className="min-w-0 pt-0.5">{voice.label} · {describeDelivery(delivery)}</span>
+                  </p>
+                ))}
                 <p className="text-xs text-gray-300 leading-relaxed">
                   採用しない案は消えます。残したい案は「保存」を。
                 </p>
@@ -1921,33 +2025,16 @@ const AiModal: React.FC<AiModalProps> = ({
                 <div className="rounded-xl border border-blue-500/35 bg-linear-to-br from-blue-950/35 via-gray-900/75 to-gray-900/85 p-2.5 space-y-2">
                   {isDialogue && (
                     <div className="space-y-1">
-                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="声を選ぶ人">
-                        {(['A', 'B'] as const).map((speaker) => {
-                          const meta = describeVoice(speaker === 'A' ? primaryVoice : aiSecondVoice);
-                          const active = voiceSlot === speaker;
-                          return (
-                            <button
-                              key={speaker}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => setVoiceSlot(speaker)}
-                              className={`min-h-11 px-2.5 py-1 rounded-lg border text-left transition flex items-center gap-2 min-w-0 ${
-                                active ? SPEAKER_STYLES[speaker].active : 'bg-gray-900/80 border-gray-700 text-gray-300 hover:border-gray-500'
-                              }`}
-                            >
-                              <SpeakerBadge speaker={speaker} />
-                              <span className="min-w-0 flex flex-col">
-                                <span className="text-xs md:text-sm font-bold leading-tight truncate">{speaker}の声</span>
-                                <span className="text-[11px] md:text-xs text-gray-300 leading-tight truncate">
-                                  {meta.shortLabel} · {meta.label}
-                                </span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <SpeakerSwitch
+                        label="声を選ぶ人"
+                        value={voiceSlot}
+                        onChange={setVoiceSlot}
+                        items={speakerSettings.map(({ speaker, voice }) => ({
+                          speaker, title: `${speaker}の声`, summary: `${voice.shortLabel} · ${voice.label}`,
+                        }))}
+                      />
                       <p className="text-[11px] md:text-xs text-gray-400">
-                        A・Bを押してから、下で声を選びます。話し方は2人に共通です。
+                        A・Bを押してから、声と話し方を選びます。2人で別々に決められます。
                       </p>
                       {primaryVoice === aiSecondVoice && (
                         <p className="text-xs text-amber-300" role="status">
@@ -2089,10 +2176,50 @@ const AiModal: React.FC<AiModalProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs md:text-sm font-bold text-indigo-200 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-indigo-300" />
-                      <span>全体の話し方</span>
+                      <span>{isDialogue ? `${voiceSlot}の話し方` : '全体の話し方'}</span>
                     </p>
-                    <span className="text-[11px] md:text-xs text-indigo-300/80">動画全体のベース</span>
+                    <span className="text-[11px] md:text-xs text-indigo-300/80">
+                      {isDialogue ? `${voiceSlot}のセリフ全体に使います` : '動画全体のベース'}
+                    </span>
                   </div>
+
+                  {isDialogue && (
+                    <div className="space-y-1">
+                      <SpeakerSwitch
+                        label="話し方を決める人"
+                        value={voiceSlot}
+                        onChange={setVoiceSlot}
+                        items={speakerSettings.map(({ speaker, delivery }) => ({
+                          speaker, title: `${speaker}の話し方`, summary: describeDelivery(delivery),
+                        }))}
+                      />
+                      {/* 押せる・押せないで下の欄が動かないよう、高さをそろえる */}
+                      <div className="min-h-8 flex items-center justify-end gap-3 text-xs">
+                        {hasSameDelivery ? (
+                          <>
+                            <span className="text-gray-400">AとBは同じ話し方です</span>
+                            {copiedDelivery && (
+                              <button
+                                type="button"
+                                onClick={undoCopyDelivery}
+                                className="min-h-8 px-1 font-semibold text-indigo-200 hover:text-white underline underline-offset-2"
+                              >
+                                元に戻す
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={copyDeliveryToOther}
+                            className="min-h-8 px-2.5 rounded-lg border border-indigo-400/40 bg-gray-900/70 font-semibold text-indigo-100 hover:border-indigo-300 hover:text-white transition"
+                          >
+                            この話し方を{otherSpeaker}にも使う
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   {/* 雰囲気9種（3列×3段）。「自然（標準）」は全解除、ほかの8種は重ねて選べる */}
                   <div className="space-y-1">
@@ -2100,7 +2227,7 @@ const AiModal: React.FC<AiModalProps> = ({
                       <span className="text-xs font-semibold text-gray-300">雰囲気</span>
                       <span className="text-[10px] md:text-[11px] text-gray-400">複数選択OK</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="全体の雰囲気">
+                    <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={isDialogue ? `${voiceSlot}の雰囲気` : '全体の雰囲気'}>
                       {GEMINI_38_ATMOSPHERE_PRESETS.map((preset) => {
                         const active = activeAtmosphereIds.includes(preset.id);
                         return (
@@ -2132,7 +2259,7 @@ const AiModal: React.FC<AiModalProps> = ({
                       label="話す速さ"
                       options={PACE_OPTIONS}
                       value={aiTtsPace}
-                      onChange={onTtsPaceChange}
+                      onChange={(pace) => changeDelivery({ pace })}
                     />
                     {GEMINI_38_VOICE_ADJUSTMENTS.map((entry) => (
                       <SegmentedRow
@@ -2140,7 +2267,7 @@ const AiModal: React.FC<AiModalProps> = ({
                         label={entry.label}
                         options={entry.options}
                         value={parsedAtmosphereStyle.adjustments[entry.id]}
-                        onChange={(value) => onTtsStyleDetailChange(setVoiceAdjustment(aiTtsStyleDetail, entry.id, value))}
+                        onChange={(value) => changeDelivery({ styleDetail: setVoiceAdjustment(aiTtsStyleDetail, entry.id, value) })}
                       />
                     ))}
                   </div>
@@ -2871,13 +2998,24 @@ const AiModal: React.FC<AiModalProps> = ({
                 </p>
               ) : (
                 <div className="flex flex-1 items-center justify-between gap-3 min-w-0">
-                  <p className="text-xs md:text-sm text-gray-300 truncate">
-                    <span className="text-blue-300 font-bold">{voiceSummaryLabel}</span>
-                    <span>
-                      {' '}· {activeAtmosphereLabel} · 速さ:{activePaceLabel}{activeAdjustmentLabel} · {activeEngineLabel}
-                      {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
-                    </span>
-                  </p>
+                  {isDialogue ? (
+                    <div className="min-w-0 text-xs md:text-sm text-gray-300">
+                      {speakerSettings.map(({ speaker, voice, delivery }) => (
+                        <p key={speaker} className="truncate">
+                          <span className={`font-bold ${SPEAKER_STYLES[speaker].text}`}>{speaker}: {voice.label}</span>
+                          <span> · {describeDelivery(delivery)}</span>
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs md:text-sm text-gray-300 truncate">
+                      <span className="text-blue-300 font-bold">{selectedVoiceDisplayName}</span>
+                      <span>
+                        {' '}· {describeDelivery(primaryDelivery, true)} · {activeEngineLabel}
+                        {effectiveTakeCount > 1 ? ` · ${effectiveTakeCount}パターン比較` : ''}
+                      </span>
+                    </p>
+                  )}
                   {captionsWithNarration !== undefined && (
                     <label
                       className="min-h-8 shrink-0 inline-flex items-center gap-1.5 text-xs md:text-sm font-semibold text-yellow-100 cursor-pointer"

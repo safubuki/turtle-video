@@ -3,7 +3,7 @@
  * @see https://ai.google.dev/gemini-api/docs/speech-generation
  * @see https://ai.google.dev/api/interactions-api
  */
-import type { NarrationTtsEngine, NarrationTtsPace, NarrationTtsTone } from '../types';
+import type { NarrationDeliverySettings, NarrationTtsEngine, NarrationTtsPace, NarrationTtsTone } from '../types';
 import {
   convertInlineEventMarkersToTtsTags,
   convertReadingMarkersToSpeech,
@@ -526,12 +526,61 @@ function isDeliveryOverrideTag(tag: string | null): boolean {
   return tag === 'whispers' || tag === 'shouting';
 }
 
+/** 全体の話し方を何も選んでいない状態 */
+export const DEFAULT_NARRATION_DELIVERY: NarrationDeliverySettings = { tone: 'natural', pace: 'normal', styleDetail: '' };
+
+export function isSameNarrationDelivery(a: NarrationDeliverySettings, b: NarrationDeliverySettings): boolean {
+  return a.tone === b.tone && a.pace === b.pace && a.styleDetail.trim() === b.styleDetail.trim();
+}
+
+/** 1 人分の「全体の話し方」を、部分アクセントと組み合わせられるように style の句へ分ける */
+function resolveBaseDelivery(settings: NarrationDeliverySettings) {
+  const detail = resolveStyleDetailParts(settings.styleDetail);
+  // 補足に「ゆっくり」等と書いてあれば、速さボタンより補足を優先する（正反対の指示を同時に送らない）
+  const detailPace = detail.free.filter(isPaceStyle);
+  return {
+    tone: TONE_STYLES[settings.tone],
+    preset: detail.preset,
+    pace: detailPace.length > 0 ? detailPace : [PACE_STYLES[settings.pace]],
+    free: detail.free.filter((part) => !isPaceStyle(part)),
+    // 声のアレンジも同じく、補足に高さ・抑揚が書いてあれば補足を優先する
+    pitch: detail.free.some(isPitchStyle) ? '' : PITCH_STYLES[detail.adjustments.pitch],
+    inflection: detail.free.some(isInflectionStyle) ? '' : INFLECTION_STYLES[detail.adjustments.inflection],
+  };
+}
+
+/**
+ * 1 区間の style。全体設定と部分アクセントの矛盾を防ぐ：
+ * - 部分アクセントが早口/ゆっくりのときは全体速度を外す
+ * - 部分アクセントがささやき/叫びのときは全体トーンと補足を外す
+ * - 部分アクセントが悲しい/怒り等のときは雰囲気ボタンの分だけを外す（補足の「関西弁で」等は残す）
+ * - 声の高さは全区間でそろえる（部分アクセントで高さを指定した区間だけ外す）
+ * - 抑揚は、速さ以外の部分アクセントがある区間では外して部分アクセントに任せる
+ */
+function composeSegmentStyle(base: ReturnType<typeof resolveBaseDelivery>, accent: PartialAccentStyle): string {
+  const isDeliveryOverride = isDeliveryOverrideTag(accent.tag);
+  const accentSetsPitch = accent.parts.some(isPitchStyle);
+  const accentSetsInflection = accent.parts.length > 0 && !isPaceOverrideTag(accent.tag);
+  const dropsAtmosphere = isDeliveryOverride || CONTRASTING_EMOTION_TAGS.has(accent.tag ?? '');
+  return joinStyleParts([
+    ...(dropsAtmosphere ? [] : [base.tone]),
+    ...(isPaceOverrideTag(accent.tag) ? [] : base.pace),
+    ...(dropsAtmosphere ? [] : base.preset),
+    accentSetsPitch ? '' : base.pitch,
+    accentSetsInflection ? '' : base.inflection,
+    ...(isDeliveryOverride ? [] : base.free.filter((part) => !accentSetsPitch || !isPitchStyle(part))),
+    ...accent.parts,
+  ]);
+}
+
 export function buildGemini38TtsRequest(input: {
   engine: NarrationTtsEngine;
   script: string;
   voice: string;
   /** 掛け合いの 2 人目（B）の声。空なら 1 人で読む */
   secondVoice?: string;
+  /** 掛け合いの 2 人目（B）の話し方。省略すると A と同じ */
+  secondDelivery?: NarrationDeliverySettings;
   tone: NarrationTtsTone;
   pace: NarrationTtsPace;
   styleDetail: string;
@@ -543,18 +592,11 @@ export function buildGemini38TtsRequest(input: {
     throw new Error('Gemini 3.8 TTS の声を選択してください。');
   }
 
-  const baseTone = TONE_STYLES[input.tone];
-  const basePace = PACE_STYLES[input.pace];
-  const detail = resolveStyleDetailParts(input.styleDetail);
-  // 補足に「ゆっくり」等と書いてあれば、速さボタンより補足を優先する（正反対の指示を同時に送らない）
-  const detailPace = detail.free.filter(isPaceStyle);
-  const paceParts = detailPace.length > 0 ? detailPace : [basePace];
-  const freeParts = detail.free.filter((part) => !isPaceStyle(part));
-  // 声のアレンジも同じく、補足に高さ・抑揚が書いてあれば補足を優先する
-  const pitchPart = detail.free.some(isPitchStyle) ? '' : PITCH_STYLES[detail.adjustments.pitch];
-  const inflectionPart = detail.free.some(isInflectionStyle)
-    ? ''
-    : INFLECTION_STYLES[detail.adjustments.inflection];
+  const primaryDelivery = resolveBaseDelivery(input);
+  const deliveries: Record<NarrationSpeaker, ReturnType<typeof resolveBaseDelivery>> = {
+    A: primaryDelivery,
+    B: input.secondDelivery ? resolveBaseDelivery(input.secondDelivery) : primaryDelivery,
+  };
 
   const secondVoice = input.secondVoice?.trim() ?? '';
   const script = secondVoice ? normalizeSpeakerMarkers(input.script) : stripSpeakerMarkers(input.script);
@@ -563,29 +605,10 @@ export function buildGemini38TtsRequest(input: {
   let speaker: NarrationSpeaker = 'A';
 
   for (const segment of parseDeliveryMarkup(script)) {
-    // 全体設定と部分アクセントの矛盾を防ぐ：
-    // - 部分アクセントが早口/ゆっくりのときは全体速度を外す
-    // - 部分アクセントがささやき/叫びのときは全体トーンと補足を外す
-    // - 部分アクセントが悲しい/怒り等のときは雰囲気ボタンの分だけを外す（補足の「関西弁で」等は残す）
     const accent = resolvePartialAccentStyle(segment.toneTag, segment.toneLabel);
-    const isDeliveryOverride = isDeliveryOverrideTag(accent.tag);
-    // - 声の高さは全区間でそろえる（部分アクセントで高さを指定した区間だけ外す）
-    // - 抑揚は、速さ以外の部分アクセントがある区間では外して部分アクセントに任せる
-    const accentSetsPitch = accent.parts.some(isPitchStyle);
-    const accentSetsInflection = accent.parts.length > 0 && !isPaceOverrideTag(accent.tag);
-    const dropsAtmosphere = isDeliveryOverride || CONTRASTING_EMOTION_TAGS.has(accent.tag ?? '');
-    const style = joinStyleParts([
-      ...(dropsAtmosphere ? [] : [baseTone]),
-      ...(isPaceOverrideTag(accent.tag) ? [] : paceParts),
-      ...(dropsAtmosphere ? [] : detail.preset),
-      accentSetsPitch ? '' : pitchPart,
-      accentSetsInflection ? '' : inflectionPart,
-      ...(isDeliveryOverride ? [] : freeParts.filter((part) => !accentSetsPitch || !isPitchStyle(part))),
-      ...accent.parts,
-    ]);
-
     for (const piece of splitTextBySpeaker(segment.text, speaker)) {
       speaker = piece.speaker;
+      const style = composeSegmentStyle(deliveries[speaker], accent);
       const text = convertInlineEventMarkersToTtsTags(convertReadingMarkersToSpeech(piece.text));
       const previous = turns[turns.length - 1];
       // 空白や【少し間】だけの区間は、読む言葉のある前後の区間へつなげる（間だけを 1 区間として送らない）

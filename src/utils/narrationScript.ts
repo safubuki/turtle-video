@@ -96,6 +96,22 @@ export function normalizeScriptPrompt(value: unknown): NarrationScriptPrompt | u
   return prompt.theme.trim() || prompt.detail.trim() ? prompt : undefined;
 }
 
+/** この秒数以下の掛け合いは、続けて話す所まで入れるとセリフが細切れになるので、やりとりを絞る */
+const SHORT_DIALOGUE_SECONDS = 10;
+
+/** 掛け合いを、1 文ずつ交互に返すだけの問答にしないための指示 */
+function getDialogueFlowDirections(seconds: number, hasDetail: boolean): string[] {
+  return [
+    '実際の会話のように、話の流れに合わせて自然に話し手が変わるようにしてください。AとBが1文ずつ順番に返すだけの、単調なやりとりにはしないでください。',
+    seconds <= SHORT_DIALOGUE_SECONDS
+      ? '短い原稿なので、セリフは2〜4個に絞り、セリフの長さに差を付けてください。'
+      : '同じ人が2〜3文続けて話す所、ひと言の相づちや驚きで返す所、テンポよく交互に話す所を、内容に合わせて混ぜてください。同じ人が続けて話すときは、文ごとに改行し、どの行の先頭にも同じ人の印を付けてください。',
+    `説明する人と質問する人に役割を固定せず、Bからも気づきや感想、次の話題を出してください。相手の言葉を受けて返し、話す量が片方に偏りすぎないようにしてください。${
+      hasDetail ? '「書いてほしいこと」に2人の役割や話し方の指定があるときは、そちらを優先してください。' : ''
+    }`,
+  ];
+}
+
 /** 原稿作成の generateContent へ送る本文を組み立てる。theme / detail はどちらか片方だけでもよい */
 export function buildNarrationScriptRequest(input: {
   model: string;
@@ -116,9 +132,10 @@ export function buildNarrationScriptRequest(input: {
     'あなたは日本語の動画ナレーション原稿を作るプロです。',
     ...(input.dialogue
       ? [
-          'AとBの2人が話す掛け合いの原稿にしてください。Aは話を進める人、Bは感想や質問を返す人です。',
+          'AとBの2人が話す掛け合いの原稿にしてください。',
           '出力はセリフのみ、1つのセリフを1行にし、すべての行の先頭に【A】か【B】を付けてください。',
           '最初は【A】で始め、2人とも必ず話させてください。名前・ト書きは書かないでください。',
+          ...getDialogueFlowDirections(input.seconds, Boolean(detail)),
         ]
       : ['出力は読み上げる本文のみ、1段落、1つだけ返してください。']),
     '挨拶・見出し・箇条書き・注釈・引用符・絵文字は禁止です。',

@@ -5910,6 +5910,8 @@ export 終了（成功/失敗/中断）
 
 ### 13-354. AIナレーションの「読み方の指定」「2人の掛け合い」「さらに長め」
 
+> **13-362 で更新**: 話し方（雰囲気・声のアレンジ・補足）は、2 人共通から A・B 別々に変えた。
+
 - **ファイル**: `src/utils/narrationDelivery.ts`, `src/utils/gemini38Tts.ts`, `src/utils/narrationScript.ts`, `src/utils/narrationReadings.ts`（新規）, `src/utils/narrationCaptionPlan.ts`（`CAPTION_HARD_BREAK`）, `src/components/modals/AiModal.tsx`, `src/components/modals/NarrationReadingPanel.tsx`（新規）, `src/components/TurtleVideo.tsx`, 保存まわり（`types` / `audioStore` / `uiStore` / `projectStore` / `indexedDB` / `useAutoSave`）, テスト `aiNarrationDialogueAndReadings.test.tsx`
 - **対象 flavor**: 共通（standard / apple-safari）。
 - **設計**: 原稿は 1 つの文字列のまま、印で表す（13-162 の方針）。
@@ -6017,3 +6019,25 @@ export 終了（成功/失敗/中断）
   - `Intl.Segmenter` はひらがなを細かく切りすぎる（「選｜ば｜れ｜て」「も｜ふ」）。短いひらがなの語の前や、1 文字のひらがなの後の「助詞」を信用しない。
   - 漢字・カタカナ・英数字の語が続く所は、辞書では別の語でも 1 つの名詞として扱う。
   - 直すときは、幅 20・15・12・9・6 文字で多めの文を通し、別の形態素解析で「名詞と名詞の間」「助詞の前」「語の途中」が出ないか確かめる。
+
+### 13-362. 掛け合いの話し方（雰囲気・声のアレンジ・補足）を A・B 別々にする
+
+- **ファイル**: `src/utils/gemini38Tts.ts`（`secondDelivery` / `resolveBaseDelivery` / `composeSegmentStyle`）, `src/components/modals/AiModal.tsx`（`SpeakerSwitch` / `writeDelivery` / `changeDelivery`）, `src/components/TurtleVideo.tsx`, 保存まわり（`types` / `audioStore` / `uiStore` / `projectStore` / `indexedDB` / `useAutoSave`）, テスト `aiNarrationDialogueAndReadings.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **問題**: 声は別々に選べるのに、話し方は 2 人共通だった。話し方の欄までスクロールすると「Aの声／Bの声」が画面の外に出て、誰の設定かも分からなかった。
+- **対策**: B の分だけを任意の `aiSecondDelivery`（`{ tone, pace, styleDetail }`）に持つ。A は今までの `aiTtsTone` / `aiTtsPace` / `aiTtsStyleDetail` のまま。
+- **注意**:
+  - `AiModal` の `aiTtsTone` / `aiTtsPace` / `aiTtsStyleDetail` は「今選んでいる人（A / B）の設定」（`aiVoice` と同じ考え方）。A そのものは `primaryTone` 等。変えるときは `changeDelivery` を通す。B は 1 つのオブジェクトなので、項目ごとに続けて書くと前の変更が消える。
+  - `aiSecondDelivery` が無い掛け合いは「A と同じ」。標準（`DEFAULT_NARRATION_DELIVERY`）として扱うと、以前の掛け合いを作り直したときに B の話し方が消える。
+  - `aiSecondVoice` を扱う所には `aiSecondDelivery` も並べる。1 人読みでは保存しない。
+
+### 13-363. AI原稿の掛け合いが、交互に返すだけの問答になるのを防ぐ
+
+- **ファイル**: `src/utils/narrationScript.ts`（`getDialogueFlowDirections`）, テスト `aiNarrationDialogueAndReadings.test.tsx`
+- **対象 flavor**: 共通（standard / apple-safari）。
+- **問題**: 指示で「A は進行、B は感想や質問を返す人」と役割を固定していたため、質問と答えの繰り返しになりやすかった。
+- **対策**: 続けて話す所・短い相づち・交互の所を内容に合わせて混ぜるように頼む。短い原稿（10 秒以下）と、利用者が役割を書いたときは指示を変える。
+- **注意**:
+  - 「A・A・B・A」のような並びの見本は指示に入れない。毎回同じ並びを写しやすい。
+  - 同じ人の行が続く原稿は正しい形。`normalizeGeneratedScript` などで交互に直さない。
+  - 実際の AI での書きぶりは未確認（2026-12-26 時点）。

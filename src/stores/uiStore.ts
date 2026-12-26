@@ -12,9 +12,9 @@
  */
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { ExportFormat, NarrationTtsEngine, NarrationTtsPace, NarrationTtsTone } from '../types';
+import type { ExportFormat, NarrationDeliverySettings, NarrationTtsEngine, NarrationTtsPace, NarrationTtsTone } from '../types';
 import { DEFAULT_NARRATION_TTS_ENGINE } from '../constants';
-import { normalizeNarrationTtsEngine } from '../utils/gemini38Tts';
+import { DEFAULT_NARRATION_DELIVERY, normalizeNarrationTtsEngine } from '../utils/gemini38Tts';
 
 interface UIState {
   // Toast & Error
@@ -42,6 +42,8 @@ interface UIState {
   aiVoice: string;
   /** 掛け合いの 2 人目（B）の声。空なら 1 人読み */
   aiSecondVoice: string;
+  /** 掛け合いの 2 人目（B）の話し方 */
+  aiSecondDelivery: NarrationDeliverySettings;
   aiVoiceStyle: string;
   /** ナレーション全体の場面・状況指示 */
   aiNarrationScene: string;
@@ -80,6 +82,7 @@ interface UIState {
   setAiScript: (script: string) => void;
   setAiVoice: (voice: string) => void;
   setAiSecondVoice: (voice: string) => void;
+  setAiSecondDelivery: (delivery: NarrationDeliverySettings) => void;
   setAiVoiceStyle: (style: string) => void;
   setAiNarrationScene: (scene: string) => void;
   setAiTtsEngine: (engine: NarrationTtsEngine) => void;
@@ -120,6 +123,7 @@ export const useUIStore = create<UIState>()(
       aiScript: '',
       aiVoice: 'Aoede' as const,
       aiSecondVoice: '',
+      aiSecondDelivery: DEFAULT_NARRATION_DELIVERY,
       aiVoiceStyle: '',
       aiNarrationScene: '',
       aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
@@ -268,6 +272,8 @@ export const useUIStore = create<UIState>()(
         set({ aiSecondVoice: voice });
       },
 
+      setAiSecondDelivery: (delivery) => set({ aiSecondDelivery: delivery }),
+
       setAiVoiceStyle: (style) => {
         set({ aiVoiceStyle: style });
       },
@@ -295,6 +301,7 @@ export const useUIStore = create<UIState>()(
           aiScript: '',
           aiVoice: 'Aoede' as const,
           aiSecondVoice: '',
+          aiSecondDelivery: DEFAULT_NARRATION_DELIVERY,
           aiVoiceStyle: '',
           aiNarrationScene: '',
           aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,
@@ -335,6 +342,7 @@ export const useUIStore = create<UIState>()(
           aiScript: '',
           aiVoice: 'Aoede' as const,
           aiSecondVoice: '',
+          aiSecondDelivery: DEFAULT_NARRATION_DELIVERY,
           aiVoiceStyle: '',
           aiNarrationScene: '',
           aiTtsEngine: DEFAULT_NARRATION_TTS_ENGINE,

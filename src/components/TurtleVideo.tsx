@@ -77,7 +77,7 @@ import {
   type AiScriptStatus,
 } from '../utils/narrationScriptGeneration';
 import { DEFAULT_SCRIPT_SECONDS, estimateNarrationSeconds, normalizeScriptPrompt, snapScriptSeconds } from '../utils/narrationScript';
-import { buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
+import { DEFAULT_NARRATION_DELIVERY, buildGemini38TtsRequest, GEMINI_38_INTERACTIONS_URL, normalizeNarrationTtsEngine, readGemini38OutputAudio } from '../utils/gemini38Tts';
 import { saveBlobWithClientFileStrategy, saveObjectUrlWithClientFileStrategy } from '../utils/fileSave';
 import {
   buildCaptionLayerVideoFileName,
@@ -377,6 +377,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const aiScript = useUIStore((s) => s.aiScript);
   const aiVoice = useUIStore((s) => s.aiVoice);
   const aiSecondVoice = useUIStore((s) => s.aiSecondVoice);
+  const aiSecondDelivery = useUIStore((s) => s.aiSecondDelivery);
   const aiVoiceStyle = useUIStore((s) => s.aiVoiceStyle);
   const aiNarrationScene = useUIStore((s) => s.aiNarrationScene);
   const aiTtsEngine = useUIStore((s) => s.aiTtsEngine);
@@ -413,6 +414,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const setAiScript = useUIStore((s) => s.setAiScript);
   const setAiVoice = useUIStore((s) => s.setAiVoice);
   const setAiSecondVoice = useUIStore((s) => s.setAiSecondVoice);
+  const setAiSecondDelivery = useUIStore((s) => s.setAiSecondDelivery);
   const setAiVoiceStyle = useUIStore((s) => s.setAiVoiceStyle);
   const setAiLoading = useUIStore((s) => s.setAiLoading);
   const resetUI = useUIStore((s) => s.resetUI);
@@ -2217,6 +2219,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiScriptPrompt: take.scriptPrompt,
         aiVoice: take.voice,
         aiSecondVoice: take.secondVoice || undefined,
+        aiSecondDelivery: take.secondVoice ? take.secondDelivery : undefined,
         aiVoiceStyle: take.voiceStyle,
         aiNarrationScene: take.narrationScene,
         aiTtsEngine: take.ttsEngine,
@@ -2229,6 +2232,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiScriptPrompt: take.scriptPrompt,
         aiVoice: take.voice,
         aiSecondVoice: take.secondVoice || undefined,
+        aiSecondDelivery: take.secondVoice ? take.secondDelivery : undefined,
         aiVoiceStyle: take.voiceStyle,
         aiNarrationScene: take.narrationScene,
         aiTtsEngine: take.ttsEngine,
@@ -2250,6 +2254,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       aiScriptPrompt: take.scriptPrompt,
       aiVoice: take.voice,
       aiSecondVoice: take.secondVoice || undefined,
+      aiSecondDelivery: take.secondVoice ? take.secondDelivery : undefined,
       aiVoiceStyle: take.voiceStyle,
       aiNarrationScene: take.narrationScene,
       aiTtsEngine: take.ttsEngine,
@@ -2306,6 +2311,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         script,
         voice: aiVoice,
         secondVoice: aiSecondVoice,
+        secondDelivery: aiSecondVoice ? aiSecondDelivery : undefined,
         tone: aiTtsTone,
         pace: aiTtsPace,
         styleDetail: aiTtsStyleDetail,
@@ -2416,6 +2422,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
           downloadFileName: buildAiNarrationTakeFileName(baseFileName, takeNumber),
           voice: aiVoice,
           secondVoice: aiSecondVoice,
+          secondDelivery: aiSecondVoice ? aiSecondDelivery : undefined,
           voiceLabel,
           script,
           scriptPrompt,
@@ -2508,6 +2515,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     aiScriptSeconds,
     aiVoice,
     aiSecondVoice,
+    aiSecondDelivery,
     aiVoiceStyle,
     aiTtsEngine,
     aiTtsTone,
@@ -3709,11 +3717,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiPromptDetail('');
     setAiScriptSeconds(DEFAULT_SCRIPT_SECONDS);
     setAiSecondVoice('');
+    setAiSecondDelivery(DEFAULT_NARRATION_DELIVERY);
     setAiVoiceStyle('');
     setAiNarrationScene('');
     setAiTtsEngine(DEFAULT_NARRATION_TTS_ENGINE);
     openAiModal();
-  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiSecondVoice, setAiTtsEngine, setAiVoiceStyle]);
+  }, [offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiSecondVoice, setAiSecondDelivery, setAiTtsEngine, setAiVoiceStyle]);
 
   const handleEditAiNarration = useCallback((id: string) => {
     if (offlineMode) return;
@@ -3741,8 +3750,12 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     setAiTtsTone(target.aiTtsTone ?? 'natural');
     setAiTtsPace(target.aiTtsPace ?? 'normal');
     setAiTtsStyleDetail(target.aiTtsStyleDetail ?? '');
+    // 話し方が 2 人共通だった頃の掛け合いは、同じ話し方を A と B の両方に入れて開く
+    setAiSecondDelivery(target.aiSecondDelivery ?? (target.aiSecondVoice
+      ? { tone: target.aiTtsTone ?? 'natural', pace: target.aiTtsPace ?? 'normal', styleDetail: target.aiTtsStyleDetail ?? '' }
+      : DEFAULT_NARRATION_DELIVERY));
     openAiModal();
-  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiVoice, setAiSecondVoice, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
+  }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiVoice, setAiSecondVoice, setAiSecondDelivery, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
 
   const handleOpenSettingsModal = useCallback(() => {
     pausePreviewBeforeHeaderModal();
@@ -4984,6 +4997,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         aiSpeechError={aiSpeechError}
         aiVoice={aiVoice}
         aiSecondVoice={aiSecondVoice}
+        aiSecondDelivery={aiSecondDelivery}
         aiVoiceStyle={aiVoiceStyle}
         aiNarrationScene={aiNarrationScene}
         aiTtsEngine={aiTtsEngine}
@@ -5009,6 +5023,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         onDismissSpeechError={() => setAiSpeechError(null)}
         onVoiceChange={setAiVoice}
         onSecondVoiceChange={setAiSecondVoice}
+        onSecondDeliveryChange={setAiSecondDelivery}
         onVoiceStyleChange={setAiVoiceStyle}
         onNarrationSceneChange={setAiNarrationScene}
         onTtsEngineChange={setAiTtsEngine}

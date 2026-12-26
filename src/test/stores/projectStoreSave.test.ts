@@ -151,6 +151,7 @@ function createNarrationClip(id: string, overrides: Partial<NarrationClip> = {})
     aiTtsPace: overrides.aiTtsPace,
     aiTtsStyleDetail: overrides.aiTtsStyleDetail,
     aiSecondVoice: overrides.aiSecondVoice,
+    aiSecondDelivery: overrides.aiSecondDelivery,
   };
 }
 
@@ -1256,6 +1257,7 @@ describe('projectStore save behavior', () => {
         aiTtsPace: 'slow',
         aiTtsStyleDetail: 'gentle intonation',
         aiSecondVoice: 'Puck',
+        aiSecondDelivery: { tone: 'warm', pace: 'slow', styleDetail: '声の高さ：低め' },
         aiScriptPrompt: { theme: '京都旅行', detail: '・朝の清水寺\n・抹茶パフェ', style: 'emotional', seconds: 30 },
       }),
     ];
@@ -1346,6 +1348,7 @@ describe('projectStore save behavior', () => {
     expect(loaded.narrations[0].aiTtsPace).toBe('slow');
     expect(loaded.narrations[0].aiTtsStyleDetail).toBe('gentle intonation');
     expect(loaded.narrations[0].aiSecondVoice).toBe('Puck');
+    expect(loaded.narrations[0].aiSecondDelivery).toEqual({ tone: 'warm', pace: 'slow', styleDetail: '声の高さ：低め' });
     expect(loaded.narrations[0].aiScriptPrompt).toEqual({
       theme: '京都旅行', detail: '・朝の清水寺\n・抹茶パフェ', style: 'emotional', seconds: 30,
     });
