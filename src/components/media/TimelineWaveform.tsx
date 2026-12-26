@@ -319,12 +319,6 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
   // 従来どおりシークバーだけで操作できるので、静かに何も出さない。
   if (status === 'error' || (status === 'idle' && !peaks)) return null;
 
-  if (!peaks) {
-    return (
-      <div className="mt-1 py-1 text-center text-[10px] text-gray-500">音量波形を解析中…</div>
-    );
-  }
-
   const currentPercent = resolveTimelinePlayheadPercent(currentTime, duration);
   const hasSilences = silences.length > 0;
   // 現在位置より後ろの最初の音割れ区間（無ければ先頭の区間へ戻る）
@@ -333,8 +327,18 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
     ?? null;
 
   return (
+    <>
     <div className="mt-1.5 space-y-1.5">
-      {/* 波形。シークバーと同じ親幅・左右パディングなしで、時間軸を完全に一致させる。 */}
+      {/* 最初の解析が終わったときに下の再生ボタンが動かないよう、解析中も同じ高さの場所を取る */}
+      {!peaks ? (
+        <div
+          className="flex items-center justify-center rounded bg-gray-950/40 text-[10px] text-gray-500"
+          style={{ height: WAVE_HEIGHT }}
+        >
+          音量波形を解析中…
+        </div>
+      ) : (
+      /* 波形。シークバーと同じ親幅・左右パディングなしで、時間軸を完全に一致させる。 */
       <div
         ref={containerRef}
         onPointerDown={handlePointerDown}
@@ -366,6 +370,7 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* 無音区間ナビゲーション。移動はプレビュー位置だけを変え、キャプション時間は変更しない。 */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -373,14 +378,14 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
           <AudioLines className="h-3.5 w-3.5 text-blue-300" />
           無音区間
           <span className="text-gray-500">
-            （{SILENCE_SOURCE_LABEL[resolvedSilenceSource]}基準・{silences.length}件）
+            （{SILENCE_SOURCE_LABEL[resolvedSilenceSource]}基準・{peaks ? `${silences.length}件` : '解析中'}）
           </span>
         </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => prevBoundary !== null && onSeek(prevBoundary)}
-            disabled={disabled || prevBoundary === null}
+            disabled={disabled || !peaks || prevBoundary === null}
             className={NAV_BUTTON_CLASS}
             title="前の無音区間の境界（動画の先頭を含む）へ移動"
             aria-label="無音区間：前へ"
@@ -391,7 +396,7 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
           <button
             type="button"
             onClick={() => nextBoundary !== null && onSeek(nextBoundary)}
-            disabled={disabled || nextBoundary === null}
+            disabled={disabled || !peaks || nextBoundary === null}
             className={NAV_BUTTON_CLASS}
             title="次の無音区間の境界（動画の末尾を含む）へ移動"
             aria-label="無音区間：次へ"
@@ -407,13 +412,15 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
         )}
       </div>
 
+    </div>
+
       {/* 音割れの注意。動画・BGM・ナレーションを合成した最終的な音で判定する。
           よく出る注意なので、赤い警告ではなく控えめな 1 行にし、長い説明はボタンの title へ回す。 */}
       {clippingRegions.length > 0 && (
         <div
           data-testid="timeline-clipping-warning"
           role="status"
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/25 bg-amber-950/15 px-2 py-1 text-[10px] text-amber-200/90 md:text-xs"
+          className="order-1 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/25 bg-amber-950/15 px-2 py-1 text-[10px] text-amber-200/90 md:text-xs"
         >
           <p className="flex min-w-0 flex-1 items-center gap-1 leading-snug">
             <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-amber-300/80" aria-hidden />
@@ -451,7 +458,7 @@ const TimelineWaveform: React.FC<TimelineWaveformProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

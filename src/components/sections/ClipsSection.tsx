@@ -23,6 +23,7 @@ import {
 import type { BgmKeepPoint, ClipTransition, MediaColorAdjust, MediaItem, MediaZoomDirection, SplitCompareSettings } from '../../types';
 import ClipItem from '../media/ClipItem';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
+import StableLabel from '../common/StableLabel';
 import PresetFadeDurationField from '../common/PresetFadeDurationField';
 import { usePlatformCapabilities } from '../../app/PlatformCapabilitiesContext';
 import { getAppFlavorUiCapabilities } from '../../app/appFlavorUi';
@@ -105,6 +106,10 @@ import {
   toggleClipCard,
   type ClipCardDisclosureState,
 } from '../../utils/clipCardDisclosure';
+
+/** カード間のボタンの幅の場所取り（先頭の全角空白はアイコンのぶん）。押して文字が替わっても、隣のボタンを動かさない */
+const TRANSITION_LABEL_RESERVE = CLIP_TRANSITION_TYPE_OPTIONS.map((option) => `\u3000\u3000${option.label} 0.5秒`);
+const COMPARE_LABEL_RESERVE = ['　　2画面表示 左右・まっすぐ'];
 
 const SPLIT_COMPARE_MATCH_DURATION_OPTIONS: { value: 'keep' | 'match'; label: string }[] = [
   { value: 'keep', label: 'そろえない' },
@@ -334,8 +339,12 @@ const ClipTransitionConnector: React.FC<{
           aria-expanded={open && !isCompare}
           aria-pressed={!isCompare}
         >
-          <ArrowDownUp className="w-3 h-3" />
-          {transitionLabel}
+          <StableLabel reserve={TRANSITION_LABEL_RESERVE}>
+            <span className="flex items-center justify-center gap-1">
+              <ArrowDownUp className="w-3 h-3 shrink-0" />
+              {transitionLabel}
+            </span>
+          </StableLabel>
         </button>
         <button
           type="button"
@@ -373,8 +382,12 @@ const ClipTransitionConnector: React.FC<{
           aria-expanded={open && isCompare}
           aria-pressed={isCompare}
         >
-          <Columns2 className="w-3 h-3" />
-          {compareLabel}
+          <StableLabel reserve={COMPARE_LABEL_RESERVE}>
+            <span className="flex items-center justify-center gap-1">
+              <Columns2 className="w-3 h-3 shrink-0" />
+              {compareLabel}
+            </span>
+          </StableLabel>
         </button>
       </div>
       {open && (

@@ -224,12 +224,23 @@ describe('AIナレーションスタジオ 複数テイク同時生成・聞き�
     expect(createdAudios).toHaveLength(2);
     expect(createdAudios[1].src).toBe('blob:take-2');
 
-    // 念のため案1を個別保存 → 保存済みバッジが出る
-    fireEvent.click(screen.getByRole('button', { name: '案1を保存' }));
+    // 再生中でも、ボタンを押し出す札を足さない（再生中かどうかは停止ボタンと色で見せる）
+    const card2 = within(screen.getByTestId('ai-take-card-2'));
+    expect(card2.getByRole('button', { name: '案2を停止' })).toBeInTheDocument();
+    expect(card2.queryByText('再生中')).not.toBeInTheDocument();
+
+    // 念のため案1を個別保存 → ボタンが「保存済み」に替わる。幅が変わらないよう、両方の文字の幅を確保しておく
+    const saveButton = screen.getByRole('button', { name: '案1を保存' });
+    // 場所取りの文字は CSS で描くので、DOM の文字は今の表示だけ
+    expect(saveButton.querySelector('[data-reserve$="保存済み"]')).toBeInTheDocument();
+    expect(saveButton).toHaveTextContent(/^保存$/);
+    fireEvent.click(saveButton);
     expect(onSaveTake).toHaveBeenCalledWith('take-1');
     await waitFor(() => {
-      expect(within(screen.getByTestId('ai-take-card-1')).getByText('保存済み')).toBeInTheDocument();
+      expect(saveButton).toHaveAccessibleName('案1をもう一度保存（保存済み）');
     });
+    expect(saveButton).toHaveTextContent(/^保存済み$/);
+    expect(saveButton.querySelector('[data-reserve$="保存済み"]')).toBeInTheDocument();
 
     // 案2 を採用 → 再生が止まり onAdoptTake('take-2') が呼ばれる
     fireEvent.click(screen.getByRole('button', { name: '案2を採用' }));

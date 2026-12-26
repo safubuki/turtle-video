@@ -54,14 +54,21 @@ const SettingsAccordionHeader = React.memo<SettingsAccordionHeaderProps>(({
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
       {icon}
       <span className="whitespace-nowrap">{title}</span>
-      {!isOpen && showHint && (
+      {showHint && (isOpen ? (
+        // 開いたときに見出しの行数が変わらないよう、場所だけ残す（文字は CSS で描き、DOM には置かない）
+        <span
+          aria-hidden="true"
+          data-reserve="（開いて設定）"
+          className="invisible whitespace-nowrap text-[10px] font-normal before:content-[attr(data-reserve)] md:text-xs"
+        />
+      ) : (
         <span
           aria-hidden="true"
           className="whitespace-nowrap text-[10px] font-normal text-gray-500 md:text-xs"
         >
           （開いて設定）
         </span>
-      )}
+      ))}
     </span>
     <span className="flex shrink-0 items-center gap-2">
       {trailing && (

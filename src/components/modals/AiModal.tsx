@@ -53,6 +53,8 @@ import {
   resolveVoiceSelectOptions,
 } from '../../constants';
 import NumericSliderField from '../common/NumericSliderField';
+import StableLabel from '../common/StableLabel';
+import { keepPressedPosition } from '../../utils/keepPressedPosition';
 import { AiErrorNotice, AiScriptStatusPanel } from './AiRequestStatus';
 import NarrationReadingPanel from './NarrationReadingPanel';
 import TakeScriptPanel from './TakeScriptPanel';
@@ -323,6 +325,24 @@ const SPEAKER_STYLES: Record<NarrationSpeaker, { badge: string; active: string; 
   },
 };
 
+/** 掛け合いの声の切り替えの下に出す案内。1 つだけ出す */
+const DIALOGUE_VOICE_NOTES = {
+  guide: 'A・Bを押してから、声と話し方を選びます。2人で別々に決められます。',
+  sameVoice: 'AとBが同じ声です。どちらかを変えると聞き分けやすくなります。',
+  extraVoice: '追加の声は掛け合いで使えないことがあります。うまく作れないときは基本の声を選んでください。',
+} as const;
+
+/** 「最近使用した声」に並べる ID（最大 4 件）。今選んでいる声が入りきらないときは、後ろの声と入れ替える */
+function listVoiceChipIds(recent: readonly AiVoiceUsageEntry[], current: readonly string[]): string[] {
+  const selected = [...new Set(current.filter(Boolean))];
+  const ids = [...new Set(recent.map((entry) => entry.id))].slice(0, 4);
+  const missing = selected.filter((id) => !ids.includes(id));
+  for (let i = ids.length - 1; i >= 0 && ids.length + missing.length > 4; i -= 1) {
+    if (!selected.includes(ids[i])) ids.splice(i, 1);
+  }
+  return [...ids, ...missing];
+}
+
 function SpeakerBadge({ speaker }: { speaker: NarrationSpeaker }) {
   return (
     <span className={`w-5 h-5 rounded-full text-xs font-bold inline-flex items-center justify-center shrink-0 ${SPEAKER_STYLES[speaker].badge}`}>
@@ -503,6 +523,11 @@ const AiModal: React.FC<AiModalProps> = ({
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const prevTakeIdsKeyRef = useRef('');
   const [frequentVoices, setFrequentVoices] = useState<AiVoiceUsageEntry[]>(() => getFrequentAiVoices(4));
+  /**
+   * 「最近使用した声」に並べる声。開いたときと、声探しから戻ったときだけ作り直す。
+   * 声を押すたびに並べ替えると、押したボタンやその下のボタンが動いて押し間違える。
+   */
+  const [voiceChipIds, setVoiceChipIds] = useState<string[]>([]);
 
   const effectiveTakeCount: AiNarrationTakeCount = aiTakeCount ?? localTakeCount;
   const handleSelectTakeCount = (count: AiNarrationTakeCount) => {
@@ -562,7 +587,9 @@ const AiModal: React.FC<AiModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setApiKey(getStoredApiKey() || import.meta.env.VITE_GEMINI_API_KEY || '');
-      setFrequentVoices(getFrequentAiVoices(4));
+      const recentVoices = getFrequentAiVoices(4);
+      setFrequentVoices(recentVoices);
+      setVoiceChipIds(listVoiceChipIds(recentVoices, [primaryVoice, aiSecondVoice]));
       setIsVoiceExplorerOpen(false);
       setIsTakeCompareOpen(aiNarrationTakes.length > 0);
       setActiveMobileTab('script');
@@ -831,37 +858,10 @@ const AiModal: React.FC<AiModalProps> = ({
     };
   };
 
-  /** 通常画面の「よく使う声・最近の声」チップ一覧（最大4件・代表声を選んでも消えずワンタップで戻せる） */
-  const quickFrequentChips = useMemo(() => {
-    const list: Array<{
-      id: string;
-      label: string;
-      shortLabel: string;
-      gender: 'female' | 'male' | 'neutral' | 'unknown';
-      count?: number;
-    }> = [];
-    const seen = new Set<string>();
-
-    for (const entry of frequentVoices) {
-      if (seen.has(entry.id)) continue;
-      list.push(resolveVoiceChipMeta(entry.id, entry));
-      seen.add(entry.id);
-      if (list.length >= 4) break;
-    }
-
-    if (aiVoice && !seen.has(aiVoice)) {
-      const currentEntry = frequentVoices.find((item) => item.id === aiVoice);
-      const currentMeta = resolveVoiceChipMeta(aiVoice, currentEntry);
-      if (list.length < 4) {
-        list.push(currentMeta);
-      } else {
-        list[list.length - 1] = currentMeta;
-      }
-    }
-
-    return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiVoice, extraVoices, frequentVoices, voiceOptions]);
+  /** 「最近使用した声」のチップ。並びと数は voiceChipIds のまま変えない */
+  const quickFrequentChips = voiceChipIds.map((id) => (
+    resolveVoiceChipMeta(id, frequentVoices.find((entry) => entry.id === id))
+  ));
 
   const appliedToneLabels = useMemo(() => listAppliedToneLabels(aiScript), [aiScript]);
   const appliedInlineLabels = useMemo(() => listAppliedInlineEventLabels(aiScript), [aiScript]);
@@ -913,6 +913,11 @@ const AiModal: React.FC<AiModalProps> = ({
         { speaker: 'B' as const, voice: describeVoice(aiSecondVoice), delivery: aiSecondDelivery },
       ]
     : [];
+  const dialogueVoiceNote = primaryVoice === aiSecondVoice
+    ? DIALOGUE_VOICE_NOTES.sameVoice
+    : !isVoiceId(primaryVoice) || !isVoiceId(aiSecondVoice)
+      ? DIALOGUE_VOICE_NOTES.extraVoice
+      : DIALOGUE_VOICE_NOTES.guide;
   const otherSpeaker: NarrationSpeaker = voiceSlot === 'A' ? 'B' : 'A';
   const hasSameDelivery = isSameNarrationDelivery(primaryDelivery, aiSecondDelivery);
   const copyDeliveryToOther = () => {
@@ -953,6 +958,9 @@ const AiModal: React.FC<AiModalProps> = ({
         shortLabel: meta?.shortLabel || nextMeta.shortLabel,
       });
       setFrequentVoices(updated);
+      if (meta?.closeExplorer) {
+        setVoiceChipIds(listVoiceChipIds(updated, [voiceId, isEditingSecondVoice ? primaryVoice : aiSecondVoice]));
+      }
     }
     if (meta?.closeExplorer) {
       setIsVoiceExplorerOpen(false);
@@ -1289,8 +1297,8 @@ const AiModal: React.FC<AiModalProps> = ({
       className="fixed inset-0 z-100 bg-black/80 backdrop-blur-sm flex items-end md:items-start md:justify-center md:px-4 md:pt-8 md:pb-6 font-sans antialiased"
     >
       <div
-        className={`bg-gray-800 border border-gray-700 w-full md:max-w-5xl max-h-[92vh] md:max-h-[calc(100vh-3.5rem)] rounded-t-2xl md:rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-ai-modal-sheet ${
-          isVoiceExplorerOpen ? 'h-[90vh] md:h-[min(calc(100vh-3.5rem),1100px)]' : ''
+        className={`bg-gray-800 border border-gray-700 w-full md:max-w-5xl h-[92vh] md:h-auto md:max-h-[calc(100vh-3.5rem)] rounded-t-2xl md:rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-ai-modal-sheet ${
+          isVoiceExplorerOpen ? 'md:h-[min(calc(100vh-3.5rem),1100px)]' : ''
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -1407,6 +1415,7 @@ const AiModal: React.FC<AiModalProps> = ({
         {/* メインコンテンツ（単一スクロールコンテナ） */}
         <div
           ref={sheetScrollRef}
+          onClickCapture={keepPressedPosition}
           className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 md:px-4 md:py-3 space-y-3"
           onTouchStart={handleSheetTouchStart}
           onTouchMove={handleSheetTouchMove}
@@ -1532,42 +1541,42 @@ const AiModal: React.FC<AiModalProps> = ({
                           : 'border-gray-700 bg-gray-900/75 hover:border-gray-600'
                       }`}
                     >
+                      {/* 再生中・保存済みで文字や札を増減させない（ボタンが動くと押し間違える）。状態は色とボタンの表示で見せる */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex flex-col md:flex-row items-start md:items-center gap-0.5 md:gap-2 shrink-0">
                           <span className="px-2.5 py-0.5 rounded-full text-xs md:text-sm font-bold bg-indigo-500/25 border border-indigo-400/50 text-indigo-100 shrink-0">
                             案 {take.takeNumber}
                           </span>
-                          <span className="text-xs md:text-sm text-gray-300 font-mono">
+                          <span className="text-[11px] md:text-sm text-gray-300 whitespace-nowrap">
                             長さ {formatTakeSeconds(safeDuration)}
                           </span>
-                          {isPlaying && (
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-semibold">
-                              再生中
-                            </span>
-                          )}
-                          {isSaved && (
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/45 text-blue-200 font-semibold">
-                              保存済み
-                            </span>
-                          )}
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2 grow md:grow-0">
                           {onSaveTake && (
                             <button
                               type="button"
                               onClick={() => void handleSaveTakeClick(take)}
                               disabled={Boolean(savingTakeId) || isAiLoading}
-                              aria-label={`案${take.takeNumber}を保存`}
+                              aria-label={isSaved ? `案${take.takeNumber}をもう一度保存（保存済み）` : `案${take.takeNumber}を保存`}
                               title={`${take.downloadFileName} として手元に保存`}
-                              className="min-h-9 px-3 rounded-lg border border-gray-600 bg-gray-800 hover:bg-gray-700 hover:border-blue-400/70 text-gray-100 text-xs md:text-sm font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-40"
+                              className={`min-h-9 px-2.5 rounded-lg border hover:bg-gray-700 hover:border-blue-400/70 text-xs md:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition disabled:opacity-40 ${
+                                isSaved ? 'border-blue-400/60 bg-blue-950/50 text-blue-200' : 'border-gray-600 bg-gray-800 text-gray-100'
+                              }`}
                             >
-                              {isSaving ? (
-                                <Loader className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Download className="w-3.5 h-3.5 text-blue-300" />
-                              )}
-                              <span>保存</span>
+                              {/* 先頭の全角空白はアイコンのぶんの場所取り */}
+                              <StableLabel reserve={['　　保存済み']}>
+                                <span className="flex items-center justify-center gap-1.5">
+                                  {isSaving ? (
+                                    <Loader className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                                  ) : isSaved ? (
+                                    <Check className="w-3.5 h-3.5 shrink-0 text-blue-300" />
+                                  ) : (
+                                    <Download className="w-3.5 h-3.5 shrink-0 text-blue-300" />
+                                  )}
+                                  {isSaved ? '保存済み' : '保存'}
+                                </span>
+                              </StableLabel>
                             </button>
                           )}
                           <button
@@ -1575,10 +1584,10 @@ const AiModal: React.FC<AiModalProps> = ({
                             onClick={() => handleAdoptTakeClick(take.id)}
                             disabled={isAiLoading}
                             aria-label={`案${take.takeNumber}を採用`}
-                            className="min-h-9 px-3.5 rounded-lg bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-xs md:text-sm font-bold inline-flex items-center gap-1.5 shadow-md transition disabled:opacity-40"
+                            className="min-h-9 px-2.5 md:px-3.5 rounded-lg bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-xs md:text-sm font-bold inline-flex grow md:grow-0 items-center justify-center gap-1.5 shadow-md transition disabled:opacity-40"
                           >
-                            <Check className="w-4 h-4" />
-                            <span>{isEditingNarration ? 'これに差し替え' : 'これを採用'}</span>
+                            <Check className="w-4 h-4 shrink-0" />
+                            <span className="whitespace-nowrap">{isEditingNarration ? 'これに差し替え' : 'これを採用'}</span>
                           </button>
                         </div>
                       </div>
@@ -1618,8 +1627,15 @@ const AiModal: React.FC<AiModalProps> = ({
                           className="flex-1 min-w-0 accent-indigo-400 h-1.5 bg-gray-700 rounded cursor-pointer"
                         />
 
-                        <span className="text-xs font-mono text-gray-300 shrink-0 w-24 text-right">
-                          {formatTakeSeconds(currentSec)} / {formatTakeSeconds(safeDuration)}
+                        {/* 桁が増えても折り返したりスライダーの幅が変わったりしないよう、数字の幅を先に確保する */}
+                        <span className="text-xs font-mono tabular-nums text-gray-300 shrink-0 whitespace-nowrap">
+                          <span
+                            className="inline-block text-right"
+                            style={{ width: `${Math.max(4, safeDuration.toFixed(1).length)}ch` }}
+                          >
+                            {Math.max(0, Math.min(currentSec, safeDuration)).toFixed(1)}
+                          </span>
+                          {' / '}{formatTakeSeconds(safeDuration)}
                         </span>
                       </div>
                     </div>
@@ -1874,18 +1890,17 @@ const AiModal: React.FC<AiModalProps> = ({
                         >
                           選択解除
                         </button>
-                        {(appliedToneLabels.length > 0 || appliedInlineLabels.length > 0) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onScriptChange(clearAllDeliveryMarkers(aiScript));
-                              setSelectionHint('');
-                            }}
-                            className="text-xs text-gray-400 underline underline-offset-2 hover:text-gray-200"
-                          >
-                            すべて外す
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onScriptChange(clearAllDeliveryMarkers(aiScript));
+                            setSelectionHint('');
+                          }}
+                          disabled={appliedToneLabels.length === 0 && appliedInlineLabels.length === 0}
+                          className="text-xs text-gray-400 underline underline-offset-2 hover:text-gray-200 disabled:opacity-40 disabled:no-underline"
+                        >
+                          すべて外す
+                        </button>
                       </div>
                     </div>
                     <div
@@ -1991,16 +2006,19 @@ const AiModal: React.FC<AiModalProps> = ({
                     )}
                   </div>
 
-                  {selectionHint && (
-                    <p className="text-xs text-amber-300" role="status">
-                      {selectionHint}
-                    </p>
-                  )}
-                  {(appliedToneLabels.length > 0 || appliedInlineLabels.length > 0) && (
-                    <p className="text-xs text-gray-400">
-                      適用中: {[...appliedToneLabels, ...appliedInlineLabels].join(' / ')}
-                    </p>
-                  )}
+                  {/* 案内の有無で上のボタンが動かないよう、2 行ぶんの場所を取っておく */}
+                  <div className="min-h-8 text-xs">
+                    {selectionHint && (
+                      <p className="text-amber-300" role="status">
+                        {selectionHint}
+                      </p>
+                    )}
+                    {(appliedToneLabels.length > 0 || appliedInlineLabels.length > 0) && (
+                      <p className="text-gray-400">
+                        適用中: {[...appliedToneLabels, ...appliedInlineLabels].join(' / ')}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -2033,22 +2051,16 @@ const AiModal: React.FC<AiModalProps> = ({
                           speaker, title: `${speaker}の声`, summary: `${voice.shortLabel} · ${voice.label}`,
                         }))}
                       />
-                      <p className="text-[11px] md:text-xs text-gray-400">
-                        A・Bを押してから、声と話し方を選びます。2人で別々に決められます。
-                      </p>
-                      {primaryVoice === aiSecondVoice && (
-                        <p className="text-xs text-amber-300" role="status">
-                          AとBが同じ声です。どちらかを変えると聞き分けやすくなります。
-                        </p>
-                      )}
-                      {(!isVoiceId(primaryVoice) || !isVoiceId(aiSecondVoice)) && (
-                        <p className="text-xs text-amber-300" role="status">
-                          追加の声は掛け合いで使えないことがあります。うまく作れないときは基本の声を選んでください。
-                        </p>
-                      )}
+                      {/* 注意が出入りしても下の声のボタンが動かないよう、同じ場所で入れ替える */}
+                      <div
+                        role="status"
+                        className={`text-[11px] md:text-xs ${dialogueVoiceNote === DIALOGUE_VOICE_NOTES.guide ? 'text-gray-400' : 'text-amber-300'}`}
+                      >
+                        <StableLabel wrap reserve={Object.values(DIALOGUE_VOICE_NOTES)}>{dialogueVoiceNote}</StableLabel>
+                      </div>
                     </div>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <Volume2 className="w-4 h-4 text-blue-400 shrink-0" />
                       <span className="text-xs md:text-sm font-bold text-gray-100 whitespace-nowrap">
@@ -2427,16 +2439,16 @@ const AiModal: React.FC<AiModalProps> = ({
                   )}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  {hasActiveVoiceFilters && (
-                    <button
-                      type="button"
-                      onClick={resetVoiceFilters}
-                      className="text-xs md:text-sm text-amber-300 hover:text-amber-200 flex items-center gap-1 underline underline-offset-2"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      条件をリセット
-                    </button>
-                  )}
+                  {/* 絞り込むたびに出入りすると下のボタンが動くので、使えないときも場所を残す */}
+                  <button
+                    type="button"
+                    onClick={resetVoiceFilters}
+                    disabled={!hasActiveVoiceFilters}
+                    className="disabled:opacity-40 text-xs md:text-sm text-amber-300 hover:text-amber-200 flex items-center gap-1 underline underline-offset-2"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    条件をリセット
+                  </button>
                   <span className="text-xs md:text-sm text-gray-300 font-medium">
                     候補: {filteredCount} 件
                   </span>

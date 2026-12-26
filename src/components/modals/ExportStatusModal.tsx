@@ -288,7 +288,8 @@ const ExportStatusModal: React.FC<ExportStatusModalProps> = ({
                       画面を切り替えると映像・音声が乱れます
                     </p>
                     {statusDescription && (
-                      <p className="mt-1.5 text-[11px] leading-snug text-amber-100/90 md:text-xs">
+                      // 段階で 1〜2 行に変わっても、下の中止ボタンが動かないよう 2 行ぶん取っておく
+                      <p className="mt-1.5 min-h-[2lh] text-[11px] leading-snug text-amber-100/90 md:text-xs">
                         {statusDescription}
                       </p>
                     )}
