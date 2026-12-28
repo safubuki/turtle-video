@@ -202,20 +202,13 @@ npm run test:coverage
 > GPT Codex は `.agents`（複数形）、Google Gemini は `.agent`（単数形）でディレクトリ名が異なります。
 
 ### このプロジェクトで使う主なスキル
-- `bug-analysis`
-- `bugfix-guard`
 - `elite-ux-architect`
-- `implementation-plan`
 - `issue-specialist`
 - `media-video-analyzer`
-- `readme-generator`
 - `release-version-manager`
-- `skills-generator`
 - `skills-sync-guard`
-- `test-improvement`
 - `turtle-video-overview`
 - `turtle-video-platform-targeting`
-- `user-guide`
 
 ## 技術スタック
 
