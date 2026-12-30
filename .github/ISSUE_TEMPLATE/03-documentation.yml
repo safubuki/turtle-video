@@ -37,7 +37,7 @@ body:
     attributes:
       label: 対象ファイル / ページ
       description: 更新対象のパスまたはURL
-      placeholder: Docs/developer_guide.md, README.md など
+      placeholder: Docs/guides/developer_guide.md, README.md など
   - type: textarea
     id: acceptance_criteria
     attributes:

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 508" role="img"
+  aria-label="動画カードの中身。上から、見出し（ロックや並べ替え）、トリミング、サイズ・位置・動き、フェード・ぼかし、音量・再生速度、色合いの6つ。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="anatomy-callout" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>1枚のカードで設定できること</title>
+<rect x="0.5" y="0.5" width="959" height="507" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">1枚のカードで設定できること</text><text x="32" y="62" font-size="12.5" fill="#475569">動画も画像も同じ形のカードになる。使う欄だけ開く</text>
+<rect x="32" y="80" width="430" height="404" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+<rect x="44" y="92" width="406" height="380" rx="10" fill="#1e293b" stroke="#3b82f6" stroke-width="1.6"/>
+<rect x="56" y="104" width="104" height="60" rx="4" fill="#000"/>
+<g transform="translate(58 105.5) scale(0.625)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<circle cx="68" cy="115" r="9" fill="#0f172a" stroke="#fff" stroke-width="1"/>
+<text x="68" y="119" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="172" y="152" font-size="13" fill="#e2e8f0">umi.mp4</text>
+<text x="172" y="118" font-size="12" fill="#fff" font-weight="700">0:00.0–0:05.0</text>
+<g transform="translate(312 114)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#334155"/><path d="M-4-1v-3a4 4 0 0 1 7-2M-6-1H6v7H-6z" fill="none" stroke="#e2e8f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(340 114)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#334155"/><path d="M0 6V-6M-4-2L0-6l4 4" fill="none" stroke="#e2e8f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(368 114)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#334155"/><path d="M0-6V6M-4 2L0 6l4-4" fill="none" stroke="#e2e8f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(396 114)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#334155"/><path d="M-6-6h8v8h-8zM-2-2v8h8v-8H2" fill="none" stroke="#60a5fa" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(424 114)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#450a0a"/><path d="M-5-4H5M-4-4l1 10h6l1-10M-2-6h4" fill="none" stroke="#f87171" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="56" y="176" width="382" height="92" rx="6" fill="#172033" stroke="#334155" stroke-width="1"/>
+<text x="68" y="197" font-size="12" fill="#e2e8f0">トリミング: 0.00s - 5.00s</text>
+<rect x="300" y="183" width="60" height="22" rx="6" fill="#334155"/><text x="330" y="198.14" font-size="11.5" fill="#e2e8f0" text-anchor="middle">開始</text>
+<rect x="366" y="183" width="60" height="22" rx="6" fill="#334155"/><text x="396" y="198.14" font-size="11.5" fill="#e2e8f0" text-anchor="middle">終了</text>
+<text x="68" y="224" font-size="11.5" fill="#94a3b8">開始</text>
+<rect x="110" y="218" width="316" height="5" rx="2.5" fill="#475569"/>
+<circle cx="118" cy="220.5" r="7" fill="#fff"/>
+<text x="68" y="248" font-size="11.5" fill="#94a3b8">終了</text>
+<rect x="110" y="242" width="316" height="5" rx="2.5" fill="#475569"/>
+<circle cx="378" cy="244.5" r="7" fill="#fff"/>
+<rect x="56" y="278" width="382" height="38" rx="6" fill="#172033" stroke="#334155" stroke-width="1"/>
+<text x="68" y="301.5" font-size="12.5" fill="#e2e8f0" font-weight="700">サイズ・位置・動き</text>
+<path d="M424 292l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="196" y="286" width="38" height="22" rx="2" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="206" y="291" width="20" height="12" rx="1" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+<rect x="56" y="324" width="382" height="38" rx="6" fill="#172033" stroke="#334155" stroke-width="1"/>
+<text x="68" y="347.5" font-size="12.5" fill="#e2e8f0" font-weight="700">フェード・ぼかし</text>
+<path d="M424 338l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M196 353L212 333H234L250 353z" fill="#475569"/>
+<rect x="56" y="370" width="382" height="38" rx="6" fill="#172033" stroke="#334155" stroke-width="1"/>
+<text x="68" y="393.5" font-size="12.5" fill="#e2e8f0" font-weight="700">音量・再生速度</text>
+<path d="M424 384l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="190" y1="388" x2="190" y2="390" stroke="#60a5fa" stroke-width="2"/><line x1="194" y1="383.918" x2="194" y2="394.082" stroke="#60a5fa" stroke-width="2"/><line x1="198" y1="380.612" x2="198" y2="397.388" stroke="#60a5fa" stroke-width="2"/><line x1="202" y1="380.235" x2="202" y2="397.765" stroke="#60a5fa" stroke-width="2"/><line x1="206" y1="382.921" x2="206" y2="395.079" stroke="#60a5fa" stroke-width="2"/><line x1="210" y1="387.73" x2="210" y2="390.27" stroke="#60a5fa" stroke-width="2"/><line x1="214" y1="385.017" x2="214" y2="392.983" stroke="#60a5fa" stroke-width="2"/><line x1="218" y1="381.156" x2="218" y2="396.844" stroke="#60a5fa" stroke-width="2"/><line x1="222" y1="380.035" x2="222" y2="397.965" stroke="#60a5fa" stroke-width="2"/><line x1="226" y1="382.045" x2="226" y2="395.955" stroke="#60a5fa" stroke-width="2"/><line x1="230" y1="386.485" x2="230" y2="391.515" stroke="#60a5fa" stroke-width="2"/><line x1="234" y1="386.196" x2="234" y2="391.804" stroke="#60a5fa" stroke-width="2"/><line x1="238" y1="381.857" x2="238" y2="396.143" stroke="#60a5fa" stroke-width="2"/><line x1="242" y1="380.013" x2="242" y2="397.987" stroke="#60a5fa" stroke-width="2"/><line x1="246" y1="381.309" x2="246" y2="396.691" stroke="#60a5fa" stroke-width="2"/><line x1="250" y1="385.291" x2="250" y2="392.709" stroke="#60a5fa" stroke-width="2"/>
+<rect x="56" y="416" width="382" height="38" rx="6" fill="#172033" stroke="#334155" stroke-width="1"/>
+<text x="68" y="439.5" font-size="12.5" fill="#e2e8f0" font-weight="700">色合い</text>
+<path d="M424 430l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="200" cy="435" r="5.5" fill="#fbbf24"/><circle cx="213" cy="435" r="5.5" fill="#f87171"/><circle cx="226" cy="435" r="5.5" fill="#a78bfa"/><circle cx="239" cy="435" r="5.5" fill="#60a5fa"/><circle cx="252" cy="435" r="5.5" fill="#34d399"/>
+<line x1="464" y1="134" x2="500" y2="100" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="515" cy="100" r="11" fill="#2563eb"/><text x="515" y="104.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">1</text><text x="536" y="104" font-size="14" fill="#0f172a" font-weight="700">見出し</text><text x="536" y="124" font-size="12.5" fill="#475569">ロック・並べ替え・コピー・削除。</text><text x="536" y="142" font-size="12.5" fill="#475569">サムネイルを押すと拡大</text>
+<line x1="464" y1="222" x2="500" y2="168" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="515" cy="168" r="11" fill="#2563eb"/><text x="515" y="172.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">2</text><text x="536" y="172" font-size="14" fill="#0f172a" font-weight="700">トリミング（画像は表示時間）</text><text x="536" y="192" font-size="12.5" fill="#475569">使う区間を決める。「開始」「終了」で</text><text x="536" y="210" font-size="12.5" fill="#475569">現在のプレビュー位置を反映</text>
+<line x1="464" y1="297" x2="500" y2="236" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="515" cy="236" r="11" fill="#2563eb"/><text x="515" y="240.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">3</text><text x="536" y="240" font-size="14" fill="#0f172a" font-weight="700">サイズ・位置・動き</text><text x="536" y="260" font-size="12.5" fill="#475569">50〜600%、横と縦の位置、90°回転。</text><text x="536" y="278" font-size="12.5" fill="#475569">ズームや位置移動の動きも付けられる</text>
+<line x1="464" y1="343" x2="500" y2="304" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="515" cy="304" r="11" fill="#2563eb"/><text x="515" y="308.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">4</text><text x="536" y="308" font-size="14" fill="#0f172a" font-weight="700">フェード・ぼかし</text><text x="536" y="328" font-size="12.5" fill="#475569">0.5・1・2秒のフェードと、0〜30pxのぼかし</text>
+<line x1="464" y1="389" x2="500" y2="356" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="515" cy="356" r="11" fill="#2563eb"/><text x="515" y="360.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">5</text><text x="536" y="360" font-size="14" fill="#0f172a" font-weight="700">音量・再生速度</text><text x="536" y="380" font-size="12.5" fill="#475569">音量0〜300%、速度0.5〜8倍、</text><text x="536" y="398" font-size="12.5" fill="#475569">音声エフェクト、背景音・声の除去</text>
+<line x1="464" y1="435" x2="500" y2="424" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="515" cy="424" r="11" fill="#2563eb"/><text x="515" y="428.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">6</text><text x="536" y="428" font-size="14" fill="#0f172a" font-weight="700">色合い</text><text x="536" y="448" font-size="12.5" fill="#475569">明るさ・彩度など5項目。</text><text x="536" y="466" font-size="12.5" fill="#475569">隣の素材に自動で合わせられる</text>
+</svg>

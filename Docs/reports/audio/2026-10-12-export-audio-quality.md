@@ -16,10 +16,10 @@
 
 成果物は `.media-analysis-output/audio-quality-2026-10-12/` に保存。
 
-- [聴き比べページ](../../.media-analysis-output/audio-quality-2026-10-12/listen.html): ブラウザで開く。元音声・現行128kbps・比較192kbpsの音楽区間10秒を同位置で切り替えられる。音量補正はしていない。
-- [元WAV](../../.media-analysis-output/audio-quality-2026-10-12/sample-48k-stereo.wav) / [元MP3](../../.media-analysis-output/audio-quality-2026-10-12/sample-320k-stereo.mp3)
-- [WAVからの現行MP4](../../.media-analysis-output/audio-quality-2026-10-12/export-wav.mp4) / [MP3からの現行MP4](../../.media-analysis-output/audio-quality-2026-10-12/export-mp3.mp4)
-- [192kbpsの比較MP4](../../.media-analysis-output/audio-quality-2026-10-12/export-wav-192k.mp4) / [周波数の比較図](../../.media-analysis-output/audio-quality-2026-10-12/spectrum-source-aac128-aac192.png)
+- [聴き比べページ](../../../.media-analysis-output/audio-quality-2026-10-12/listen.html): ブラウザで開く。元音声・現行128kbps・比較192kbpsの音楽区間10秒を同位置で切り替えられる。音量補正はしていない。
+- [元WAV](../../../.media-analysis-output/audio-quality-2026-10-12/sample-48k-stereo.wav) / [元MP3](../../../.media-analysis-output/audio-quality-2026-10-12/sample-320k-stereo.mp3)
+- [WAVからの現行MP4](../../../.media-analysis-output/audio-quality-2026-10-12/export-wav.mp4) / [MP3からの現行MP4](../../../.media-analysis-output/audio-quality-2026-10-12/export-mp3.mp4)
+- [192kbpsの比較MP4](../../../.media-analysis-output/audio-quality-2026-10-12/export-wav-192k.mp4) / [周波数の比較図](../../../.media-analysis-output/audio-quality-2026-10-12/spectrum-source-aac128-aac192.png)
 
 HTMLと音声・画像を同じフォルダに置いて開く。同じ端末、同じ音量、同じスピーカーまたはイヤホンで比較する。
 

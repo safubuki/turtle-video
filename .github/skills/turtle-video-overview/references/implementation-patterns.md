@@ -179,7 +179,7 @@
   - `TurtleVideo` must pass the recorderRef returned by the main `exportRuntime.useExport()` call into `previewRuntime.usePreviewEngine()`. The iOS Safari natural-end path uses this ref to stop/requestData from the active MediaRecorder; a local or preview-cache ref leaves export finalization waiting and prevents `exportUrl` from reaching the UI.
   - `useExport` may recover from stale user-cancel only when the result is confirmed downloadable (`url`, `ext`, positive blob size) and either the timeline is at natural end or iOS MediaRecorder reports `signalAborted === false`.
   - User-initiated aborts keep `signalAborted === true`; even if a partial Blob arrives later, the UI callback remains suppressed and the green download button is not shown.
-  - Recovery memo: `Docs/2026-05-26_success_ios-safari-preview-export.md`.
+  - Recovery memo: `Docs/reports/ios-safari/2026-05-26_success_ios-safari-preview-export.md`.
 - **Caution**:
   - Do not broaden this recovery to Android/standard preview cleanup. Keep it inside export completion notification logic so iOS preview quality and Android preview behavior remain unchanged.
   - The green download button is controlled by the UI store `exportUrl`, so every successful export path must deliver the UI callback after the Blob URL is actually created.
@@ -581,11 +581,11 @@
 
 ### 9-12. サポート表記は「検証中」と「正式対応」を分けて扱う
 
-- **ファイル**: `README.md`, `Docs/2026-03-11_report_ios.md`, `src/constants/sectionHelp.ts`, `src/test/sectionHelp.test.ts`
+- **ファイル**: `README.md`, `Docs/reports/ios-safari/2026-03-11_report_ios.md`, `src/constants/sectionHelp.ts`, `src/test/sectionHelp.test.ts`
 - **問題**: 実装と自動テストが進んでも、README や help に「iPhone 非対応」が残ると現状の案内と乖離する。一方で、保存 / 読込 / 設定を含む実機受け入れが終わる前に「正式対応済み」と書くのも過剰
 - **対策**:
   - ユーザー向け表記は「正式対応に向けて検証中」に統一し、保存先ダイアログ対応の有無などブラウザ差だけを案内する
-  - `Docs/2026-03-11_report_ios.md` には、自動確認済み項目・部分実機確認済み項目・未確認項目を分けて記録し、正式対応可否の判断材料を残す
+  - `Docs/reports/ios-safari/2026-03-11_report_ios.md` には、自動確認済み項目・部分実機確認済み項目・未確認項目を分けて記録し、正式対応可否の判断材料を残す
   - `src/test/sectionHelp.test.ts` で app/help 文言に「非対応」が戻っていないことと、保存導線の説明が維持されていることを確認する
 - **注意**:
   - 「正式対応済み」へ切り替えるのは、保存 / 読込 / 設定まで含む iOS Safari の主要受け入れ条件を実機で確認した後に限る
@@ -744,7 +744,7 @@
 
 ### 12-3. Media analysis artifact cleanup policy
 
-- **Files**: `scripts/dev/cleanup-media-analysis-artifacts.ps1`, `package.json`, `Docs/developer_guide.md`
+- **Files**: `scripts/dev/cleanup-media-analysis-artifacts.ps1`, `package.json`, `Docs/guides/developer_guide.md`
 - **Behavior**:
   - Provide `npm run dev:media:cleanup` to remove generated files under `tmp/video-analysis` and `.media-analysis-output`.
   - Provide `npm run dev:media:cleanup:keep-json` to keep only `*.json` reports in `tmp/video-analysis`.
@@ -755,7 +755,7 @@
 
 ### 12-4. Issue CLI local gh fallback
 
-- **Files**: `scripts/create-github-issue.mjs`, `.tools/gh/bin/gh.exe`, `Docs/github_issue_workflow.md`
+- **Files**: `scripts/create-github-issue.mjs`, `.tools/gh/bin/gh.exe`, `Docs/guides/github_issue_workflow.md`
 - **Behavior**:
   - `issue:create` uses `gh` from `PATH` first.
   - If not found, it falls back to local bundled CLI at `.tools/gh/bin/gh.exe` (Windows).
@@ -2015,8 +2015,8 @@
 
 ### 13-103. Android 機能拡張パック（F1〜F4）は standard 限定機能として capabilities Context とクリップパイプライン再利用で実装する
 
-- **ファイル**: `src/utils/captionFontCatalog.ts`, `src/utils/captionBulkInput.ts`, `src/stores/audioStore.ts`, `src/stores/mediaStore.ts`, `src/stores/captionStore.ts`, `src/components/sections/BgmClipList.tsx`, `src/components/modals/CaptionBulkAddModal.tsx`, `Docs/specs/2026-07-18_*.md`
-- **内容**（詳細仕様は Docs/specs/2026-07-18_android-feature-pack-overview.md）:
+- **ファイル**: `src/utils/captionFontCatalog.ts`, `src/utils/captionBulkInput.ts`, `src/stores/audioStore.ts`, `src/stores/mediaStore.ts`, `src/stores/captionStore.ts`, `src/components/sections/BgmClipList.tsx`, `src/components/modals/CaptionBulkAddModal.tsx`, `Docs/specs/*/2026-07-18_*.md`
+- **内容**（詳細仕様は Docs/archive/plans/2026-07-18_android-feature-pack-overview.md）:
   - **F1 フォント拡張**: `CaptionFontStyle` に rounded/handwriting/mono/system を追加。解決は `captionFontCatalog.ts` の `resolveCaptionFontFamily()` が単一ソース（未知値は sans-serif フォールバック）。apple-safari / 凍結レガシーエンジンには型互換フォールバックのみ追加（挙動不変）。
   - **F2 簡単コピー**: `mediaStore.duplicateMediaItem`（直後挿入・新 ObjectURL）/ `audioStore.duplicateNarration`（トリム後末尾へ連続配置）。
   - **F3 複数 BGM**: `BgmClip = NarrationClip`（optional クリップ範囲フェード付き）。`audioStore.bgmClips` + 自動フィット（`resolveBgmClipAutoFit`）。再生/書き出しは TurtleVideo の `pipelineNarrations`（narrations + bgmClips マージ）としてナレーションパイプラインをそのまま流用。レガシー単一 bgm は standard 起動時に `migrateLegacyBgmToClips()` で自動移行し、保存時は先頭クリップを `deriveLegacyBgmMirror()` で bgm フィールドへミラー（iOS/旧版は 1 曲目のみ再生の縮退動作）。
@@ -2031,7 +2031,7 @@
 
 ### 13-104. キャプション重点ブラッシュアップ（F5）: 時間記法ラウンドトリップと 2 フェーズタイミング打ち
 
-- **ファイル**: `src/utils/captionBulkInput.ts`, `src/utils/captionStyle.ts`, `src/components/modals/CaptionBulkAddModal.tsx`, `src/components/sections/CaptionSection.tsx`, `Docs/specs/2026-07-18_f5-caption-brushup.md`
+- **ファイル**: `src/utils/captionBulkInput.ts`, `src/utils/captionStyle.ts`, `src/components/modals/CaptionBulkAddModal.tsx`, `src/components/sections/CaptionSection.tsx`, `Docs/specs/caption/2026-07-18_f5-caption-brushup.md`
 - **内容**:
   - **時間記法**: 行頭 `[MM:SS.s-MM:SS.s]` プレフィックスのみ時間指定として解釈（`@` は歌詞と衝突するため不採用）。本文中の記号には反応しない。`formatCaptionsAsBulkText()` → `parseBulkCaptionInput()` がラウンドトリップし、外部 AI にこの形式で出力させて貼り付ける運用を想定。
   - **まとめて編集**: 既存キャプションを時間記法テキストへプリフィルし、反映は「行順マージ」（`captionStore.replaceCaptions`）。同じ行位置は id を保持して個別 override を維持、追加行は新規、消えた行は削除。
@@ -2078,7 +2078,7 @@
 
 ### 13-108. クリップ間トランジションはタイムライン長を変えないオーバーレイ方式、プレビュー音量増幅は WebAudio 経路へ
 
-- **ファイル**: `src/utils/clipTransitions.ts`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/flavors/standard/preview/previewPlatform.ts`, `src/components/sections/ClipsSection.tsx`, `Docs/specs/2026-07-18_f6-clip-transitions.md`
+- **ファイル**: `src/utils/clipTransitions.ts`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/flavors/standard/preview/previewPlatform.ts`, `src/components/sections/ClipsSection.tsx`, `Docs/specs/clip/2026-07-18_f6-clip-transitions.md`
 - **トランジション（standard 限定）**:
   - `MediaItem.transitionToNext`（ディゾルブ/フェード黒/フェード白 × 0.5/1/2 秒）。カード間のコネクタ UI から設定。
   - **クリップをオーバーラップさせない**設計: ディゾルブは現クリップ終端 d 秒で次クリップ（プリロール済み要素）のフレームをアルファ合成、フェードは境界前後 d/2 秒の色板ディップ。ON/OFF で totalDuration・音声・キャプションが一切変化しない（不整合を構造的に排除）。
@@ -3182,7 +3182,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-166. 動画カード倍速再生（1x / 2x / 4x / 8x）と速度バッジ【standard 限定】
 
-- **ファイル**: `src/utils/playbackSpeed.ts`, `src/types/index.ts`, `src/utils/media.ts`, `src/stores/mediaStore.ts`, `src/stores/projectStore.ts`, `src/utils/indexedDB.ts`, `src/hooks/useAutoSave.ts`, `src/components/media/ClipItem.tsx`, `src/components/sections/ClipsSection.tsx`, `src/components/TurtleVideo.tsx`, `src/flavors/standard/preview/*`, `src/flavors/standard/export/exportEngine.ts`, `Docs/specs/2026-08-01_video-playback-speed.md`, `src/test/playbackSpeed.test.ts`
+- **ファイル**: `src/utils/playbackSpeed.ts`, `src/types/index.ts`, `src/utils/media.ts`, `src/stores/mediaStore.ts`, `src/stores/projectStore.ts`, `src/utils/indexedDB.ts`, `src/hooks/useAutoSave.ts`, `src/components/media/ClipItem.tsx`, `src/components/sections/ClipsSection.tsx`, `src/components/TurtleVideo.tsx`, `src/flavors/standard/preview/*`, `src/flavors/standard/export/exportEngine.ts`, `Docs/specs/clip/2026-08-01_video-playback-speed.md`, `src/test/playbackSpeed.test.ts`
 - **対象 flavor**: **standard（Android/PC）のみ**。`ClipsSection` は `usePlatformCapabilities().isIosSafari` が true のとき再生速度コールバックを渡さず UI を出さない（トランジション・簡単コピーと同型のゲート）。
 - **データ契約**:
   - `MediaItem.playbackSpeed?: 1|2|4|8`（未定義=1）。画像は未使用。
@@ -3232,7 +3232,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-168. キャプションのみ出力（Issue #114）— 透過 WebM/黒背景/キー用 + SRT/VTT【standard】
 
-- **ファイル**: `Docs/specs/2026-08-01_issue-114-caption-layer-export.md`, `src/types/index.ts`, `src/utils/captionLayerExport.ts`, `src/utils/captionSubtitle.ts`, `src/utils/captionLayerRender.ts`, `src/flavors/standard/export/captionLayerOfflineEncode.ts`, `src/flavors/standard/export/exportEngine.ts`, `src/hooks/export-strategies/types.ts`, `src/components/sections/PreviewSection.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, `src/test/captionLayerExport.test.ts`, `src/test/captionSubtitle.test.ts`, `src/test/captionLayerRender.test.ts`
+- **ファイル**: `Docs/specs/preview-export/2026-08-01_issue-114-caption-layer-export.md`, `src/types/index.ts`, `src/utils/captionLayerExport.ts`, `src/utils/captionSubtitle.ts`, `src/utils/captionLayerRender.ts`, `src/flavors/standard/export/captionLayerOfflineEncode.ts`, `src/flavors/standard/export/exportEngine.ts`, `src/hooks/export-strategies/types.ts`, `src/components/sections/PreviewSection.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, `src/test/captionLayerExport.test.ts`, `src/test/captionSubtitle.test.ts`, `src/test/captionLayerRender.test.ts`
 - **要件（Issue #114 + プロユース補完）**:
   - ベース映像を再圧縮せず、他ソフトで合成できるキャプションレイヤーだけを書き出す。
   - 受け入れ: UI に「キャプションのみ」、出力にベース映像なし、alpha または黒背景。
@@ -3356,7 +3356,7 @@ export 終了（成功/失敗/中断）
 ### 13-176. エンドロール（クリップ後に続くロゴ表示）とタイムライン尺の二分化
 
 - **ファイル**: `src/types/index.ts`, `src/utils/endrollOverlay.ts`(新規), `src/utils/watermarkOverlay.ts`, `src/stores/overlayStore.ts`, `src/stores/projectStore.ts`, `src/utils/indexedDB.ts`, `src/hooks/useAutoSave.ts`, `src/hooks/export-strategies/types.ts`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/flavors/standard/export/exportEngine.ts`, `src/components/sections/OverlaySection.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`
-- **仕様書**: `Docs/specs/2026-08-08_endroll-logo.md`
+- **仕様書**: `Docs/specs/logo/2026-08-08_endroll-logo.md`
 - **機能**: ウォーターマーク（映像に重ねる）は従来どおり維持し、**動画の後に単色背景 + ロゴを続ける**エンドロールを追加（standard 限定）。長さ 0.5〜30 秒、背景は黒/白/カスタム（既定 黒）。
 - **最重要: `totalDuration` の意味を二分した**
   - `clipsDuration` … クリップだけの尺（＝従来の `mediaStore.totalDuration`）。**クリップの active 判定・キャプション・ナレーション**に使う。
@@ -4276,7 +4276,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-224. BGMの現在位置反映を配置移動から音源トリミングへ修正する
 
-- **ファイル**: `src/stores/audioStore.ts`, `src/components/sections/BgmClipList.tsx`, `src/constants/sectionHelp.ts`, `src/components/modals/SectionHelpModal.tsx`, `Docs/specs/2026-07-20_caption-audio-timeline-usability.md`, 関連テスト
+- **ファイル**: `src/stores/audioStore.ts`, `src/components/sections/BgmClipList.tsx`, `src/constants/sectionHelp.ts`, `src/components/modals/SectionHelpModal.tsx`, `Docs/specs/caption/2026-07-20_caption-audio-timeline-usability.md`, 関連テスト
 - **問題**: BGMカードの「プレビュー位置を反映 → 開始」が `updateBgmClipStartTime(currentTime)` を呼び、聞いている音源位置の頭出しではなく、BGM全体のタイムライン配置開始を移動していた。終了だけはタイムラインから `trimEnd` へ変換していたため、開始／終了で操作対象も不統一だった。
 - **対策**:
   - `resolveAudioClipSourceTimeAtTimelineTime()` で、タイムライン現在時刻を実効再生中の音源内時刻へ変換する。末尾BGMの自動延長中も `effectiveTrimEnd` までを実際の再生範囲として扱う。
@@ -4449,7 +4449,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-235. プレビュー一括クリアは一括音設定を初期化し、エンドロール区間にもキャプションを重ねる
 
-- **ファイル**: `src/stores/mediaStore.ts`, `src/stores/audioStore.ts`, `src/components/TurtleVideo.tsx`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/constants/sectionHelp.ts`, `Docs/specs/2026-08-08_endroll-logo.md`
+- **ファイル**: `src/stores/mediaStore.ts`, `src/stores/audioStore.ts`, `src/components/TurtleVideo.tsx`, `src/flavors/standard/preview/usePreviewEngine.ts`, `src/constants/sectionHelp.ts`, `Docs/specs/logo/2026-08-08_endroll-logo.md`
 - **対象 flavor**: **standard（Android / PC）**。一括音設定 UI とエンドロールは 13-171 / 13-176 どおり standard 限定。保存スキーマは変えない。
 - **問題**:
   - 13-208 / 13-211 / 13-212 は、クリップ全削除後も一括ミュート・一括音量・音量揃えを残して再追加へ継承する。そのため `clearAllMedia` / `clearAllAudio` だけでは、プレビューの「一括クリア」後も音声一括設定が残った。
@@ -4660,7 +4660,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-247. 動画・画像カードは折りたたみ、プレビュー位置の1枚だけ追従して開く
 
-- **ファイル**: `Docs/specs/2026-09-22_clip-card-disclosure.md`, `src/utils/clipCardDisclosure.ts`, `src/components/media/ClipItem.tsx`, `src/components/sections/ClipsSection.tsx`, `src/components/TurtleVideo.tsx`, `src/stores/mediaStore.ts`, `src/constants/sectionHelp.ts`, `src/test/clipCardDisclosure.test.ts`, `src/test/clipCardDisclosure.ui.test.tsx`
+- **ファイル**: `Docs/specs/clip/2026-09-22_clip-card-disclosure.md`, `src/utils/clipCardDisclosure.ts`, `src/components/media/ClipItem.tsx`, `src/components/sections/ClipsSection.tsx`, `src/components/TurtleVideo.tsx`, `src/stores/mediaStore.ts`, `src/constants/sectionHelp.ts`, `src/test/clipCardDisclosure.test.ts`, `src/test/clipCardDisclosure.ui.test.tsx`
 - **対象 flavor**: **shared**。standard と apple-safari の同じカード一覧。`isIosSafari` による出し分けはしない。
 - **問題**: 表示区間を常時開いていると、枚数が増えたときに並びと尺が見えない。常に閉じると、プレビューを止めて直すたびに開く操作が増える。
 - **対策**:
@@ -4728,7 +4728,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-253. セクションヘルプの操作体験一致型アコーディオン化・インライン操作見本・領域視認性強化
 
-- **ファイル**: `src/constants/sectionHelp.ts`, `src/components/modals/SectionHelpModal.tsx`, `Docs/specs/2026-09-26_section-help-system.md`, `src/test/sectionHelp.test.ts`, `src/test/sectionHelpModal.test.tsx`
+- **ファイル**: `src/constants/sectionHelp.ts`, `src/components/modals/SectionHelpModal.tsx`, `Docs/specs/app/2026-09-26_section-help-system.md`, `src/test/sectionHelp.test.ts`, `src/test/sectionHelpModal.test.tsx`
 - **問題**:
   - ヘルプ内の全項目が展開されたまま長大に並び、目的の設定を探しにくかった。
   - アイコンやボタン見本が項目末尾にまとめて固めて表示され、どの説明文に対応する操作部品なのか直感的に結びつかなかった。
@@ -4754,7 +4754,7 @@ export 終了（成功/失敗/中断）
 
 ### 13-255. 画像・動画カードのサムネイルへ素材の倍率を反映する（Issue #229）
 
-- **ファイル**: `src/components/common/ClipThumbnail.tsx`, `src/components/media/ClipItem.tsx`, `src/test/clipThumbnail.test.tsx`, `src/test/clipItemSpeedBadge.test.tsx`, `Docs/reports/2026-10-03_issue-229-thumbnail-scale.md`, `spec.md`
+- **ファイル**: `src/components/common/ClipThumbnail.tsx`, `src/components/media/ClipItem.tsx`, `src/test/clipThumbnail.test.tsx`, `src/test/clipItemSpeedBadge.test.tsx`, `Docs/reports/clip/2026-10-03_issue-229-thumbnail-scale.md`, `spec.md`
 - **対象 flavor**: **shared** のカード UI。standard / apple-safari の双方に適用。
 - **問題**: カードから素材の `scale` が渡されず、サムネイルは倍率変更後も素材全体を収めた構図のままだった。
 - **対策**: 等倍の取得済み canvas を ref に保持し、最新の倍率で表示 canvas へ中央基準の拡大縮小を行う。縮小時は周囲を黒で埋め、拡大時は領域外を切り取る。ホバー／ライトボックスのスナップショットも表示 canvas から更新する。
@@ -4776,7 +4776,7 @@ export 終了（成功/失敗/中断）
 - **対策**: 1-2 の復元処理を、方向判定まで変更を保留する処理へ置き換えた。共通15px閾値で縦優位なら破棄、横なら反映し、方向は固定。波形／プレビューのタップは終了時に反映し、一般スライダーの200ms条件は維持する。マウス／キーボードは即時。縦パン・ピンチを許可し、キャンセル・blur・複数指・無効化時は保留値を破棄する。
 - **注意**: 波形の横ドラッグで `onSeekToTime`（start/change/end全組）を毎move呼ぶと、再開準備中の次のstartで再生意図を失う。`onSeekStart` は横確定時に一度、`onSeekChange` は移動ごと、`onSeekEnd` は終了時に一度呼ぶ。保留タップは pointerup より後の touchend で反映するため、プレビューのstartも意図確定まで遅らせる。compat mouseイベントで再startしない。canvas→親のcapture移譲では子のlostcaptureがバブルするため、親自身の喪失だけを中断扱いにする。onSeekEndの関数参照変更でドラッグを破棄せず、cleanup用には最新callbackのrefを使う。
 - **対象 flavor**: 波形表示は **standard** の従来ゲートを維持。共通スライダー・プレビューUIの保護は **shared**。保存契約・デコード・exportエンジンは変更しない。
-- **回帰ガード**: 縦移動中にcallbackが一度も走らないこと、15px境界、短タップ、横ドラッグ、実pointerup→touchend順、キャンセル、二本指、capture移譲を確認。実standard controllerと接続し、20ms間隔の複数move後も最終位置から再生することを確認する。Chromeタッチ入力でも波形・プレビュー・共通スライダーの位置不変と実スクロールを検証済み。詳細は `Docs/reports/2026-10-03_issue-233-waveform-scroll.md`。
+- **回帰ガード**: 縦移動中にcallbackが一度も走らないこと、15px境界、短タップ、横ドラッグ、実pointerup→touchend順、キャンセル、二本指、capture移譲を確認。実standard controllerと接続し、20ms間隔の複数move後も最終位置から再生することを確認する。Chromeタッチ入力でも波形・プレビュー・共通スライダーの位置不変と実スクロールを検証済み。詳細は `Docs/reports/audio/2026-10-03_issue-233-waveform-scroll.md`。
 
 ### 13-258. タイミング打ち中は今回時刻を設定したキャプションだけ表示する（Issue #237）
 
@@ -4786,7 +4786,7 @@ export 終了（成功/失敗/中断）
 - **注意**: 元の `captionsRef` とストアをフィルタ済み配列に置き換えない。描画直前だけ選別し、`_isExporting` では全件を使用する。表示区間・フェード・enabledの判定は既存処理へ任せる。動画タイトル・入力一覧・ミニビュー・保存・字幕・キャプションのみ出力には制限を渡さない。legacyは凍結を守り引数型だけ追随。解除は最新callbackのrefからアンマウント時だけ通知し、callbackの参照変更でセッションを解除しない。
 - **終了条件**: 手動終了、最終対象の完了、ロック、書き出し開始、対応platform／対象の消失で通常表示へ戻る。モード中は全字幕を焼き込んだキャッシュを使わない。将来キャッシュを再有効化する場合も、無効化前に `stopAll + pause` で内部再生モードを終了し、現在位置を保持する。
 - **対象 flavor**: タイミング打ちUIは **standard** の従来ゲートを維持。両描画エンジンのoptional ref未指定／`null` は従来どおり全件表示。
-- **回帰ガード**: セッション操作と入力保持、最新refによる両エンジンの実Canvas描画、書き出し除外を検証。実Chromeでも開始・確定・終了・再開始、再生継続、連続モードの間隔を確認。詳細は `Docs/reports/2026-10-04_issue-237-caption-stamp-preview.md`。
+- **回帰ガード**: セッション操作と入力保持、最新refによる両エンジンの実Canvas描画、書き出し除外を検証。実Chromeでも開始・確定・終了・再開始、再生継続、連続モードの間隔を確認。詳細は `Docs/reports/caption/2026-10-04_issue-237-caption-stamp-preview.md`。
 
 ### 13-259. タイミング打ちの終了確定前は対象だけ表示を延長する（Issue #247）
 
@@ -4806,7 +4806,7 @@ export 終了（成功/失敗/中断）
 - **注意**: Portalのtargetやkeyを表示先ごとに切り替えるとCanvasが再生成されるため禁止。移動はReactが管理するCanvas自体ではなく、portal対象のコンテナへ行う。Canvasのwidth/heightを開閉で設定しない。通常表示枠の寸法を保持してIntersectionObserverの判定対象とし、移動したCanvas自身を監視しない。書き出しボタンは、開いているミニをflushSyncで先に外し同じCanvasを戻してから既存onExportを呼ぶ。export時のslider解除でonSeekEndから再生を復帰させない。
 - **操作と配置**: 手動の×／EscapeだけstopAll＋pauseで現在位置を保持する。通常映像の画面内復帰／exportによる退避では停止コールバックを呼ばない。手動終了後は自動復元せず、自動復元時は入力欄のフォーカスを維持する。シークは13-257の共通入力を使い、±5秒はcurrentTimeRef基準の既存相対シークで0〜総尺へ制限する。タイミング打ちバーは必要時だけResizeObserverで実測し、その高さを避ける。短い横画面では見出し＋映像と操作を横並びにする。開いていた意図は通常映像の可視性だけでは解除せず、export中／モーダル／非対象幅／素材消失／バックグラウンドでは解除する。不要なリスナー・監視も外す。
 - **対象 flavor**: 共通UIとしてstandard / apple-safari。描画・exportエンジンと保存契約は変更しない。タイミング打ちの一時表示も同じCanvasへ描かれるため13-258／259をそのまま反映する。
-- **回帰ガード**: 21件で状態遷移、自動復元と編集フォーカス維持、手動終了や一時非表示中の利用条件消失による意図の解除、5秒移動と短い尺の境界、StrictModeと繰返し開閉のCanvas同一性／サイズ不変、二重メディア・描画タイマーなし、実測高さ、export開始前の退避、アンマウント中のシーク、タッチ保護を検証。実Chromeの縦横・小型サイズとFHD音声付きexportも確認。詳細は `Docs/reports/2026-10-04_issue-236-floating-preview.md`。
+- **回帰ガード**: 21件で状態遷移、自動復元と編集フォーカス維持、手動終了や一時非表示中の利用条件消失による意図の解除、5秒移動と短い尺の境界、StrictModeと繰返し開閉のCanvas同一性／サイズ不変、二重メディア・描画タイマーなし、実測高さ、export開始前の退避、アンマウント中のシーク、タッチ保護を検証。実Chromeの縦横・小型サイズとFHD音声付きexportも確認。詳細は `Docs/reports/preview-export/2026-10-04_issue-236-floating-preview.md`。
 
 
 ### 13-261. 連続シークは再開準備中の再生意図をキャンセル前に引き継ぐ（Issue #236 追加修正）
@@ -4816,7 +4816,7 @@ export 終了（成功/失敗/中断）
 - **対策**: `cancelPendingSeekPlaybackPrepare()` より前に `isPlayingRef.current || isSeekPlaybackPreparingRef.current` を記録し、次のシークの `wasPlayingBeforeSeekRef` へ引き継ぐ。既存の最新 `currentTimeRef` による相対移動、待機キャンセル、世代管理、最後の位置からの映像・音声再同期を維持する。
 - **注意**: 再開準備フラグはキャンセルでfalseになるため、解除後に読み取ってはならない。明示停止・手動クローズ・exportで解除した再生意図を復活させない。UIのisPlayingだけから再開を決めない。iOS Safariの共有UIラッパーによる自動再開禁止（`wasPlayingBeforeSeekRef=false`）を維持する。波形ドラッグのstart/change/end分離と15px方向判定（13-257）は維持し、legacy controllerは変更しない。
 - **対象 flavor**: 両flavorのseek controllerで準備中の引き継ぎを揃える。Canvasの描画、exportエンジン、保存契約、再生時計、待機時間と新規リソース生成は変更しない。
-- **回帰ガード**: 実ミニボタンと両controllerを接続した14件で20ms連打、交互操作、移動の累積、最新位置からの再開1回、停止中の連打、明示停止の優先、遅いデコーダ、iOS再開禁止、残留タイマーなしを検証。実Chromeでも修正前の停止を再現し、修正後は連打後の映像と時計の進行、停止・クローズ・末尾でのUI同期、同一Canvasと解像度を確認。詳細は `Docs/reports/2026-10-04_issue-236-mini-preview-seek-repeat.md`。
+- **回帰ガード**: 実ミニボタンと両controllerを接続した14件で20ms連打、交互操作、移動の累積、最新位置からの再開1回、停止中の連打、明示停止の優先、遅いデコーダ、iOS再開禁止、残留タイマーなしを検証。実Chromeでも修正前の停止を再現し、修正後は連打後の映像と時計の進行、停止・クローズ・末尾でのUI同期、同一Canvasと解像度を確認。詳細は `Docs/reports/preview-export/2026-10-04_issue-236-mini-preview-seek-repeat.md`。
 
 ### 13-262. ミニプレビューの小型化では見た目とタッチ領域を分ける（Issue #236 追加調整）
 
@@ -4825,7 +4825,7 @@ export 終了（成功/失敗/中断）
 - **対策**: 通常の最大幅320px→288px、画面高500px以下の横並び最大幅512px→464px、映像高さ80px→72px。操作欄の余白・間隔を8px→6px、アイコンを20px→18px／16px→14pxへ縮小。ボタン本体は44pxを保ち、疑似要素の背景だけを高さ36pxにして背景・枠線を薄くする。
 - **注意**: パネル全体のtransformやopacityで縮小・透過するとタッチ領域や映像の見え方を変えるため使わない。疑似要素はpointer-events:noneとし、透明な余白でもボタンを押せるようにする。シークの44px領域、フォーカス表示、safe area、タイミング打ちバーの回避を保つ。Canvasのbacking解像度と13-260／261の再生・シーク・復元処理は変更しない。
 - **対象 flavor**: standard / apple-safari共通UI。描画・exportエンジンと保存契約は変更なし。
-- **検証**: 関連35件、型チェック、ビルド成功。UX監査は前後ともerror 0／warning 0／info 9。Chromeの390×844、320×568、844×390で収まり・44px操作領域・同一Canvasと解像度を確認。背景外の透明な余白から再生／一時停止でき、縦向き映像も確認。実機の今回の見た目は未確認。詳細は `Docs/reports/2026-10-04_issue-236-mini-preview-compact.md`。
+- **検証**: 関連35件、型チェック、ビルド成功。UX監査は前後ともerror 0／warning 0／info 9。Chromeの390×844、320×568、844×390で収まり・44px操作領域・同一Canvasと解像度を確認。背景外の透明な余白から再生／一時停止でき、縦向き映像も確認。実機の今回の見た目は未確認。詳細は `Docs/reports/preview-export/2026-10-04_issue-236-mini-preview-compact.md`。
 
 ### 13-263. 静止画・動画のズームは表示時間全体で補間する（Issue #239）
 
@@ -4844,7 +4844,7 @@ export 終了（成功/失敗/中断）
 - **継承・分割**: `createMediaZoomRangePatch` / `createMediaZoomHoldPatch` を共有し、直前カードの実効終端を一度だけ固定する。通常コピーは設定の複製、続きコピーは終端で固定。分割は表示秒×速度で元動画位置を求め、分割時の補間済み倍率を両カードへ設定する。内部境界のtransition/終了fadeを前半から外し、開始fadeを後半から外す。外側の終了設定は後半へ保持する。ObjectURLは既存の削除/一括クリアで解放する。
 - **注意**: 端点へ基礎scaleを二重に掛けない。端点編集・継承・分割は既存の編集前停止経路を使う。端点と旧ズーム値を自動保存ハッシュへ、端点をポスター/キャッシュ/停止中再描画のキーへ含める。位置・回転の継承は変更せず、将来の中心点は共通状態生成関数へ追加する。
 - **対象flavor**: 入力・継承・保存・描画は両flavor。新規分割と既存コピーはstandardの境界を維持。凍結legacy・再生時計・音声ルーティング・無効なAndroidキャッシュの状態は維持する。
-- **回帰ガード**: ％入力とクランプ、旧保存データと固定倍率の手動/自動保存復元、コピー・継承・続き、0.5/1/2/8倍速の分割と再分割、境界/ロック、両実renderFrameのプレビュー/書き出し、ズームのみの自動保存変更検知。詳細は `Docs/specs/2026-10-04_issue-249-250-zoom.md`。
+- **回帰ガード**: ％入力とクランプ、旧保存データと固定倍率の手動/自動保存復元、コピー・継承・続き、0.5/1/2/8倍速の分割と再分割、境界/ロック、両実renderFrameのプレビュー/書き出し、ズームのみの自動保存変更検知。詳細は `Docs/specs/clip/2026-10-04_issue-249-250-zoom.md`。
 
 ### 13-265. ズーム端点を操作すると対象カードの先頭・末尾を停止プレビューする
 
@@ -4870,7 +4870,7 @@ export 終了（成功/失敗/中断）
 - **既存の対策**: 13-261の共有シーク修正は、タイミング打ちの1秒戻る・進むにも適用される。`handleStampSeekBy` は最新の `currentTimeRef` を基準に共通の `handleSeekToTime` を呼び、start/change/endを通る。CaptionSectionと通常プレビューの `isPlaying` は同じUIストア由来で、タイミング打ち専用の再生状態は持たない。
 - **注意**: シーク再開準備中は実再生refがfalseでも再生意図がある。待機キャンセル前に `isPlayingRef || isSeekPlaybackPreparingRef` を保存する。連打でこの意図を失うと、動画が停止してUIだけ一時停止表示のままになる。明示的な一時停止は待機を解除し、遅いseekedでも再開させない。末尾到達は既存エンジンが停止表示へ戻す。
 - **回帰ガード**: 実際のタイミング打ちボタンと通常プレビューをstandard controllerへ接続し、PC／Android各11件で単発・連打・交互操作・停止維持・範囲制限・準備中の明示停止・遅いシークを確認する。欄内を操作するテストは `defaultOpen: true` で対象を開く。再開意図の引き継ぎを除く一時コピーでは8件が失敗することを確認済み。実ChromeのPC幅／スマホ幅でも動画・時計・両ボタンの一致と末尾停止を検証した。
-- **対象 flavor**: standard。今回の追加はテストと記録で、ランタイムやapple-safariの自動再開禁止は変更しない。詳細は `Docs/reports/2026-10-05_issue-238-caption-stamp-playback.md`。
+- **対象 flavor**: standard。今回の追加はテストと記録で、ランタイムやapple-safariの自動再開禁止は変更しない。詳細は `Docs/reports/caption/2026-10-05_issue-238-caption-stamp-playback.md`。
 
 ### 13-268. BGMの現在位置によるトリミングは音源の開始点・終了点と明記する（Issue #242）
 
@@ -4879,7 +4879,7 @@ export 終了（成功/失敗/中断）
 - **対策**: 「音源の現在位置を開始点に」「音源の現在位置を終了点に」と表示する。音源内の現在秒数は `formatTimeStepperInput` で数値入力欄と精度を揃え、ボタンの上とツールチップに表示する。開始点から終了点までをBGMに使うこと、動画上の配置は別の「開始位置」で調整することを補足する。ヘルプ本文・操作見本も同じ表記に揃える。
 - **注意**: 音源時刻は既存の `resolveAudioClipSourceTimeAtTimelineTime` から取得し、設定は `setBgmClipTrimAtSourceTime` を使う。プロジェクト時刻を直接trimへ渡さない。区間外・最小尺・ロックによる無効化、単発編集前のプレビュー停止は維持する。
 - **レイアウト**: ボタンは44px以上の高さとし、使用できる横幅に応じて折り返す。画面幅だけで2列を強制しない。見本も同じ配置規則を使う。
-- **対象 flavor**: standard（Android / PC）の複数BGM UI。apple-safariの単一BGM UI・ストア・再生・export・保存形式は変更しない。詳細は `Docs/reports/2026-10-05_issue-242-bgm-trim-labels.md`。
+- **対象 flavor**: standard（Android / PC）の複数BGM UI。apple-safariの単一BGM UI・ストア・再生・export・保存形式は変更しない。詳細は `Docs/reports/audio/2026-10-05_issue-242-bgm-trim-labels.md`。
 
 ### 13-269. 書き出し先頭はポスターへ差し替えず、タイムラインの描画を使う
 
@@ -4888,7 +4888,7 @@ export 終了（成功/失敗/中断）
 - **対策**: `createExportVideoFrame` のポスター差し替えと不要な ImageBitmap 読み込みを削除する。先頭を含む全フレームは確定済みスロットを優先し、スナップショットがない経路では通常の Canvas を使う。先頭のキーフレーム指定、timestamp/duration、CFR、音声・再生時計・backpressure・リングバッファは維持する。
 - **以前の記録との関係**: 13-146および横断的注意点の「covr + 先頭KF差し替え」は当時のサムネイル成功事例。今回、映像の連続性を優先し、先頭KF差し替えを廃止する。covrへのポスター埋め込み、UI、自動/手動設定、保存契約は維持する。OSが映像からサムネイルを抽出する場合、アイコンが設定ポスターと異なる可能性がある。
 - **対象 flavor**: standard（Android / PC）のWebCodecsフレーム生成。apple-safariは従来から先頭ポスター差し替えを使わず、runtime変更なし。共通utility/型コメントは現行契約に合わせる。凍結legacyは変更しない。
-- **回帰ガード**: 先頭・次フレームのスナップショットの同一性、スナップショットなしの先頭、timestamp/duration/alpha、covr注入後のmdat不変、ズーム・フレーム同期・flavor isolationを確認する。詳細は `Docs/reports/2026-10-07-export-first-frame-continuity.md`。
+- **回帰ガード**: 先頭・次フレームのスナップショットの同一性、スナップショットなしの先頭、timestamp/duration/alpha、covr注入後のmdat不変、ズーム・フレーム同期・flavor isolationを確認する。詳細は `Docs/reports/preview-export/2026-10-07-export-first-frame-continuity.md`。
 
 ### 13-270. ズーム端点確認中は背景の合成フレーム撮影を見送る
 
@@ -4897,7 +4897,7 @@ export 終了（成功/失敗/中断）
 - **対策**: `zoomEndpointPreview` を両撮影effectの依存と待機条件に含め、開始済みの撮影もrefで無効化する。確認開始後のcleanupでは撮影開始時の古い再生位置へ戻さない。自動ポスターの中断時は撮影キーを無効化し、確認解除後に既存画像があっても撮り直す。撮影中カウンターはcleanupとfinallyのどちらでも一度だけ解放する。
 - **注意**: 端点確認中に共有videoを先頭へ動かす撮影処理を追加しない。見送った撮影は通常シーク・再生による確認解除後に再開する。画像の倍率補間・動画の速度／トリム換算・保存形式は変更しない。
 - **対象 flavor**: 背景撮影を使うstandard（Android / PC）。sharedコンポーネント内の既存capability境界を維持し、apple-safari／凍結legacyの描画実装は変更しない。
-- **回帰ガード**: 実standard engine/controllerをTurtleVideoへ接続し、2.5〜9.1秒のトリム、終了126.2％、背景撮影待機中の確認開始、時間経過後の映像取得時刻・倍率・UI時刻、連続調整・先頭確認、解除後の自動ポスター／タイトル撮影再開、手動ポスター保持を検証する。詳細は `Docs/reports/2026-10-10-zoom-endpoint-preview.md`。
+- **回帰ガード**: 実standard engine/controllerをTurtleVideoへ接続し、2.5〜9.1秒のトリム、終了126.2％、背景撮影待機中の確認開始、時間経過後の映像取得時刻・倍率・UI時刻、連続調整・先頭確認、解除後の自動ポスター／タイトル撮影再開、手動ポスター保持を検証する。詳細は `Docs/reports/clip/2026-10-10-zoom-endpoint-preview.md`。
 
 ### 13-271. 端点確認中の位置調整は背景撮影に頼らず描き直す
 
@@ -4906,7 +4906,7 @@ export 終了（成功/失敗/中断）
 - **対策**: `mediaTransformPreviewKey` に倍率・横位置・縦位置・回転・ぼかしと既存のズーム設定を含める。既存のrequestAnimationFrameで最新refから現在時刻を描き直し、端点選択・確認時刻・倍率を保持する。
 - **注意**: 位置調整のために端点確認を解除したり、背景撮影を再開したりしない。ストア全体を描画effectの依存にせず、描画に必要な値をキーに含める。テスト用audio sessionの関数参照も固定し、描画と背景撮影の循環を作らない。
 - **対象 flavor**: standard / apple-safari共通の停止中再描画。保存形式・描画エンジン・再生/exportの処理は変更しない。
-- **回帰ガード**: 両実engine/controllerとカードUIを接続し、固定画像のサイズ210.1％、ズーム開始/終了確認後の横スライダー・縦数値入力・横＋操作で本Canvasの再描画と座標、対象画像、端点倍率、停止時刻、背景撮影待機を検証する。修正前は6件すべて位置変更後の描画待ちで失敗し、修正後は合格。詳細は `Docs/reports/2026-10-10-image-position-after-scale.md`。
+- **回帰ガード**: 両実engine/controllerとカードUIを接続し、固定画像のサイズ210.1％、ズーム開始/終了確認後の横スライダー・縦数値入力・横＋操作で本Canvasの再描画と座標、対象画像、端点倍率、停止時刻、背景撮影待機を検証する。修正前は6件すべて位置変更後の描画待ちで失敗し、修正後は合格。詳細は `Docs/reports/clip/2026-10-10-image-position-after-scale.md`。
 
 ### 13-272. 位置・サイズの拡大率は表示中カードなら現在位置を保つ
 

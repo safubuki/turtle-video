@@ -11,7 +11,7 @@ description: Turtle Video の GPL 表記、OSS 依存集計、配布ビルドの
 
 ## 目的と適用範囲
 
-Turtle Video の依存追加・更新、素材追加、README/ヘルプのライセンス表記変更、ビルド・PWA・デプロイ変更、リリース準備、ライセンス・特許に関する問い合わせで使用する。公開者の前提、今回までの対応と残る確認範囲は [references/license-history.md](references/license-history.md) に記録する。人間向けの詳細ガイドはリポジトリの `Docs/specs/2026-09-27_license-compliance-guide.md`。
+Turtle Video の依存追加・更新、素材追加、README/ヘルプのライセンス表記変更、ビルド・PWA・デプロイ変更、リリース準備、ライセンス・特許に関する問い合わせで使用する。公開者の前提、今回までの対応と残る確認範囲は [references/license-history.md](references/license-history.md) に記録する。人間向けの詳細ガイドはリポジトリの `Docs/guides/2026-09-27_license-compliance-guide.md`。
 
 プロジェクト自身の GPL、依存一覧・ロックファイル集計、実際に配布する第三者告知、第三者の特許は別々に評価する。無償・非事業の公開や、自動生成ファイルの存在をもって、すべてのライセンス条件の充足または特許非侵害を宣言しない。
 

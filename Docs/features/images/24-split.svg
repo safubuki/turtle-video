@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 296" role="img"
+  aria-label="6秒のカードに3行を入れた例。文字数に合わせた自動の配分では、海辺の町へが1.3秒、朝の市場をひと歩きが2.4秒、Good morningが2.3秒になる。均等に分けると短い文は余り、長い文は足りない。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="bar-compare" data-audit-profile="diagram" data-copy-register="guide">
+<title>時分割は、読む長さで時間を分ける</title>
+<rect x="0.5" y="0.5" width="959" height="295" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">時分割は、読む長さで時間を分ける</text><text x="32" y="62" font-size="12.5" fill="#475569">1枚のカード（6秒）に3行を入れた例</text>
+<text x="190" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">0秒</text>
+<text x="310" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">1秒</text>
+<text x="430" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">2秒</text>
+<text x="550" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">3秒</text>
+<text x="670" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">4秒</text>
+<text x="790" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">5秒</text>
+<text x="910" y="92" font-size="11.5" fill="#94a3b8" text-anchor="middle">6秒</text>
+<line x1="190" y1="98" x2="190" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="310" y1="98" x2="310" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="430" y1="98" x2="430" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="550" y1="98" x2="550" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="670" y1="98" x2="670" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="790" y1="98" x2="790" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="910" y1="98" x2="910" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="132" font-size="14" fill="#a16207" font-weight="700">自動配分</text>
+<text x="32" y="151" font-size="12" fill="#475569">文字数に合わせる</text>
+<rect x="190" y="110" width="155.895" height="52" rx="5" fill="#fde68a"/>
+<text x="268.947" y="133" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">海辺の町へ</text>
+<text x="268.947" y="152" font-size="12" fill="#713f12" text-anchor="middle">1.3秒</text>
+<rect x="347.895" y="110" width="282.211" height="52" rx="5" fill="#fcd34d"/>
+<text x="490" y="133" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">朝の市場をひと歩き</text>
+<text x="490" y="152" font-size="12" fill="#713f12" text-anchor="middle">2.4秒</text>
+<rect x="632.105" y="110" width="275.895" height="52" rx="5" fill="#fbbf24"/>
+<text x="771.053" y="133" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">Good morning</text>
+<text x="771.053" y="152" font-size="12" fill="#713f12" text-anchor="middle">2.3秒</text>
+<text x="32" y="210" font-size="14" fill="#475569" font-weight="700">均等に分けた場合</text>
+<text x="32" y="229" font-size="12" fill="#475569">比較用の例</text>
+<rect x="190" y="188" width="238" height="52" rx="5" fill="#e2e8f0"/>
+<text x="310" y="211" font-size="13" fill="#475569" text-anchor="middle">海辺の町へ</text>
+<text x="310" y="230" font-size="12" fill="#475569" text-anchor="middle">2秒。余る</text>
+<rect x="430" y="188" width="238" height="52" rx="5" fill="#e2e8f0"/>
+<text x="550" y="211" font-size="13" fill="#475569" text-anchor="middle">朝の市場をひと歩き</text>
+<text x="550" y="230" font-size="12" fill="#475569" text-anchor="middle">2秒。足りない</text>
+<rect x="670" y="188" width="238" height="52" rx="5" fill="#e2e8f0"/>
+<text x="790" y="211" font-size="13" fill="#475569" text-anchor="middle">Good morning</text>
+<text x="790" y="230" font-size="12" fill="#475569" text-anchor="middle">2秒</text>
+<text x="190" y="274" font-size="12.5" fill="#475569">日本語は1文字を1、英数字は0.8として数える</text>
+</svg>

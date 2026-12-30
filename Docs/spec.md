@@ -16,7 +16,7 @@ iOS Safari で、Android Chrome / PC ブラウザと同等の主要機能を正�
 - 現状は PC / Android を既定経路にし、iOS Safari 向け回避を個別追加している。
 - `src/hooks/useExport.ts` と `src/components/TurtleVideo.tsx` に iOS Safari 固有ロジックが集中し、プレビューとエクスポートの相互影響リスクが高い。
 - ヘルプ文言上も iPhone（iOS Safari）は未対応扱いのままで、正式対応の検証基準が未整理。
-- 事前調査結果は `Docs/reports/2026-03-11_report_ios.md` に整理済み。
+- 事前調査結果は `Docs/reports/ios-safari/2026-03-11_report_ios.md` に整理済み。
 
 ### 要件一覧
 
@@ -69,7 +69,7 @@ iOS Safari で、Android Chrome / PC ブラウザと同等の主要機能を正�
 | `src/utils/` 配下新規 | platform capabilities、download/save、preview/export policy 用 utility 追加 |
 | `src/test/` 配下新規 | capability 判定、strategy 選択、pure logic テスト追加 |
 | `src/constants/sectionHelp.ts` | 正式対応後のヘルプ文言更新 |
-| `Docs/reports/2026-03-11_report_ios.md` | 事前調査レポート |
+| `Docs/reports/ios-safari/2026-03-11_report_ios.md` | 事前調査レポート |
 
 ### データ構造（計画）
 
@@ -122,10 +122,10 @@ export type ExportStrategyId =
 ├── [x] 既存ドキュメントと実装の調査
 ├── [x] iOS / Android / 共通の分岐点の棚卸し
 ├── [x] iOS Safari 制約の原因整理
-└── [x] `Docs/reports/2026-03-11_report_ios.md` 作成
+└── [x] `Docs/reports/ios-safari/2026-03-11_report_ios.md` 作成
 
 **成果物**:
-- `Docs/reports/2026-03-11_report_ios.md`
+- `Docs/reports/ios-safari/2026-03-11_report_ios.md`
 - 本仕様セクション
 
 **完了条件**:
@@ -842,7 +842,7 @@ npx tailwindcss init -p
 - 開始・終了の入力開始/変更や確認ボタンで、そのカードの先頭・末尾を停止プレビューする。カードIDで対象を固定し、末尾は有効区間内の最終フレームに正確な終了倍率を適用する。縦スクロールでシークしない。確認中は素材のフェード・カード間切り替え効果を除き、通常シーク・再生・書き出し・対象消失で解除する。保存・完成動画には確認状態を持ち込まない。
 - 「前の素材の終了倍率を引き継ぐ」で、現在の並びの直前カードの実効終端倍率を両端へ一度だけ設定して固定する。コピー直後も利用でき、位置・回転は対象カードを保持する。
 - standardの動画は「現在位置で分割」で、分割地点の補間済み倍率を前半の終了・後半の開始へ設定する。速度・トリムを考慮し、総尺と内部境界の連続性を維持。「続きを追加コピー」は終端倍率で固定する。
-- 両flavorのプレビュー・書き出し・ミニビュー・サムネイルへ共通計算を適用する。ズーム変更は自動保存・ポスター・キャッシュの変更検知へ反映する。詳細: `Docs/specs/2026-10-04_issue-249-250-zoom.md`。
+- 両flavorのプレビュー・書き出し・ミニビュー・サムネイルへ共通計算を適用する。ズーム変更は自動保存・ポスター・キャッシュの変更検知へ反映する。詳細: `Docs/specs/clip/2026-10-04_issue-249-250-zoom.md`。
 - 操作は Android/PC と iPhone/iPad Safari の両方。カードの小さなサムネイルは開始時の大きさ、調整用のミニビューは再生位置の大きさ。
 - 書き出しの先頭フレームもタイムラインの描画済みフレームを使う。自動・手動サムネイルを映像へ挿入せず、ズーム・位置・フェード・キャプションの連続性を保つ。プロジェクトポスターは MP4 のカバーアートとして保存する。映像からサムネイルを抽出する OS では、設定したポスターと異なるアイコンになる場合がある。
 
@@ -1008,7 +1008,7 @@ npx tailwindcss init -p
   - 保存は任意の `bgmKeepCurve`（`{ sec, keepRatio }` の配列。時刻 0.01 秒・割合 1% 単位、時刻順、0.05 秒未満の近い点は 1 つ）。あれば `bgmKeepRatio` より優先する。旧データ・点の無いカードは従来どおり。
 - 保存は任意の `bgmKeepRatio`（0〜1）。分離結果は保存せず、読み込み後に必要なら自動で分け直す。旧データはそのまま開ける。
 - 対象: Android/PC（standard）のみ。iPhone/iPad には欄を出さない。
-- 計画・検証の詳細: `Docs/specs/2026-12-16_bgm-removal.md`。
+- 計画・検証の詳細: `Docs/specs/audio/2026-12-16_bgm-removal.md`。
 
 ## 2026-12-23 動画カードの「人の声の除去」と、除去の欄の折りたたみ
 

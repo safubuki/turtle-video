@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 418" role="img"
+  aria-label="原稿の中で指定できる4つのこと。AとBの誰が話すか、地名などの読み方、ささやきなどの話し方、間や息づかい。キャプションには記号を外した元の文が出る。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="anatomy-callout" data-audit-profile="diagram" data-copy-register="guide">
+<title>原稿の中で、読み方や話し方を指定できる</title>
+<rect x="0.5" y="0.5" width="959" height="417" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">原稿の中で、読み方や話し方を指定できる</text><text x="32" y="62" font-size="12.5" fill="#475569">2人の掛け合いの例</text>
+<rect x="32" y="84" width="500" height="236" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="32.5" y="84.5" width="499" height="32" rx="10" fill="#f1f5f9"/>
+<text x="48" y="105" font-size="13" fill="#475569" font-weight="700">原稿</text>
+<rect x="48" y="135" width="46" height="24" rx="5" fill="#dbeafe"/><text x="71" y="152" font-size="14" fill="#1d4ed8" font-weight="700" text-anchor="middle">【A】</text><text x="97" y="152" font-size="14" fill="#0f172a">朝の</text><rect x="128" y="135" width="186" height="24" rx="5" fill="#ccfbf1"/><text x="221" y="152" font-size="14" fill="#0f766e" font-weight="700" text-anchor="middle">［清水寺｜きよみずでら］</text><text x="317" y="152" font-size="14" fill="#0f172a">です。</text>
+<rect x="48" y="187" width="46" height="24" rx="5" fill="#fce7f3"/><text x="71" y="204" font-size="14" fill="#be185d" font-weight="700" text-anchor="middle">【B】</text><rect x="97" y="187" width="94" height="24" rx="5" fill="#ede9fe"/><text x="144" y="204" font-size="14" fill="#7c3aed" font-weight="700" text-anchor="middle">《ささやき》</text><text x="194" y="204" font-size="14" fill="#0f172a">まだ誰もいませんね。</text><rect x="339" y="187" width="40" height="24" rx="5" fill="#ede9fe"/><text x="359" y="204" font-size="14" fill="#7c3aed" font-weight="700" text-anchor="middle">《/》</text>
+<rect x="48" y="239" width="46" height="24" rx="5" fill="#dbeafe"/><text x="71" y="256" font-size="14" fill="#1d4ed8" font-weight="700" text-anchor="middle">【A】</text><rect x="97" y="239" width="80" height="24" rx="5" fill="#fef3c7"/><text x="137" y="256" font-size="14" fill="#b45309" font-weight="700" text-anchor="middle">【少し間】</text><text x="180" y="256" font-size="14" fill="#0f172a">では、歩いてみましょう。</text>
+<text x="48" y="300" font-size="12.5" fill="#475569">記号はボタンで挿入。手入力は不要</text>
+<circle cx="601" cy="100" r="11" fill="#1d4ed8"/><text x="601" y="104.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">1</text><text x="622" y="104" font-size="14" fill="#0f172a" font-weight="700">誰が話すか</text><text x="622" y="124" font-size="12.5" fill="#475569">AとBの2人の声で掛け合い</text>
+<circle cx="601" cy="152" r="11" fill="#0f766e"/><text x="601" y="156.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">2</text><text x="622" y="156" font-size="14" fill="#0f172a" font-weight="700">読み方</text><text x="622" y="176" font-size="12.5" fill="#475569">地名や人名の読みをひらがなで指定</text>
+<circle cx="601" cy="204" r="11" fill="#7c3aed"/><text x="601" y="208.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">3</text><text x="622" y="208" font-size="14" fill="#0f172a" font-weight="700">話し方</text><text x="622" y="228" font-size="12.5" fill="#475569">強調・ささやき・早口・自由な言葉</text>
+<circle cx="601" cy="256" r="11" fill="#b45309"/><text x="601" y="260.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">4</text><text x="622" y="260" font-size="14" fill="#0f172a" font-weight="700">間と息づかい</text><text x="622" y="280" font-size="12.5" fill="#475569">少し間・ため息・笑い など</text>
+<circle cx="71" cy="128" r="8.5" fill="#1d4ed8"/><text x="71" y="132.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<circle cx="222" cy="128" r="8.5" fill="#0f766e"/><text x="222" y="132.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<circle cx="144" cy="180" r="8.5" fill="#7c3aed"/><text x="144" y="184.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<circle cx="137" cy="232" r="8.5" fill="#b45309"/><text x="137" y="236.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<line x1="282" y1="326" x2="282" y2="348" stroke="#94a3b8" stroke-width="1.8"/><path d="M285.5 340.8L282 348L278.5 340.8" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="32" y="354" width="500" height="44" rx="8" fill="#0f172a"/>
+<text x="282" y="381.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">朝の清水寺です　まだ誰もいませんね</text>
+<text x="590" y="374" font-size="13" fill="#0f172a" font-weight="700">キャプションには、記号を外した文が出る</text>
+<text x="590" y="394" font-size="12.5" fill="#475569">漢字も元の表記のまま</text>
+</svg>

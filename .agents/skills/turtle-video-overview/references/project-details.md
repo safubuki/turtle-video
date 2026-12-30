@@ -11,7 +11,7 @@ React + TypeScript で構築されており、動画・画像のタイムライ�
 
 ## ライセンス表記とOSS集計
 
-- 対応の経緯、公開者の懸念、リリース時の確認手順は `Docs/specs/2026-09-27_license-compliance-guide.md`、AI の作業ルールと定型監査は `.agents/skills/app-add-license/SKILL.md` を参照する。
+- 対応の経緯、公開者の懸念、リリース時の確認手順は `Docs/guides/2026-09-27_license-compliance-guide.md`、AI の作業ルールと定型監査は `.agents/skills/app-add-license/SKILL.md` を参照する。
 - 2026-09-27: `LICENSE` とソースヘッダーの GPL-3.0-or-later に `package.json`、`package-lock.json`、README の表記を統一。GPLv3の特許条項は第三者特許の非侵害を保証しない旨を README に明記。
 - アプリ内ヘルプの間接依存ライセンス集計は `package-lock.json` の `packages` からルートを除いたエントリを基準とする。同名でも別階層のエントリは個別計上し、依存更新時に再集計する。
 - 2026-09-27: `npm run build` の最後に `scripts/generate-third-party-licenses.mjs` が配布用ソースマップから第三者パッケージを検出し、PWA生成物とCSS/ランタイム生成コードの関連パッケージも含めて `dist/THIRD_PARTY_LICENSES.txt` を生成する。同時に GPL 本文を `dist/LICENSE.txt` へコピーし、アプリ内ヘルプの「ライセンス」から両文書へリンクする。依存更新時は生成件数と原文の有無を確認する。
@@ -76,16 +76,18 @@ turtle-video/
 │       ├── format.test.ts
 │       ├── media.test.ts
 │       └── stores/          # ストアテスト
-├── Docs/                    # ドキュメント
-│   └── review/              # Codex向けPRレビュー基準
+├── Docs/                    # ドキュメント（索引は Docs/README.md）
+│   ├── spec.md              # 仕様書 & 実装計画
+│   ├── features/            # 機能一覧（図解つき・時点ごと）
+│   ├── specs/ , reports/    # 仕様と調査・修正の記録（clip / caption / audio などの分野別）
+│   ├── review/              # Codex向けPRレビュー基準
+│   └── archive/             # 役目を終えた計画・記録・設定
 ├── scripts/                 # ビルドスクリプト
 ├── output_movie/            # ローカルの動画出力先（Git管理対象外）
-├── spec.md                  # 仕様書 & 実装計画
 ├── version.json             # バージョン管理 + 前回タグからの差分概要
 ├── index.html               # エントリーHTML
 ├── vite.config.ts           # Vite設定
 ├── tsconfig.json            # TypeScript設定
-├── tailwind.config.js       # Tailwind設定
 └── package.json             # 依存関係・スクリプト
 ```
 
@@ -94,7 +96,7 @@ turtle-video/
 ### 1. メディア管理
 - 動画・画像の複数アップロード、並べ替え、削除
 - **ドラッグ&ドロップで追加**: 動画・画像 / BGM / ナレーションの各セクション（閉じた見出しバーでも可）へファイルを落とすと、「追加」ボタンと同じ処理で追加する。受け付ける形式は各ボタンの `accept` と同じ（BGM は音声＋音声付き動画、ナレーションは音声のみ）。ロック中は追加しない。詳細は implementation-patterns 13-298
-- 動画・画像カードは折りたたみ。閉じた行で番号・サムネイル・区間・尺を見て、プレビュー位置のカードは枠が付く。シーク・一時停止・追加でそのカードが開き、自分で開いたカードは残る。開閉は保存しない（13-247、`Docs/specs/2026-09-22_clip-card-disclosure.md`）
+- 動画・画像カードは折りたたみ。閉じた行で番号・サムネイル・区間・尺を見て、プレビュー位置のカードは枠が付く。シーク・一時停止・追加でそのカードが開き、自分で開いたカードは残る。開閉は保存しない（13-247、`Docs/specs/clip/2026-09-22_clip-card-disclosure.md`）
 - クリップ個別ロック / セクション一括ロック
 
 ### 2. 動画・画像編集
@@ -205,12 +207,12 @@ turtle-video/
   - 動画生成後はダウンロード対象と設定の不一致を防ぐため、停止または再生で生成物を解除するまで出力オプションをロック
   - 文字は2倍解像度でラスタライズして高品質縮小し、通常の2倍ビットレートでキャプション輪郭と透過境界のジャギー・圧縮荒れを抑える
   - 汎用字幕ファイル（SRT / VTT）を同時または単独ダウンロード可能。単独ダウンロードは字幕設定内に配置（時分割行は個別キューへ展開）
-  - 仕様: `Docs/specs/2026-08-01_issue-114-caption-layer-export.md`
+  - 仕様: `Docs/specs/preview-export/2026-08-01_issue-114-caption-layer-export.md`
 - スマホの「動画・画像」一覧は `min(32rem, 72svh)` を上限にし、標準カード1件と次のトランジションを確認しやすくする（PCは従来の `lg:max-h-128`）
 
 ### 8. プロジェクト管理
 - 自動保存（設定可能な間隔）
-- 手動保存・読み込み（IndexedDB の①②③の3枠と独立した自動保存。名前・サムネイル・動画尺・個別/一括削除に対応。仕様: `Docs/specs/2026-09-24_manual-save-three-slots.md`）
+- 手動保存・読み込み（IndexedDB の①②③の3枠と独立した自動保存。名前・サムネイル・動画尺・個別/一括削除に対応。仕様: `Docs/specs/app/2026-09-24_manual-save-three-slots.md`）
 - データ永続化
 - プレビューの一括クリア: 動画・画像・BGM・ナレーション・キャプション・ロゴに加え、動画／BGM／ナレーションの音声一括設定も初期状態へ戻す（13-235）
 

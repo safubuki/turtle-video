@@ -98,4 +98,5 @@ python .agents/skills/turtle-video-overview/scripts/find_patterns.py --request "
 
 ### プロジェクト内の資料
 
-- `spec.md`（仕様と実装計画）、`README.md`、`version.json`、`package.json` — プロジェクトルートにある
+- `Docs/spec.md`（仕様と実装計画）、`Docs/README.md`（文書の索引）
+- `README.md`、`version.json`、`package.json` — プロジェクトルートにある

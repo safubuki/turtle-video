@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 504" role="img"
+  aria-label="パソコンで開いたタートルビデオの画面。左に動画・画像、BGM、ナレーション、キャプションの4つの欄が縦に並び、右にプレビューがある。上のヘッダーに保存、設定、ヘルプ、一括クリアのボタンがある。スマホでは同じ順に縦1列で並ぶ。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="anatomy-callout" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>画面のつくり</title>
+<rect x="0.5" y="0.5" width="959" height="503" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">画面のつくり</text><text x="32" y="62" font-size="12.5" fill="#475569">左で素材を編集し、右のプレビューで確かめる。番号は画面の表示と同じ</text>
+<rect x="32" y="80" width="560" height="400" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+<rect x="32" y="80" width="560" height="40" rx="12" fill="#111827"/>
+<circle cx="214" cy="100" r="12" fill="#0f9d68"/>
+<path d="M207 102q7-9 14 0z" fill="#d1fae5"/>
+<text x="234" y="105" font-size="14" fill="#fff" font-weight="700">タートルビデオ</text>
+<g transform="translate(368 99)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/><path d="M-7-4h5l2 2h7v8H-7z" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(400 99)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/><path d="M0-6l2 2.5 3-.5.5 3L8 1 5.500 3 5 6 2 5.500 0 8-2 5.500-5 6-5.500 3-8 1-5.500-1-5-4-2-3.500z" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(432 99)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/><path d="M-3-2a3 3 0 1 1 4 2.800q-1 .5-1 2M0 6v.2" fill="none" stroke="#93c5fd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(464 99)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/><path d="M-6 3L2-5l5 5-6 6H-3z" fill="none" stroke="#fca5a5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="46" y="132" width="252" height="112" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<circle cx="66" cy="149" r="10" fill="#0f172a" stroke="#60a5fa" stroke-width="1.4"/>
+<text x="66" y="153.5" font-size="12" fill="#60a5fa" font-weight="700" text-anchor="middle">1</text>
+<text x="84" y="154" font-size="13" fill="#60a5fa" font-weight="700">動画・画像</text>
+<rect x="240" y="139" width="48" height="21" rx="6" fill="#047857"/><text x="264" y="153.64" font-size="11.5" fill="#fff" font-weight="700" text-anchor="middle">追加</text>
+<rect x="46" y="252" width="252" height="34" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<circle cx="66" cy="269" r="10" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+<text x="66" y="273.5" font-size="12" fill="#c084fc" font-weight="700" text-anchor="middle">2</text>
+<text x="84" y="274" font-size="13" fill="#c084fc" font-weight="700">BGM</text>
+<rect x="240" y="259" width="48" height="21" rx="6" fill="#047857"/><text x="264" y="273.64" font-size="11.5" fill="#fff" font-weight="700" text-anchor="middle">追加</text>
+<rect x="46" y="294" width="252" height="34" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<circle cx="66" cy="311" r="10" fill="#0f172a" stroke="#818cf8" stroke-width="1.4"/>
+<text x="66" y="315.5" font-size="12" fill="#818cf8" font-weight="700" text-anchor="middle">3</text>
+<text x="84" y="316" font-size="13" fill="#818cf8" font-weight="700">ナレーション</text>
+<rect x="240" y="301" width="48" height="21" rx="6" fill="#047857"/><text x="264" y="315.64" font-size="11.5" fill="#fff" font-weight="700" text-anchor="middle">追加</text>
+<rect x="46" y="336" width="252" height="132" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<circle cx="66" cy="353" r="10" fill="#0f172a" stroke="#facc15" stroke-width="1.4"/>
+<text x="66" y="357.5" font-size="12" fill="#facc15" font-weight="700" text-anchor="middle">4</text>
+<text x="84" y="358" font-size="13" fill="#facc15" font-weight="700">キャプション</text>
+
+<rect x="208" y="301" width="26" height="21" rx="6" fill="#4f46e5"/><text x="221" y="315.64" font-size="11.5" fill="#fff" font-weight="700" text-anchor="middle">AI</text>
+<rect x="56" y="168" width="232" height="31" rx="5" fill="#0f172a" stroke="#3b82f6" stroke-width="1"/>
+<g transform="translate(61 171.5) scale(0.2625)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<rect x="112" y="175" width="70" height="5" rx="2.5" fill="#94a3b8"/>
+<rect x="112" y="185" width="44" height="4" rx="2" fill="#334155"/>
+<rect x="56" y="204" width="232" height="31" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+<g transform="translate(61 207.5) scale(0.2625)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#dbeafe"/><path d="M0 70L42 24 78 65 110 32 160 75V90H0z" fill="#5f8f7a"/><path d="M42 24l-11 12 6 2 5-3 6 5 3-3z" fill="#fff"/><path d="M0 75Q80 65 160 78V90H0z" fill="#8bb98a"/></g>
+<rect x="112" y="211" width="70" height="5" rx="2.5" fill="#94a3b8"/>
+<rect x="112" y="221" width="44" height="4" rx="2" fill="#334155"/>
+<rect x="56" y="370" width="112" height="24" rx="6" fill="#0f172a" stroke="#854d0e" stroke-width="1"/><text x="112" y="386.14" font-size="11.5" fill="#facc15" font-weight="700" text-anchor="middle">まとめて入力</text>
+<rect x="176" y="370" width="112" height="24" rx="6" fill="#0f172a" stroke="#854d0e" stroke-width="1"/><text x="232" y="386.14" font-size="11.5" fill="#facc15" font-weight="700" text-anchor="middle">タイミング打ち</text>
+<rect x="56" y="402" width="232" height="26" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+<text x="66" y="419" font-size="11.5" fill="#e2e8f0">海辺の町へ</text>
+<rect x="200" y="413" width="80" height="4" rx="2" fill="#334155"/>
+<circle cx="216" cy="415" r="5" fill="#fff"/>
+<rect x="56" y="433" width="232" height="26" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+<text x="66" y="450" font-size="11.5" fill="#e2e8f0">朝の市場をひと歩き</text>
+<rect x="200" y="444" width="80" height="4" rx="2" fill="#334155"/>
+<circle cx="238" cy="446" r="5" fill="#fff"/>
+<rect x="312" y="132" width="266" height="336" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<circle cx="332" cy="149" r="10" fill="#0f172a" stroke="#4ade80" stroke-width="1.4"/>
+<text x="332" y="153.5" font-size="12" fill="#4ade80" font-weight="700" text-anchor="middle">5</text>
+<text x="350" y="154" font-size="13" fill="#4ade80" font-weight="700">プレビュー</text>
+<rect x="462" y="139" width="108" height="21" rx="6" fill="#2563eb"/><text x="516" y="153.46" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">動画ファイルを作成</text>
+<g transform="translate(312 168) scale(1.6625)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<circle cx="445" cy="243" r="18" fill="#ffffff" stroke="none" stroke-width="0" fill-opacity=".55"/>
+<path d="M440.6 236.4L452.7 243L440.6 249.6z" fill="#fff"/>
+<rect x="326" y="334" width="238" height="5" rx="2.5" fill="#a16207"/>
+<rect x="406" y="334" width="76" height="5" rx="0" fill="#2563eb"/>
+<rect x="482" y="334" width="82" height="5" rx="2.5" fill="#c2410c"/>
+<circle cx="340" cy="336.5" r="6.5" fill="#fff"/>
+<rect x="326" y="350" width="238" height="34" rx="3" fill="#2b2a24"/>
+<line x1="330" y1="366" x2="330" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="334.035" y1="366" x2="334.035" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="338.07" y1="366" x2="338.07" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="342.105" y1="366" x2="342.105" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="346.14" y1="366" x2="346.14" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="350.175" y1="366" x2="350.175" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="354.211" y1="366" x2="354.211" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="358.246" y1="366" x2="358.246" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="362.281" y1="366" x2="362.281" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="366.316" y1="366" x2="366.316" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="370.351" y1="366" x2="370.351" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="374.386" y1="366" x2="374.386" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="378.421" y1="361.286" x2="378.421" y2="372.714" stroke="#60a5fa" stroke-width="1.8"/><line x1="382.456" y1="357.309" x2="382.456" y2="376.691" stroke="#60a5fa" stroke-width="1.8"/><line x1="386.491" y1="356.01" x2="386.491" y2="377.99" stroke="#60a5fa" stroke-width="1.8"/><line x1="390.526" y1="357.558" x2="390.526" y2="376.442" stroke="#60a5fa" stroke-width="1.8"/><line x1="394.561" y1="360.97" x2="394.561" y2="373.03" stroke="#60a5fa" stroke-width="1.8"/><line x1="398.596" y1="364.628" x2="398.596" y2="369.372" stroke="#60a5fa" stroke-width="1.8"/><line x1="402.632" y1="364.863" x2="402.632" y2="369.137" stroke="#60a5fa" stroke-width="1.8"/><line x1="406.667" y1="365.338" x2="406.667" y2="368.662" stroke="#60a5fa" stroke-width="1.8"/><line x1="410.702" y1="366" x2="410.702" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="414.737" y1="364.736" x2="414.737" y2="369.264" stroke="#60a5fa" stroke-width="1.8"/><line x1="418.772" y1="363.922" x2="418.772" y2="370.078" stroke="#60a5fa" stroke-width="1.8"/><line x1="422.807" y1="365.068" x2="422.807" y2="368.932" stroke="#60a5fa" stroke-width="1.8"/><line x1="426.842" y1="361.926" x2="426.842" y2="372.074" stroke="#60a5fa" stroke-width="1.8"/><line x1="430.877" y1="357.981" x2="430.877" y2="376.019" stroke="#60a5fa" stroke-width="1.8"/><line x1="434.912" y1="355.502" x2="434.912" y2="378.498" stroke="#60a5fa" stroke-width="1.8"/><line x1="438.947" y1="355.769" x2="438.947" y2="378.231" stroke="#60a5fa" stroke-width="1.8"/><line x1="442.982" y1="359.004" x2="442.982" y2="374.996" stroke="#60a5fa" stroke-width="1.8"/><line x1="447.018" y1="362.866" x2="447.018" y2="371.134" stroke="#60a5fa" stroke-width="1.8"/><line x1="451.053" y1="357.506" x2="451.053" y2="376.494" stroke="#60a5fa" stroke-width="1.8"/><line x1="455.088" y1="354.126" x2="455.088" y2="379.874" stroke="#60a5fa" stroke-width="1.8"/><line x1="459.123" y1="353.879" x2="459.123" y2="380.121" stroke="#60a5fa" stroke-width="1.8"/><line x1="463.158" y1="356.687" x2="463.158" y2="377.313" stroke="#60a5fa" stroke-width="1.8"/><line x1="467.193" y1="361.308" x2="467.193" y2="372.692" stroke="#60a5fa" stroke-width="1.8"/><line x1="471.228" y1="363.267" x2="471.228" y2="370.733" stroke="#60a5fa" stroke-width="1.8"/><line x1="475.263" y1="361.082" x2="475.263" y2="372.918" stroke="#60a5fa" stroke-width="1.8"/><line x1="479.298" y1="361.22" x2="479.298" y2="372.78" stroke="#60a5fa" stroke-width="1.8"/><line x1="483.333" y1="363.177" x2="483.333" y2="370.823" stroke="#60a5fa" stroke-width="1.8"/><line x1="487.368" y1="365.639" x2="487.368" y2="368.361" stroke="#60a5fa" stroke-width="1.8"/><line x1="491.404" y1="366" x2="491.404" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="495.439" y1="365.736" x2="495.439" y2="368.264" stroke="#60a5fa" stroke-width="1.8"/><line x1="499.474" y1="363.11" x2="499.474" y2="370.89" stroke="#60a5fa" stroke-width="1.8"/><line x1="503.509" y1="360.29" x2="503.509" y2="373.71" stroke="#60a5fa" stroke-width="1.8"/><line x1="507.544" y1="358.803" x2="507.544" y2="375.197" stroke="#60a5fa" stroke-width="1.8"/><line x1="511.579" y1="359.726" x2="511.579" y2="374.274" stroke="#60a5fa" stroke-width="1.8"/><line x1="515.614" y1="366" x2="515.614" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="519.649" y1="366" x2="519.649" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="523.684" y1="366" x2="523.684" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="527.719" y1="366" x2="527.719" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="531.754" y1="366" x2="531.754" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="535.789" y1="366" x2="535.789" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="539.825" y1="366" x2="539.825" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="543.86" y1="366" x2="543.86" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="547.895" y1="366" x2="547.895" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="551.93" y1="366" x2="551.93" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="555.965" y1="366" x2="555.965" y2="368" stroke="#60a5fa" stroke-width="1.8"/><line x1="560" y1="366" x2="560" y2="368" stroke="#60a5fa" stroke-width="1.8"/>
+<circle cx="365" cy="412" r="15" fill="#334155"/>
+<circle cx="403" cy="412" r="15" fill="#334155"/>
+<circle cx="445" cy="412" r="17" fill="#2563eb"/>
+<circle cx="487" cy="412" r="15" fill="#334155"/>
+<circle cx="530" cy="412" r="15" fill="#334155"/>
+<rect x="398" y="407" width="10" height="10" rx="2" fill="#e2e8f0"/>
+<path d="M441.4 406.6L451.3 412L441.4 417.4z" fill="#fff"/>
+<text x="365" y="416" font-size="11.5" fill="#e2e8f0" font-weight="700" text-anchor="middle">-3</text>
+<text x="487" y="416" font-size="11.5" fill="#e2e8f0" font-weight="700" text-anchor="middle">+3</text>
+<rect x="523" y="408" width="14" height="10" rx="2" fill="none" stroke="#e2e8f0" stroke-width="1.4"/>
+<circle cx="530" cy="413" r="2.6" fill="none" stroke="#e2e8f0" stroke-width="1.3"/>
+<rect x="326" y="438" width="238" height="22" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+<text x="334" y="453" font-size="11.5" fill="#94a3b8">動画出力オプション</text>
+<circle cx="627" cy="100" r="11" fill="#475569"/><text x="627" y="104.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">上</text><text x="648" y="104" font-size="14" fill="#0f172a" font-weight="700">ヘッダー</text><text x="648" y="124" font-size="12" fill="#475569">保存・設定・ヘルプ・一括クリア</text>
+<circle cx="627" cy="166" r="11" fill="#2563eb"/><text x="627" y="170.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">1</text><text x="648" y="170" font-size="14" fill="#0f172a" font-weight="700">動画・画像</text><text x="648" y="190" font-size="12" fill="#475569">素材を並べる。長さ・構図・色・音量</text><text x="648" y="208" font-size="12" fill="#475569">タイトルとロゴもここで設定</text>
+<circle cx="627" cy="244" r="11" fill="#9333ea"/><text x="627" y="248.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">2</text><text x="648" y="248" font-size="14" fill="#0f172a" font-weight="700">BGM</text><text x="648" y="268" font-size="12" fill="#475569">何曲でも。動画の長さに自動で合わせる</text>
+<circle cx="627" cy="310" r="11" fill="#4f46e5"/><text x="627" y="314.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">3</text><text x="648" y="314" font-size="14" fill="#0f172a" font-weight="700">ナレーション</text><text x="648" y="334" font-size="12" fill="#475569">AIで作る、または音声ファイルを追加</text>
+<circle cx="627" cy="376" r="11" fill="#a16207"/><text x="627" y="380.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">4</text><text x="648" y="380" font-size="14" fill="#0f172a" font-weight="700">キャプション</text><text x="648" y="400" font-size="12" fill="#475569">1枚ずつ、まとめて、リズムに合わせて</text>
+<circle cx="627" cy="442" r="11" fill="#15803d"/><text x="627" y="446.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">5</text><text x="648" y="446" font-size="14" fill="#0f172a" font-weight="700">プレビュー</text><text x="648" y="466" font-size="12" fill="#475569">確認しながら編集し、動画を作成</text>
+</svg>

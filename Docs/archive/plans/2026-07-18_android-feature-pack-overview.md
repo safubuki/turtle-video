@@ -9,10 +9,10 @@ Android（standard フレーバー = Android / PC）側の使い勝手を大き�
 
 | # | 機能 | 仕様書 | 規模 |
 |---|------|--------|------|
-| F1 | キャプションのシステムフォント拡張 | [f1-caption-system-fonts.md](2026-07-18_f1-caption-system-fonts.md) | 小 |
-| F2 | 動画/ナレーションの簡単コピー | [f2-clip-narration-duplicate.md](2026-07-18_f2-clip-narration-duplicate.md) | 小 |
-| F3 | 複数 BGM 対応 | [f3-multi-bgm.md](2026-07-18_f3-multi-bgm.md) | 大 |
-| F4 | 長文キャプションの簡単入力 | [f4-caption-bulk-input.md](2026-07-18_f4-caption-bulk-input.md) | 中 |
+| F1 | キャプションのシステムフォント拡張 | [f1-caption-system-fonts.md](../../specs/caption/2026-07-18_f1-caption-system-fonts.md) | 小 |
+| F2 | 動画/ナレーションの簡単コピー | [f2-clip-narration-duplicate.md](../../specs/clip/2026-07-18_f2-clip-narration-duplicate.md) | 小 |
+| F3 | 複数 BGM 対応 | [f3-multi-bgm.md](../../specs/audio/2026-07-18_f3-multi-bgm.md) | 大 |
+| F4 | 長文キャプションの簡単入力 | [f4-caption-bulk-input.md](../../specs/caption/2026-07-18_f4-caption-bulk-input.md) | 中 |
 
 ## Android 限定の実現方法（共通方針）
 

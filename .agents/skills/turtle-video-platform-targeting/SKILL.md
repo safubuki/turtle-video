@@ -79,4 +79,4 @@ description: Turtle Video で Android/PC 向けと iPhone/iPad Safari 向けの�
 - [references/separation-summary.md](references/separation-summary.md) — 今回の分離構造の要点と「完全分離」の定義
 - [../turtle-video-overview/references/project-details.md](../turtle-video-overview/references/project-details.md) — プロジェクト全体像と主要ディレクトリ
 - [../turtle-video-overview/references/implementation-patterns.md](../turtle-video-overview/references/implementation-patterns.md) — 既存の実装パターンと注意点
-- [../../../Docs/2026-04-12_プラットフォーム分離再設計方針.md](../../../Docs/2026-04-12_プラットフォーム分離再設計方針.md) — 分離再設計のフェーズ計画と受け入れ条件
+- [../../../Docs/architecture/2026-04-12_プラットフォーム分離再設計方針.md](../../../Docs/architecture/2026-04-12_プラットフォーム分離再設計方針.md) — 分離再設計のフェーズ計画と受け入れ条件

@@ -14,14 +14,14 @@ Pull Request または差分をレビューするときは、次の順で確認�
 
 1. PR本文
 2. 関連Issue
-3. `spec.md`
+3. `Docs/spec.md`
 4. 変更差分
 5. テスト差分
 6. `Docs/review/README.md`
 7. `Docs/review/functional-review-checklist.md`
 8. `Docs/review/non-functional-and-regression-checklist.md`
 
-PR本文が簡素でも、差分・関連Issue・`spec.md` から変更意図を再構成してレビューする。
+PR本文が簡素でも、差分・関連Issue・`Docs/spec.md` から変更意図を再構成してレビューする。
 未記入そのものを主な指摘にはしない。
 それでも判断できない部分だけを「前提不足」として明記する。
 
@@ -47,7 +47,7 @@ PR本文が簡素でも、差分・関連Issue・`spec.md` から変更意図を
 
 ## 前提の検証ルール
 
-- 値やデータが必須か任意かは、PR本文・Issue・`spec.md` だけでなく、型定義、スキーマ、保存/読込コード、テストでも確認する
+- 値やデータが必須か任意かは、PR本文・Issue・`Docs/spec.md` だけでなく、型定義、スキーマ、保存/読込コード、テストでも確認する
 - 単独の防御コード（`??`, optional chaining, null guard など）だけを根拠に、現行契約が optional になったと断定しない
 - 現行コードベース上で到達可能か確認できないケースは、断定指摘ではなく「もしその入力を許容する設計なら」と前提付きで書く
 - 前提が未確定の指摘は、重要度を抑えるか open questions / assumptions に回す

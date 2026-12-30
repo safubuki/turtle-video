@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 376" role="img"
+  aria-label="構図に動きを付ける仕組み。開始の構図と終了の構図を決めると、その間をまっすぐ変化する。寄る、引く、移動する動きが作れて、前のカードの最後の構図を引き継ぐこともできる。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="zoom-panels" data-audit-profile="diagram" data-copy-register="guide">
+<title>止まった写真にも動きを付けられる</title>
+<rect x="0.5" y="0.5" width="959" height="375" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">止まった写真にも動きを付けられる</text><text x="32" y="62" font-size="12.5" fill="#475569">「動かす」を選び、開始と終了の構図を決める</text>
+<defs><clipPath id="mA"><rect x="0" y="0" width="210" height="118" rx="4"/></clipPath></defs>
+<rect x="32" y="82" width="420" height="270" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<g transform="translate(52 102) scale(2.375)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<rect x="56" y="106" width="372" height="205.5" rx="3" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+<rect x="116" y="152" width="154" height="86.6" rx="3" fill="none" stroke="#ea580c" stroke-width="2.2"/>
+<rect x="66" y="116" width="96" height="24" rx="12" fill="#fff" stroke="#2563eb" stroke-width="1"/><text x="114" y="132.32" font-size="12" fill="#2563eb" font-weight="700" text-anchor="middle">開始 100%</text>
+<rect x="276" y="184" width="96" height="24" rx="12" fill="#fff" stroke="#c2410c" stroke-width="1"/><text x="324" y="200.32" font-size="12" fill="#c2410c" font-weight="700" text-anchor="middle">終了 250%</text>
+<path d="M428 311L270 238.600M428 106L270 152" fill="none" stroke="#ea580c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<text x="242" y="338" font-size="12.5" fill="#475569" text-anchor="middle">2つの枠を決めると、間は自動でつながる</text>
+<line x1="462" y1="216" x2="486" y2="216" stroke="#94a3b8" stroke-width="1.8"/><path d="M478.8 212.5L486 216L478.8 219.5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(500 130)"><g transform="scale(0.6381)"><g clip-path="url(#mA)"><g transform="translate(0 0) scale(1.3125)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g></g></g></g>
+<rect x="500" y="130" width="134" height="75.4" rx="3" fill="none" stroke="#2563eb" stroke-width="2"/>
+<text x="567" y="226" font-size="12.5" fill="#2563eb" font-weight="700" text-anchor="middle">開始（先頭）</text>
+<g transform="translate(645 130)"><g transform="scale(0.6381)"><g clip-path="url(#mA)"><g transform="translate(-33.6 -24.544) scale(2.1)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g></g></g></g>
+<rect x="645" y="130" width="134" height="75.4" rx="3" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="712" y="226" font-size="12.5" fill="#475569" font-weight="700" text-anchor="middle">途中</text>
+<g transform="translate(790 130)"><g transform="scale(0.6381)"><g clip-path="url(#mA)"><g transform="translate(-87.1416 -70.8248) scale(3.24188)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g></g></g></g>
+<rect x="790" y="130" width="134" height="75.4" rx="3" fill="none" stroke="#ea580c" stroke-width="2"/>
+<text x="857" y="226" font-size="12.5" fill="#c2410c" font-weight="700" text-anchor="middle">終了（末尾）</text>
+<text x="500" y="118" font-size="13" fill="#0f172a" font-weight="700">書き出される映像</text>
+<circle cx="508" cy="258" r="3.5" fill="#ea580c"/>
+<text x="520" y="262.5" font-size="12.5" fill="#0f172a" font-weight="700">寄る・引く</text>
+<text x="604" y="262.5" font-size="12.5" fill="#475569">終了のサイズを大きく、または小さく</text>
+<circle cx="508" cy="286" r="3.5" fill="#ea580c"/>
+<text x="520" y="290.5" font-size="12.5" fill="#0f172a" font-weight="700">移動する</text>
+<text x="604" y="290.5" font-size="12.5" fill="#475569">サイズはそのまま、位置だけずらす</text>
+<circle cx="508" cy="314" r="3.5" fill="#ea580c"/>
+<text x="520" y="318.5" font-size="12.5" fill="#0f172a" font-weight="700">引き継ぐ</text>
+<text x="604" y="318.5" font-size="12.5" fill="#475569">前のカードの最後の構図から始める</text>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img"
+  aria-label="文字とロゴの重ね順。下から、映像、ロゴ、キャプション、タイトル、速度バッジの順に重なる。上にあるものほど手前に見える。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="layers-stack" data-audit-profile="diagram" data-copy-register="guide">
+<title>文字とロゴは、映像の上に重なる</title>
+<rect x="0.5" y="0.5" width="959" height="469" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">文字とロゴは、映像の上に重なる</text><text x="32" y="62" font-size="12.5" fill="#475569">番号が大きいほど手前。重ねる順は決まっているので、迷わない</text>
+<g transform="translate(40 386) matrix(1.52 -.3 .86 .74 0 0)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<g transform="translate(40 324) matrix(1.52 -.3 .86 .74 0 0)"><rect x="0" y="0" width="160" height="90" rx="3" fill="#fff" stroke="#93c5fd" stroke-width="1" fill-opacity=".4"/><circle cx="140" cy="74" r="10" fill="#0f9d68"/><path d="M132 76q8-10 16 0z" fill="#d1fae5"/></g>
+<g transform="translate(40 262) matrix(1.52 -.3 .86 .74 0 0)"><rect x="0" y="0" width="160" height="90" rx="3" fill="#fff" stroke="#93c5fd" stroke-width="1" fill-opacity=".4"/><rect x="40" y="68" width="80" height="14" rx="3" fill="#0f172a" stroke="none" stroke-width="0" fill-opacity=".6"/><text x="80" y="79" font-size="11.5" fill="#fff" font-weight="700" text-anchor="middle">海辺の町へ</text></g>
+<g transform="translate(40 200) matrix(1.52 -.3 .86 .74 0 0)"><rect x="0" y="0" width="160" height="90" rx="3" fill="#fff" stroke="#93c5fd" stroke-width="1" fill-opacity=".4"/><text x="86" y="24" font-size="17" fill="#1e3a8a" font-weight="700" text-anchor="middle">夏の旅</text></g>
+<g transform="translate(40 138) matrix(1.52 -.3 .86 .74 0 0)"><rect x="0" y="0" width="160" height="90" rx="3" fill="#fff" stroke="#93c5fd" stroke-width="1" fill-opacity=".4"/><rect x="6" y="7" width="48" height="16" rx="8" fill="#0f172a"/><text x="30" y="19" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">» 2倍速</text></g>
+<line x1="352" y1="396" x2="376" y2="396" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="390" cy="396" r="11" fill="#2563eb"/><text x="390" y="400.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="410" y="394" font-size="14" fill="#0f172a" font-weight="700">映像</text>
+<text x="410" y="412" font-size="12" fill="#475569">写真や動画。色合いはここだけに効く</text>
+<line x1="352" y1="334" x2="376" y2="334" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="390" cy="334" r="11" fill="#2563eb"/><text x="390" y="338.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<text x="410" y="332" font-size="14" fill="#0f172a" font-weight="700">ロゴ</text>
+<text x="410" y="350" font-size="12" fill="#475569">ウォーターマーク。好きな時間だけ出せる</text>
+<line x1="352" y1="272" x2="376" y2="272" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="390" cy="272" r="11" fill="#2563eb"/><text x="390" y="276.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="410" y="270" font-size="14" fill="#0f172a" font-weight="700">キャプション</text>
+<text x="410" y="288" font-size="12" fill="#475569">セリフや説明。何枚でも</text>
+<line x1="352" y1="210" x2="376" y2="210" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="390" cy="210" r="11" fill="#2563eb"/><text x="390" y="214.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<text x="410" y="208" font-size="14" fill="#0f172a" font-weight="700">タイトル</text>
+<text x="410" y="226" font-size="12" fill="#475569">冒頭のタイトル。1作品に1つ</text>
+<line x1="352" y1="148" x2="376" y2="148" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 3"/>
+<circle cx="390" cy="148" r="11" fill="#2563eb"/><text x="390" y="152.3" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<text x="410" y="146" font-size="14" fill="#0f172a" font-weight="700">速度バッジ</text>
+<text x="410" y="164" font-size="12" fill="#475569">動画の再生速度を示す表示</text>
+<line x1="664" y1="262" x2="688" y2="262" stroke="#94a3b8" stroke-width="1.8"/><path d="M680.8 258.5L688 262L680.8 265.5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="700" y="192" width="228" height="136" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<g transform="translate(708 200) scale(1.325)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<g transform="translate(708 200) scale(1.325)"><circle cx="140" cy="74" r="10" fill="#0f9d68"/><path d="M132 76q8-10 16 0z" fill="#d1fae5"/><rect x="40" y="68" width="80" height="14" rx="3" fill="#0f172a" stroke="none" stroke-width="0" fill-opacity=".6"/><text x="80" y="79" font-size="11.5" fill="#fff" font-weight="700" text-anchor="middle">海辺の町へ</text><text x="86" y="24" font-size="17" fill="#1e3a8a" font-weight="700" text-anchor="middle">夏の旅</text><rect x="6" y="7" width="48" height="16" rx="8" fill="#0f172a"/><text x="30" y="19" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">» 2倍速</text></g>
+<text x="814" y="350" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">書き出される1枚の映像</text>
+</svg>

@@ -21,7 +21,7 @@ seek 駆動や `playbackRate=speed` のみへ戻さないこと。
   - `exportTimelineSecRef` / `exportLastWallNowMsRef`  
   - backpressure 再開時に `exportLastWallNowMsRef` を現在時刻へ合わせる
 - 概要パターン: implementation-patterns **13-166**
-- 仕様: `Docs/specs/2026-08-01_video-playback-speed.md`（R12）
+- 仕様: `Docs/specs/clip/2026-08-01_video-playback-speed.md`（R12）
 
 ---
 
@@ -142,7 +142,7 @@ applyVideoElementPlaybackRate(video, isExporting ? 1 : speed)
 - implementation-patterns **13-166**（機能概要・データ契約）  
 - **13-153** + [export-video-backpressure-postmortem-2026-07-27.md](export-video-backpressure-postmortem-2026-07-27.md)（連続 seek 禁止・壁時計+native 再生）  
 - **13-45 / 13-46**（export 中の seek 過多による静止化）  
-- 仕様: `Docs/specs/2026-08-01_video-playback-speed.md`
+- 仕様: `Docs/specs/clip/2026-08-01_video-playback-speed.md`
 
 ---
 

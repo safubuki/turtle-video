@@ -10,7 +10,7 @@
 - 作成日: 2026-08-08
 - **実装完了: 2026-08-09（Phase 1〜8）。実機確認待ち**
 - 対象フレーバー: **standard（Android / PC）限定**。apple-safari には露出しない（13-171 の方針を踏襲）
-- 関連: 13-171（新機能を Apple へ出さない）、Issue #210 ウォーターマーク（`Docs/specs/2026-07-27_issue-210-watermark-overlay.md`）
+- 関連: 13-171（新機能を Apple へ出さない）、Issue #210 ウォーターマーク（`Docs/specs/logo/2026-07-27_issue-210-watermark-overlay.md`）
 
 ---
 

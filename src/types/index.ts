@@ -369,7 +369,7 @@ export interface MediaItem {
   thumbnailSourceTime?: number;
   /**
    * 動画の再生速度（0.5〜8.0・0.1刻み）。画像は未使用。旧データ・未定義は 1。
-   * @see Docs/specs/2026-08-01_video-playback-speed.md
+   * @see Docs/specs/clip/2026-08-01_video-playback-speed.md
    */
   playbackSpeed?: VideoPlaybackSpeed;
   /**

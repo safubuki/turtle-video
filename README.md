@@ -4,6 +4,8 @@
 
 ## 機能
 
+図で見る機能一覧: [Docs/features/](Docs/features/README.md)
+
 ### 動画・画像
 - 複数ファイルの追加、並び替え、削除、コピー
 - 表示区間の調整（動画: トリミング / 画像: 表示時間）
@@ -233,14 +235,17 @@ npm run test:coverage
 turtle-video/
 ├── .github/skills/      # GitHub Copilot向け Agent Skills
 ├── .agents/skills/      # GPT Codex向け Agent Skills
-├── .agent/skills/       # Google Gemini向け Agent Skills
-├── Docs/                # ドキュメント
-│   ├── architecture/    # platform / runtime architecture notes
-│   ├── guides/          # developer and workflow guides
-│   ├── handovers/       # handover notes
-│   ├── reports/         # investigation and fix reports
-│   ├── review/          # review criteria
-│   └── specs/           # design specs and implementation plans
+├── .claude/skills/      # Claude Code向け Agent Skills
+├── Docs/                # ドキュメント（索引は Docs/README.md）
+│   ├── spec.md          # 仕様書 & 実装計画
+│   ├── features/        # 図で見る機能一覧
+│   ├── architecture/    # 全体の構造とプラットフォーム分離
+│   ├── guides/          # 開発・運用の手順
+│   ├── specs/           # 機能ごとの仕様（分野別）
+│   ├── reports/         # 調査と修正の記録（分野別）
+│   ├── release/         # リリースノート
+│   ├── review/          # PRレビューの基準
+│   └── archive/         # 役目を終えた計画・記録・設定
 ├── public/              # 静的アセット
 ├── scripts/             # 開発・運用スクリプト
 ├── src/
@@ -253,7 +258,6 @@ turtle-video/
 │   ├── test/            # テストコード
 │   ├── types/           # 型定義
 │   └── utils/           # ユーティリティ
-├── spec.md
 ├── version.json
 └── package.json
 ```

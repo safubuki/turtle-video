@@ -64,9 +64,9 @@
 - [x] 再開準備中の再生意図を次のシークへ引き継ぎ、最新位置から再開。明示停止・iOS Safariの自動再開禁止を維持
 - [x] 両controllerとミニの操作を接続した回帰テスト14件、実Chromeの戻る／進む／交互連打・一時停止・手動終了・末尾到達を確認
 
-詳細: [連続シークの対応レポート](../reports/2026-10-04_issue-236-mini-preview-seek-repeat.md)。
+詳細: [連続シークの対応レポート](../../reports/preview-export/2026-10-04_issue-236-mini-preview-seek-repeat.md)。
 
-検証結果: [対応レポート](../reports/2026-10-04_issue-236-floating-preview.md)。iPhone／Android実機での確認は未実施。
+検証結果: [対応レポート](../../reports/preview-export/2026-10-04_issue-236-floating-preview.md)。iPhone／Android実機での確認は未実施。
 
 ### 実機利用後の追加調整: 表示サイズと操作ボタン
 
@@ -76,4 +76,4 @@
 - [x] 表示サイズだけを調整し、Canvasの解像度や再生・シーク・自動復元の処理を維持
 - [x] Chromeのスマホ縦横・小型画面、背景外の余白のタップ、縦動画表示、関連テスト35件を確認
 
-詳細: [小型化の検証レポート](../reports/2026-10-04_issue-236-mini-preview-compact.md)。今回の調整も端末実機での確認は未実施。
+詳細: [小型化の検証レポート](../../reports/preview-export/2026-10-04_issue-236-mini-preview-compact.md)。今回の調整も端末実機での確認は未実施。

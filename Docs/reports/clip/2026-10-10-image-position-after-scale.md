@@ -44,7 +44,7 @@
 | `git diff --check` | 成功 |
 | 全体テスト（`--maxWorkers=2`） | 152/153ファイルから1,926件合格・4件失敗を確認。残る書き出し結合テストが完了せず、中断 |
 
-全体テストの失敗4件は、`aiModalPopstate.test.tsx`のAPIキー警告、`sectionHelp.test.ts`のBGM操作説明、`sectionHelpModal.test.tsx`のBGM操作見本とAPIキー警告の文言期待との不一致。これらと実装は今回の変更対象外で、`Docs/reports/2026-10-10-zoom-endpoint-preview.md`にも同じ4件の失敗が記録されている。
+全体テストの失敗4件は、`aiModalPopstate.test.tsx`のAPIキー警告、`sectionHelp.test.ts`のBGM操作説明、`sectionHelpModal.test.tsx`のBGM操作見本とAPIキー警告の文言期待との不一致。これらと実装は今回の変更対象外で、`Docs/reports/clip/2026-10-10-zoom-endpoint-preview.md`にも同じ4件の失敗が記録されている。
 
 残る`turtleVideoExportWiring.test.tsx`は今回も完了しなかった。前記の既存報告では、同ファイルのヒープ不足はHEADの実装でも再現している。今回は全体テストの完走・全件合格を主張せず、実行済み152ファイルの結果と未完了1ファイルを分けて記録する。自動保存の14件を含む周辺機能は全体実行中に合格した。
 

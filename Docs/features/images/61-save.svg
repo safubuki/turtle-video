@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 506" role="img"
+  aria-label="保存・素材の画面。自動保存の間隔をオフ、1分、2分、5分から選べる。手動保存は3枠で、名前とサムネイルが付く。保存先はそのブラウザの中だけ。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="mock-screen" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>途中でやめても、続きから始められる</title>
+<rect x="0.5" y="0.5" width="959" height="505" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">途中でやめても、続きから始められる</text><text x="32" y="62" font-size="12.5" fill="#475569">ヘッダーのフォルダボタンで開く「保存・素材」</text>
+<rect x="32" y="82" width="470" height="404" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+<text x="54" y="114" font-size="16" fill="#fff" font-weight="700">保存・素材</text>
+<rect x="48" y="130" width="438" height="96" rx="10" fill="#1e293b"/>
+<text x="62" y="152" font-size="12.5" fill="#e2e8f0">自動保存間隔</text>
+<rect x="290" y="137" width="43" height="22" rx="6" fill="#334155"/><text x="311.5" y="152.32" font-size="12" fill="#e2e8f0" text-anchor="middle">オフ</text>
+<rect x="338" y="137" width="43" height="22" rx="6" fill="#334155"/><text x="359.5" y="152.32" font-size="12" fill="#e2e8f0" text-anchor="middle">1分</text>
+<rect x="386" y="137" width="43" height="22" rx="6" fill="#2563eb"/><text x="407.5" y="152.32" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">2分</text>
+<rect x="434" y="137" width="43" height="22" rx="6" fill="#334155"/><text x="455.5" y="152.32" font-size="12" fill="#e2e8f0" text-anchor="middle">5分</text>
+<g transform="translate(62 168) scale(0.5125)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#fdba74"/><circle cx="80" cy="48" r="14" fill="#fef3c7"/><path d="M0 54H160V90H0z" fill="#7c5a78"/><path d="M70 56h20v2H70zM74 61h12v2H74zM76 66h8v2H76z" fill="#fde9c8"/></g>
+<text x="156" y="184" font-size="13" fill="#fff" font-weight="700">自動保存</text>
+<text x="156" y="204" font-size="12" fill="#94a3b8">前回 12/30 21:40</text>
+<rect x="48" y="236" width="438" height="70" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<g transform="translate(58 245) scale(0.575)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<circle cx="172" cy="256" r="9" fill="none" stroke="#93c5fd" stroke-width="1.3"/>
+<text x="172" y="260.5" font-size="12" fill="#93c5fd" font-weight="700" text-anchor="middle">1</text>
+<text x="188" y="261" font-size="13" fill="#fff" font-weight="700">夏の旅</text>
+<text x="474" y="261" font-size="12" fill="#94a3b8" text-anchor="end">0:19</text>
+<rect x="164" y="274" width="52" height="24" rx="6" fill="#2563eb"/><text x="190" y="290.32" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">保存</text>
+<rect x="222" y="274" width="72" height="24" rx="6" fill="#334155"/><text x="258" y="290.32" font-size="12" fill="#e2e8f0" text-anchor="middle">読み込み</text>
+<rect x="300" y="274" width="52" height="24" rx="6" fill="#1f1720" stroke="#7f1d1d" stroke-width="1"/><text x="326" y="290.32" font-size="12" fill="#f87171" font-weight="700" text-anchor="middle">削除</text>
+<rect x="48" y="314" width="438" height="70" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<g transform="translate(58 323) scale(0.575)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#dbeafe"/><path d="M0 70L42 24 78 65 110 32 160 75V90H0z" fill="#5f8f7a"/><path d="M42 24l-11 12 6 2 5-3 6 5 3-3z" fill="#fff"/><path d="M0 75Q80 65 160 78V90H0z" fill="#8bb98a"/></g>
+<circle cx="172" cy="334" r="9" fill="none" stroke="#93c5fd" stroke-width="1.3"/>
+<text x="172" y="338.5" font-size="12" fill="#93c5fd" font-weight="700" text-anchor="middle">2</text>
+<text x="188" y="339" font-size="13" fill="#fff" font-weight="700">山の記録</text>
+<text x="474" y="339" font-size="12" fill="#94a3b8" text-anchor="end">1:42</text>
+<rect x="164" y="352" width="52" height="24" rx="6" fill="#2563eb"/><text x="190" y="368.32" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">保存</text>
+<rect x="222" y="352" width="72" height="24" rx="6" fill="#334155"/><text x="258" y="368.32" font-size="12" fill="#e2e8f0" text-anchor="middle">読み込み</text>
+<rect x="300" y="352" width="52" height="24" rx="6" fill="#1f1720" stroke="#7f1d1d" stroke-width="1"/><text x="326" y="368.32" font-size="12" fill="#f87171" font-weight="700" text-anchor="middle">削除</text>
+<rect x="48" y="392" width="438" height="70" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<rect x="58" y="401" width="92" height="51.75" rx="3" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+<circle cx="172" cy="412" r="9" fill="none" stroke="#93c5fd" stroke-width="1.3"/>
+<text x="172" y="416.5" font-size="12" fill="#93c5fd" font-weight="700" text-anchor="middle">3</text>
+<text x="188" y="417" font-size="13" fill="#94a3b8">未保存</text>
+<text x="474" y="417" font-size="12" fill="#94a3b8" text-anchor="end"></text>
+<rect x="164" y="430" width="52" height="24" rx="6" fill="#2563eb"/><text x="190" y="446.32" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">保存</text>
+<rect x="222" y="430" width="72" height="24" rx="6" fill="#334155"/><text x="258" y="446.32" font-size="12" fill="#64748b" text-anchor="middle">読み込み</text>
+<rect x="300" y="430" width="52" height="24" rx="6" fill="#1f1720" stroke="#7f1d1d" stroke-width="1"/><text x="326" y="446.32" font-size="12" fill="#7f4b4b" font-weight="700" text-anchor="middle">削除</text>
+<circle cx="554" cy="103.5" r="5" fill="#2563eb"/><text x="572" y="108" font-size="14" fill="#0f172a" font-weight="700">自動保存</text><text x="572" y="128" font-size="12.5" fill="#475569">1分・2分・5分ごと。前回の自動保存だけを</text><text x="572" y="146" font-size="12.5" fill="#475569">置き換えるので、データは増え続けない</text>
+<circle cx="554" cy="185.5" r="5" fill="#2563eb"/><text x="572" y="190" font-size="14" fill="#0f172a" font-weight="700">手動保存は3枠</text><text x="572" y="210" font-size="12.5" fill="#475569">名前とサムネイルを付けて別々に残せる。</text><text x="572" y="228" font-size="12.5" fill="#475569">使った動画や音声も、まるごと入る</text>
+<circle cx="554" cy="267.5" r="5" fill="#2563eb"/><text x="572" y="272" font-size="14" fill="#0f172a" font-weight="700">読み込むと、続きから</text><text x="572" y="292" font-size="12.5" fill="#475569">素材の並び・音・文字・設定が元に戻る</text>
+<circle cx="554" cy="331.5" r="5" fill="#dc2626"/><text x="572" y="336" font-size="14" fill="#0f172a" font-weight="700">気をつけること</text><text x="572" y="356" font-size="12.5" fill="#475569">保存先はこのブラウザの中だけ。</text><text x="572" y="374" font-size="12.5" fill="#475569">ほかの端末には移らない。ブラウザの</text><text x="572" y="392" font-size="12.5" fill="#475569">データを消すと、保存も消える</text>
+<rect x="540" y="418" width="388" height="66" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="556" y="434" width="56" height="33" rx="3" fill="#0f172a"/>
+<rect x="622" y="434" width="56" height="33" rx="3" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="692" y="447" font-size="13" fill="#0f172a" font-weight="700">黒・白の画像も作れる</text>
+<text x="692" y="466" font-size="12.5" fill="#475569">背景や区切りに使う 1280×720</text>
+</svg>

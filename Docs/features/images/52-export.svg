@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 466" role="img"
+  aria-label="書き出せるもの。完成動画はMP4。キャプションのみは、背景が透明なWebM、黒い背景のMP4、白文字キー用のMP4、SRTやVTTの字幕ファイル。ほかに、現在の画面をPNG画像で保存できる。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="tree-network" data-audit-profile="diagram" data-copy-register="guide">
+<title>書き出せるものは、動画だけではない</title>
+<rect x="0.5" y="0.5" width="959" height="465" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">書き出せるものは、動画だけではない</text><text x="32" y="62" font-size="12.5" fill="#475569">キャプションだけを取り出して、ほかの編集ソフトでも使える</text>
+<rect x="32" y="212" width="120" height="64" rx="12" fill="#fff" stroke="#15803d" stroke-width="1.8"/>
+<g transform="translate(66 220) scale(0.325)"><rect x="0" y="0" width="160" height="90" rx="0" fill="#bfe3f5"/><circle cx="120" cy="21" r="9" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M52 50l8-19 8 19z" fill="#fff"/><path d="M50 51h20l-4 5H54z" fill="#b45309"/></g>
+<text x="92" y="267" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">編集した作品</text>
+<path d="M154 244C200 244 186 106.0 226 106.0" fill="none" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="228" y="88" width="150" height="36" rx="10" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<text x="303" y="111" font-size="13.5" fill="#15803d" font-weight="700" text-anchor="middle">完成動画</text>
+<path d="M380 106.0C410 106.0 400 106 428 106" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="430" y="82" width="498" height="48" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M444 87h30l8 8v30h-38z" fill="#fff" stroke="#15803d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M474 87v8h8" fill="none" stroke="#15803d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="463" y="114" font-size="11" fill="#15803d" font-weight="700" text-anchor="middle">MP4</text>
+<text x="494" y="103" font-size="13.5" fill="#0f172a" font-weight="700">動画（MP4）</text>
+<text x="494" y="121" font-size="12.5" fill="#475569">そのまま投稿・共有。30fps または 60fps</text>
+<path d="M154 244C200 244 186 258.0 226 258.0" fill="none" stroke="#a16207" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="228" y="240" width="150" height="36" rx="10" fill="#fff" stroke="#a16207" stroke-width="1.5"/>
+<text x="303" y="263" font-size="13.5" fill="#a16207" font-weight="700" text-anchor="middle">キャプションのみ</text>
+<path d="M380 258.0C410 258.0 400 174 428 174" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="430" y="150" width="498" height="48" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M444 155h30l8 8v30h-38z" fill="#fff" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M474 155v8h8" fill="none" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="463" y="182" font-size="11" fill="#a16207" font-weight="700" text-anchor="middle">WebM</text>
+<text x="494" y="171" font-size="13.5" fill="#0f172a" font-weight="700">背景が透明な動画</text>
+<text x="494" y="189" font-size="12.5" fill="#475569">ほかの編集ソフトで重ねる</text>
+<path d="M380 258.0C410 258.0 400 230 428 230" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="430" y="206" width="498" height="48" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M444 211h30l8 8v30h-38z" fill="#fff" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M474 211v8h8" fill="none" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="463" y="238" font-size="11" fill="#a16207" font-weight="700" text-anchor="middle">MP4</text>
+<text x="494" y="227" font-size="13.5" fill="#0f172a" font-weight="700">黒い背景の動画</text>
+<text x="494" y="245" font-size="12.5" fill="#475569">透明に対応しないソフト向け</text>
+<path d="M380 258.0C410 258.0 400 286 428 286" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="430" y="262" width="498" height="48" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M444 267h30l8 8v30h-38z" fill="#fff" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M474 267v8h8" fill="none" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="463" y="294" font-size="11" fill="#a16207" font-weight="700" text-anchor="middle">MP4</text>
+<text x="494" y="283" font-size="13.5" fill="#0f172a" font-weight="700">白文字キー用の動画</text>
+<text x="494" y="301" font-size="12.5" fill="#475569">明るさで合成するソフト向け</text>
+<path d="M380 258.0C410 258.0 400 342 428 342" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="430" y="318" width="498" height="48" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M444 323h30l8 8v30h-38z" fill="#fff" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M474 323v8h8" fill="none" stroke="#a16207" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="463" y="350" font-size="11" fill="#a16207" font-weight="700" text-anchor="middle">SRT</text>
+<text x="494" y="339" font-size="13.5" fill="#0f172a" font-weight="700">字幕ファイル（SRT・VTT）</text>
+<text x="494" y="357" font-size="12.5" fill="#475569">動画サイトの字幕として登録</text>
+<path d="M154 244C200 244 186 418.0 226 418.0" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="228" y="400" width="150" height="36" rx="10" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="303" y="423" font-size="13.5" fill="#2563eb" font-weight="700" text-anchor="middle">画像</text>
+<path d="M380 418.0C410 418.0 400 418 428 418" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="430" y="394" width="498" height="48" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M444 399h30l8 8v30h-38z" fill="#fff" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M474 399v8h8" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="463" y="426" font-size="11" fill="#2563eb" font-weight="700" text-anchor="middle">PNG</text>
+<text x="494" y="415" font-size="13.5" fill="#0f172a" font-weight="700">現在の画面（PNG）</text>
+<text x="494" y="433" font-size="12.5" fill="#475569">書き出す動画と同じ大きさ</text>
+</svg>

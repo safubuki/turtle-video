@@ -1,7 +1,7 @@
 /**
  * @file playbackSpeed.ts
  * @description 動画カード再生速度（0.5〜8.0・0.05刻み）の正規化・タイムライン/ソース時刻変換・速度バッジ描画。
- * Docs/specs/2026-08-01_video-playback-speed.md
+ * Docs/specs/clip/2026-08-01_video-playback-speed.md
  */
 import type { MediaItem, SpeedBadgeLabelStyle, VideoPlaybackSpeed } from '../types';
 
