@@ -1,6 +1,6 @@
 {
-  "library": "C:\\git_home\\turtle-skills-neo",
-  "updatedAt": "2026-12-30T03:25:54.680Z",
+  "library": "C:/git_home/turtle-skills-neo",
+  "updatedAt": "2026-12-30T12:28:48.681Z",
   "skills": {
     "app-add-help": {
       "hash": "202f780e5308b92cc5f279ad1bb082fcf8a913e74d5b0709fcf394db69037919"
@@ -28,6 +28,9 @@
     },
     "turtle-video-platform-targeting": {
       "hash": "d8ac7e392014fd46708025b827b9856c5c7ca58325dbf5cc7e6232dddd78136e"
+    },
+    "vector-figure-creator": {
+      "hash": "1566b74a75c49e2c3be0b122783dee0edb29cc864b6754352adf12708dd19c07"
     }
   }
 }
