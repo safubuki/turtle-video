@@ -5,6 +5,7 @@ const checks = [
   { name: 'Unit Tests', command: 'npm', args: ['run', 'test:run'] },
   { name: 'Lint', command: 'npm', args: ['run', 'lint'] },
   { name: 'Build', command: 'npm', args: ['run', 'build'] },
+  { name: 'License Audit', command: 'npm', args: ['run', 'license:audit'] },
 ];
 
 const results = [];

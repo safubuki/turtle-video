@@ -11,7 +11,7 @@ React + TypeScript で構築されており、動画・画像のタイムライ�
 
 ## ライセンス表記とOSS集計
 
-- 対応の経緯、公開者の懸念、リリース時の確認手順は `Docs/guides/2026-09-27_license-compliance-guide.md`、AI の作業ルールと定型監査は `.agents/skills/app-add-license/SKILL.md` を参照する。
+- 対応の経緯、公開者の懸念、リリース時・AI 作業時の確認手順は `Docs/guides/2026-09-27_license-compliance-guide.md` を正本とし、定型的な静的整合性は `npm run license:audit`（`scripts/audit-licenses.mjs`、`npm run quality:gate` にも組み込み済み）で検査する。
 - 2026-09-27: `LICENSE` とソースヘッダーの GPL-3.0-or-later に `package.json`、`package-lock.json`、README の表記を統一。GPLv3の特許条項は第三者特許の非侵害を保証しない旨を README に明記。
 - アプリ内ヘルプの間接依存ライセンス集計は `package-lock.json` の `packages` からルートを除いたエントリを基準とする。同名でも別階層のエントリは個別計上し、依存更新時に再集計する。
 - 2026-09-27: `npm run build` の最後に `scripts/generate-third-party-licenses.mjs` が配布用ソースマップから第三者パッケージを検出し、PWA生成物とCSS/ランタイム生成コードの関連パッケージも含めて `dist/THIRD_PARTY_LICENSES.txt` を生成する。同時に GPL 本文を `dist/LICENSE.txt` へコピーし、アプリ内ヘルプの「ライセンス」から両文書へリンクする。依存更新時は生成件数と原文の有無を確認する。
@@ -78,7 +78,7 @@ turtle-video/
 │       └── stores/          # ストアテスト
 ├── Docs/                    # ドキュメント（索引は Docs/README.md）
 │   ├── spec.md              # 仕様書 & 実装計画
-│   ├── features/            # 機能一覧（図解つき・時点ごと）
+│   ├── features/            # 図で見る機能一覧（継続更新）
 │   ├── specs/ , reports/    # 仕様と調査・修正の記録（clip / caption / audio などの分野別）
 │   ├── review/              # Codex向けPRレビュー基準
 │   └── archive/             # 役目を終えた計画・記録・設定
@@ -249,6 +249,9 @@ npm run test:run    # テスト一回実行
 npm run test:coverage  # カバレッジ確認
 npm run lint        # ESLint
 npm run format      # Prettier
+npm run license:audit        # ライセンス表記・配布告知の静的監査（ビルド後）
+npm run license:audit:source # ビルド前のソース整合性のみ監査
+npm run quality:gate         # test:run → lint → build → license:audit の一括実行
 ```
 
 ## コーディング規約

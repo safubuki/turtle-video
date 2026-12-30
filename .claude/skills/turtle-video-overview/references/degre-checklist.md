@@ -92,14 +92,6 @@ Turtle Video のバグ修正・機能追加で確認するデグレ防止のチ�
 - [ ] `startEngine` / `stopAll` の変更が再生ライフサイクル全体に影響しないか
 - [ ] Canvas 描画の変更がキャプション表示・フェードに影響しないか
 - [ ] オーディオルーティングの変更が通常再生・エクスポート両方で正しいか
-- [ ] クリップ終端で `ended` になった動画に `play()` や `currentTime` 代入をしていないか（0 秒へ巻き戻り、黒や先頭の絵が 1 コマ混入する。13-66 / 13-281 / 13-345）
-- [ ] 動画カードの音を扱う経路（再生・書き出し・解析）を足す・変えるとき、「背景音の除去」を使うカード（`isBgmRemovalActive`）は混ぜ直した音（`getMixedVoiceAudio` / `peekMixedVoiceAudio`）を使っているか（元の `item.file` のままだと BGM が戻る。13-348）
-- [ ] 音声ノード（`sourceNodesRef`）を外す・作り直す経路を足すとき、`releaseLiveAudioEffect` も呼び、音源の行き先が空にならないこと。書き出しへ音源を足すときは `connectExportAudioSource` を通すこと（13-365）
-- [ ] 混ぜ直した音を求めるときは、残す割合の数（`item.bgmKeepRatio`）ではなくカード（`item`）を渡しているか（「時間で変える」の点 `bgmKeepCurve` が無視される。点の時刻は素材の秒なので、トリム・速度・分割で換算し直さない。13-348）
-- [ ] 背景音・人の声の除去の混ぜ直しを変えるとき、声を残す割合 1（人の声の除去を使わない）で従来と同じ音・同じキャッシュのキーのままか。両方を同時に使う・時間で変える・「声を消した音」が無いときの代用も確かめたか（13-350）
-- [ ] 背景音の除去の欄を変えるとき、スマホ幅（767px 以下）の「点のボタン＋選んだ点だけ編集」と PC 幅の「点ごとのスライダー」の両方を確かめたか。グラフのタップでプレビューが動き、スマホで画面が飛ばないか（13-348）
-- [ ] Worker の中や遅延読み込みだけで使う npm 依存を足したとき、`vite.config.ts` の `optimizeDeps.include` に入れたか（入れないと開発サーバーで初回利用時にページが再読み込みされ、読み込んだ素材が消える。13-348）
-- [ ] 素材を描く経路を足す・変えるとき、縦横個別のサイズ（`resolveMediaStretchFactor`）を回転より前に掛けているか（本プレビュー両 flavor・ミニプレビュー・カードサムネイルで同じ順。13-346）
 
 ### 🟠 中リスク（ストア・状態管理の変更）
 
@@ -111,3 +103,14 @@ Turtle Video のバグ修正・機能追加で確認するデグレ防止のチ�
 
 - [ ] レスポンシブ対応を確認したか（モバイル表示）
 - [ ] アクセシビリティ（`disabled` 状態、`title` 属性等）を考慮したか
+
+### 🔀 プラットフォーム境界（`standard` / `apple-safari`）に触れる変更
+
+- [ ] 対象 flavor（`src/flavors/standard/` / `src/flavors/apple-safari/`）と shared 境界を `references/platform-flavors.md` で確認したか
+- [ ] `TurtleVideo.tsx` や共通 UI に `isIosSafari` などの platform 直判定を戻していないか（UI 出し分けは `src/app/appFlavorUi.ts` 経由）
+- [ ] 該当する回帰テスト（`standardFlavorRegression.test.ts` / `appleSafariFlavorRegression.test.ts`）を確認したか
+
+### 📜 依存・静的素材・ライセンス表記の変更
+
+- [ ] `Docs/guides/2026-09-27_license-compliance-guide.md` の第 6 節（GPL・依存集計・配布告知・特許の切り分け）を確認したか
+- [ ] `npm run build` 後に `npm run license:audit` が全件 PASS するか（ビルド前のみなら `npm run license:audit:source`）

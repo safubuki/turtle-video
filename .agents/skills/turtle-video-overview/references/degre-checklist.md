@@ -103,3 +103,14 @@ Turtle Video のバグ修正・機能追加で確認するデグレ防止のチ�
 
 - [ ] レスポンシブ対応を確認したか（モバイル表示）
 - [ ] アクセシビリティ（`disabled` 状態、`title` 属性等）を考慮したか
+
+### 🔀 プラットフォーム境界（`standard` / `apple-safari`）に触れる変更
+
+- [ ] 対象 flavor（`src/flavors/standard/` / `src/flavors/apple-safari/`）と shared 境界を `references/platform-flavors.md` で確認したか
+- [ ] `TurtleVideo.tsx` や共通 UI に `isIosSafari` などの platform 直判定を戻していないか（UI 出し分けは `src/app/appFlavorUi.ts` 経由）
+- [ ] 該当する回帰テスト（`standardFlavorRegression.test.ts` / `appleSafariFlavorRegression.test.ts`）を確認したか
+
+### 📜 依存・静的素材・ライセンス表記の変更
+
+- [ ] `Docs/guides/2026-09-27_license-compliance-guide.md` の第 6 節（GPL・依存集計・配布告知・特許の切り分け）を確認したか
+- [ ] `npm run build` 後に `npm run license:audit` が全件 PASS するか（ビルド前のみなら `npm run license:audit:source`）

@@ -1,14 +1,27 @@
 #!/usr/bin/env node
-// Read-only, deterministic checks for the project's license disclosures.
+// Read-only, deterministic checks for Turtle Video's license disclosures.
+//
+// Contract (migrated from former app-add-license skill):
+// - Options: --project-root PATH | --source-only | --dry-run | --help
+// - Checks:
+//   1. LICENSE GPLv3-or-later notice, package.json / package-lock.json root SPDX, README SPDX
+//   2. package.json build script runs generate-third-party-licenses.mjs, vite.config.ts sourcemap: true
+//   3. package-lock.json entry/license counts & direct/dev dependencies match src/constants/sectionHelp.ts
+//   4. sectionHelp.ts links to LICENSE.txt and THIRD_PARTY_LICENSES.txt
+//   5. (unless --source-only) dist/LICENSE.txt equals LICENSE, and dist/THIRD_PARTY_LICENSES.txt
+//      Packages + Other bundled components equals Declared license sections
+// - Exit codes: 0 when all checks pass (or --help / --dry-run), 1 on failure or invalid args.
+// - Scope: static consistency only; never modifies files or determines legal/patent compliance.
+// - Update this script when sectionHelp format, lockfile schema, build/notice format, sourcemap, or distribution changes.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function usage() {
   return [
-    'Usage: node .agents/skills/app-add-license/scripts/license_audit.mjs [options]',
+    'Usage: node scripts/audit-licenses.mjs [options]',
     '  --project-root PATH  Audit another Turtle Video checkout',
     '  --source-only        Skip generated dist files',
     '  --dry-run            Show checks without reading project files',

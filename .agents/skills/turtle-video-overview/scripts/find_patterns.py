@@ -62,8 +62,13 @@ RISK_RULES = (
     },
     {
         "name": "Mobile / Safari",
-        "terms": ("touch", "swipe", "mobile", "responsive", "playsinline", "safari", "iphone", "ipad", "android", "スマホ"),
-        "check": "スワイプ誤操作防止・モバイル表示・playsInline・flavor 境界（turtle-video-platform-targeting）を確認する",
+        "terms": ("touch", "swipe", "mobile", "responsive", "playsinline", "safari", "iphone", "ipad", "android", "スマホ", "flavor", "standard", "apple-safari"),
+        "check": "スワイプ誤操作防止・モバイル表示・playsInline・flavor 境界（references/platform-flavors.md：`standard` / `apple-safari`・`appFlavorUi.ts`）を確認する",
+    },
+    {
+        "name": "License / third-party notices",
+        "terms": ("license", "licence", "gpl", "package.json", "package-lock", "third_party", "third-party", "ライセンス", "特許", "依存", "oss", "第三者告知"),
+        "check": "Docs/guides/2026-09-27_license-compliance-guide.md（第6節）を確認し、npm run license:audit（ビルド前は license:audit:source）を実行する",
     },
 )
 
@@ -157,10 +162,16 @@ def collect_snippets(terms: list[str], max_snippets: int, max_chars: int) -> lis
     return snippets[:max_snippets]
 
 
-def detect_risk_checks(request: str, snippets: list[Snippet]) -> list[str]:
-    """Return guard checks for risk areas named by the request or the snippets."""
+def detect_risk_checks(request: str, snippets: list[Snippet], paths: Iterable[str] = ()) -> list[str]:
+    """Return guard checks for risk areas named by the request, paths, or snippets."""
 
-    haystack = " ".join([request.lower(), *(snippet.text.lower() for snippet in snippets)])
+    haystack = " ".join(
+        [
+            request.lower(),
+            *(path.lower() for path in paths),
+            *(snippet.text.lower() for snippet in snippets),
+        ]
+    )
     return [
         f"{rule['name']}: {rule['check']}"
         for rule in RISK_RULES
@@ -180,12 +191,12 @@ def package_commands(project_root: Path) -> list[str]:
         return []
     if not isinstance(scripts, dict):
         return []
-    preferred = ("test:run", "test", "typecheck", "lint", "build")
+    preferred = ("test:run", "test", "typecheck", "lint", "build", "license:audit", "quality:gate")
     commands = [f"npm run {name}" for name in preferred if name in scripts]
     commands.extend(
         f"npm run {name}"
         for name in sorted(scripts)
-        if name not in preferred and any(key in name for key in ("test", "build", "type", "lint"))
+        if name not in preferred and any(key in name for key in ("test", "build", "type", "lint", "audit"))
     )
     return commands
 
@@ -237,7 +248,7 @@ def build_report(args: argparse.Namespace) -> dict:
         "request": args.request or "",
         "request_terms": terms,
         "snippets": [asdict(snippet) for snippet in snippets],
-        "risk_checks": detect_risk_checks(args.request or "", snippets),
+        "risk_checks": detect_risk_checks(args.request or "", snippets, hinted),
         "verification_commands": package_commands(project_root),
     }
 

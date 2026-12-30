@@ -215,7 +215,6 @@ npm run test:coverage
 - `release-version-manager`
 - `skills-sync-guard`
 - `turtle-video-overview`
-- `turtle-video-platform-targeting`
 
 ## 技術スタック
 

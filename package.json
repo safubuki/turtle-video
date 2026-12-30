@@ -14,6 +14,8 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "quality:gate": "node scripts/quality-gate.mjs",
+    "license:audit": "node scripts/audit-licenses.mjs",
+    "license:audit:source": "node scripts/audit-licenses.mjs --source-only",
     "issue:create": "node scripts/create-github-issue.mjs",
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:sync:windows": "powershell -ExecutionPolicy Bypass -File ./scripts/sync-skills.ps1",

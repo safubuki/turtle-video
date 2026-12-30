@@ -1,6 +1,6 @@
 ---
 name: turtle-video-overview
-description: Turtle Video プロジェクトの全体像（技術スタック・機能・構成・状態管理）と、過去の不具合対策・実装パターン・デグレ注意点を参照するスキル。Turtle Video のコードを修正・機能追加するときは、scripts/find_patterns.py で関連する過去の対策だけを抜き出してからデグレ防止チェックを行い、対応内容を再発防止の記録として追記する（旧 bugfix-guard を統合）。「Turtle Video の概要」「このプロジェクトの全体像」「技術スタック」「機能一覧」「アーキテクチャ」「実装で気をつけること」「デグレ防止」「過去の対策を確認」「バグ修正」「機能追加」「project overview」などで発火。
+description: Turtle Video プロジェクトの全体像（技術スタック・機能・構成・状態管理）、プラットフォーム分離（standard / apple-safari の flavor 境界）、ライセンス・第三者告知・特許指摘の確認手順、および過去の不具合対策・実装パターン・デグレ注意点を参照するスキル。コード修正・機能追加・Android/PC 向けや iPhone/Safari 向け対応・依存やライセンス変更時は scripts/find_patterns.py で関連対策を抜き出してからデグレ防止チェックを行い、対応内容を記録する（旧 bugfix-guard / platform-targeting / app-add-license 導線を統合）。「Turtle Video の概要」「全体像」「技術スタック」「機能一覧」「アーキテクチャ」「デグレ防止」「バグ修正」「機能追加」「Android向け」「iPhone向け」「Safari向け」「flavor」「ライセンス対応」「OSS表示」「第三者ライセンス」「特許」「特許の指摘」などで発火。
 ---
 
 # Turtle Video Overview
@@ -11,12 +11,13 @@ description: Turtle Video プロジェクトの全体像（技術スタック・
 
 > 🐢 **Turtle Video Overview を読み込みました** — 関連する過去の対策を抜き出してから作業します。
 
-## 使い方は 2 通り
+## 使い方は 3 通り
 
 | 目的 | やること |
 |---|---|
 | プロジェクトを知りたい（概要・構成・技術スタック） | `references/project-details.md` を読んで答える |
-| コードを修正・機能追加する | 下の「変更時の手順」に従う |
+| コードを修正・機能追加する（Android/PC・iPhone/Safari の flavor 別対応含む） | 下の「変更時の手順」に従う（flavor 境界は `references/platform-flavors.md` を参照） |
+| 依存更新・静的素材追加・ライセンス表記・第三者告知・特許の指摘に対応する | `Docs/guides/2026-09-27_license-compliance-guide.md` の第 6 節に従い、`npm run license:audit`（ビルド前のみなら `npm run license:audit:source`）で整合性を確認する |
 
 > ⚠️ `references/implementation-patterns.md` は約 800KB・330 件以上の対策を含む。**丸ごと読まない。** 必ず `scripts/find_patterns.py` か検索で該当箇所だけを読む。
 
@@ -32,7 +33,8 @@ python .agents/skills/turtle-video-overview/scripts/find_patterns.py --request "
 
 - 出力の `file:line` の範囲だけを読む。一致が少なければ機能名・ファイル名を `--path` に足して再実行する
 - 出力の「デグレ確認」と [references/degre-checklist.md](references/degre-checklist.md) の該当節を確認する
-- iPhone/iPad Safari と Android/PC で挙動が分かれる変更は `turtle-video-platform-targeting` で flavor を決めてから触る
+- Android/PC（`standard`）と iPhone/iPad Safari（`apple-safari`）で挙動が分かれる変更は [references/platform-flavors.md](references/platform-flavors.md) で対象 flavor と境界を決めてから触る（shared へ platform 直判定を戻さない）
+- 依存追加・更新、静的素材追加、ビルド/配布変更、ライセンス・特許対応では `Docs/guides/2026-09-27_license-compliance-guide.md` の第 6 節に従い、`npm run license:audit`（ビルド前のみなら `npm run license:audit:source`）で整合性を確認する
 
 確認結果はユーザーへ短く伝える（関連する既存対策 / 競合リスク / 注意点）。
 
@@ -48,7 +50,7 @@ python .agents/skills/turtle-video-overview/scripts/find_patterns.py --request "
 
 ### Step 3: 検証する
 
-スクリプトが出した検証コマンド（通常は `npm run test:run` → `npm run build`）を実行する。失敗したら修正を見直し、過去の対策を壊していないか Step 1 の箇所と照合する。
+スクリプトが出した検証コマンド（通常は `npm run test:run` → `npm run build`、または `npm run quality:gate`）を実行する。flavor 境界を触った場合は `standardFlavorRegression.test.ts` / `appleSafariFlavorRegression.test.ts`、依存・ライセンス表記を触った場合は `npm run license:audit` も確認する。失敗したら修正を見直し、過去の対策を壊していないか Step 1 の箇所と照合する。
 
 ### Step 4: 対応を記録する
 
@@ -71,18 +73,18 @@ python .agents/skills/turtle-video-overview/scripts/find_patterns.py --request "
 
 ### Step 5: 報告する
 
-変更ファイルと内容、テスト・ビルド結果、追記した記録の場所を短くまとめる。
+変更ファイルと内容、テスト・ビルド結果、追記した記録の場所を短くまとめる。flavor 境界に関わる変更では対象 flavor・shared 波及有無・実機確認の要否を、ライセンス・特許対応では確認済み範囲・未確認範囲・特許非侵害は未判断である旨を分けて明記する。
 
 ## リファレンス
 
 - [references/project-details.md](references/project-details.md) — 技術スタック、ディレクトリ構成、機能一覧、状態管理、型定義、開発コマンド、コーディング規約
+- [references/platform-flavors.md](references/platform-flavors.md) — `standard` / `apple-safari` の flavor 振り分け、境界ファイル、回帰確認チェックリスト
 - [references/implementation-patterns.md](references/implementation-patterns.md) — 実装パターンと過去の対策（巨大。検索して読む）
 - [references/degre-checklist.md](references/degre-checklist.md) — デグレ防止チェックリスト
 - [scripts/find_patterns.py](scripts/find_patterns.py) — 依頼に関係する対策の抽出（読み取り専用・標準ライブラリのみ・Python 3.10+）
 
 ### 個別の調査記録
 
-- [references/export-frame-interpolation-2026-12-04.md](references/export-frame-interpolation-2026-12-04.md) — 60fps 書き出しのフレーム補間（動き補償・崩れ対策の設計、輪郭のブロック状の劣化対策、合成映像・ユーザー出力・実アプリでの検証値、試して不採用にした案）
 - [references/export-recovery-2026-07-20.md](references/export-recovery-2026-07-20.md) — フルHD/HD/自動モード導入後のエクスポート復旧（解像度検証緩和・ハング対策ウォッチドッグ・秒数表示・音漏れ）
 - [references/export-video-backpressure-postmortem-2026-07-27.md](references/export-video-backpressure-postmortem-2026-07-27.md) — 動画 export の早送り・後半黒画面の真因と backpressure 同期
 - [references/export-speed-video-wall-dilation-postmortem-2026-08-01.md](references/export-speed-video-wall-dilation-postmortem-2026-08-01.md) — 倍速 export の途中切れ／静止画化と wall dilation
