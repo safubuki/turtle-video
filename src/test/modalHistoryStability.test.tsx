@@ -37,6 +37,7 @@ const updateStoreState = {
   isApplyingUpdate: false,
   pendingUpdateCheckAfterRegister: false,
   updateServiceWorker: vi.fn(),
+  setPromptSuppressed: vi.fn(),
   setNeedRefresh: vi.fn(),
   setOfflineReady: vi.fn(),
   setRegistration: vi.fn(),

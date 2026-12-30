@@ -20,6 +20,7 @@ const updateStoreState = {
   isApplyingUpdate: false,
   pendingUpdateCheckAfterRegister: false,
   updateServiceWorker: vi.fn(),
+  setPromptSuppressed: vi.fn(),
   setNeedRefresh: vi.fn(),
   setOfflineReady: vi.fn(),
   setRegistration: vi.fn(),
@@ -208,7 +209,7 @@ describe('modal backdrop behavior', () => {
     fireEvent.click(screen.getByRole('button', { name: '更新を確認' }));
 
     await waitFor(() => {
-      expect(uiStoreState.showToast).toHaveBeenCalledWith('更新がありませんでした');
+      expect(screen.getByTestId('update-check-result')).toHaveTextContent('最新の状態です。');
     });
   });
 

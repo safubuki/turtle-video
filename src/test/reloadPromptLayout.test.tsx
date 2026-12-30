@@ -65,11 +65,11 @@ describe('ReloadPrompt layout', () => {
     expect(wrapper.style.maxWidth).toBe('none');
   });
 
-  it('iOS Safari 以外では既存の右下レイアウトを維持する', () => {
+  it('iOS Safari 以外では右下に出し、狭い画面でも左へはみ出さない', () => {
     const { container } = render(<ReloadPrompt />);
     const wrapper = container.firstChild as HTMLElement;
 
-    expect(wrapper).toHaveClass('right-4', 'w-full', 'max-w-sm');
+    expect(wrapper).toHaveClass('right-4', 'w-full', 'max-w-[min(24rem,calc(100vw-2rem))]');
     expect(wrapper.style.left).toBe('');
     expect(wrapper.style.width).toBe('');
   });

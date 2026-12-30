@@ -1,8 +1,15 @@
 import { create } from 'zustand';
 
-export type UpdateCheckResult = 'update-found' | 'up-to-date' | 'unavailable' | 'error';
+/**
+ * 更新の確認結果。preparing は「新しい版は見つかったが、まだ読み込み中」
+ * （終わると ReloadPrompt が知らせる）。
+ */
+export type UpdateCheckResult = 'update-found' | 'preparing' | 'up-to-date' | 'unavailable' | 'error';
 
-const UPDATE_CHECK_TIMEOUT_MS = 4000;
+/** 新しい版が見つからないと判断するまでの待ち時間（見つかると、ほぼ同時に installing が入る） */
+const UPDATE_DISCOVERY_TIMEOUT_MS = 1500;
+/** 見つかった新しい版の読み込みを、確認中のまま待つ時間 */
+const UPDATE_INSTALL_TIMEOUT_MS = 8000;
 const UPDATE_APPLY_RESET_MS = 3000;
 
 const clearedUpdateSignals = {
@@ -15,57 +22,43 @@ const clearedUpdateSignals = {
 
 const noopUpdateServiceWorker = async () => {};
 
-function waitForServiceWorkerUpdate(registration: ServiceWorkerRegistration): Promise<boolean> {
+/** 前回までに登録済みの Service Worker。起動直後は、このページでの登録が終わる前でもこれで確認できる */
+async function findExistingRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null;
+  return await navigator.serviceWorker.getRegistration().catch(() => undefined) ?? null;
+}
+
+function waitForServiceWorkerUpdate(registration: ServiceWorkerRegistration): Promise<UpdateCheckResult> {
   return new Promise((resolve) => {
-    if (registration.waiting) {
-      resolve(true);
-      return;
+    let installingWorker: ServiceWorker | null = null;
+    let timeoutId: number | undefined;
+
+    const finalize = (result: UpdateCheckResult) => {
+      window.clearTimeout(timeoutId);
+      registration.removeEventListener('updatefound', bindInstallingWorker);
+      installingWorker?.removeEventListener('statechange', handleStateChange);
+      resolve(registration.waiting ? 'update-found' : result);
+    };
+
+    function handleStateChange() {
+      if (installingWorker?.state === 'installed') finalize('update-found');
+      else if (installingWorker?.state === 'activated') finalize('up-to-date');
+      // 読み込みに失敗した（通信が途切れたなど）
+      else if (installingWorker?.state === 'redundant') finalize('error');
     }
 
-    let installingWorker: ServiceWorker | null = registration.installing;
-    let settled = false;
-    let timeoutId: number | null = null;
+    function bindInstallingWorker() {
+      if (!registration.installing || registration.installing === installingWorker) return;
+      installingWorker?.removeEventListener('statechange', handleStateChange);
+      installingWorker = registration.installing;
+      installingWorker.addEventListener('statechange', handleStateChange);
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => finalize('preparing'), UPDATE_INSTALL_TIMEOUT_MS);
+    }
 
-    const finalize = (hasUpdate: boolean) => {
-      if (settled) return;
-      settled = true;
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId);
-      }
-      registration.removeEventListener('updatefound', handleUpdateFound);
-      if (installingWorker) {
-        installingWorker.removeEventListener('statechange', handleStateChange);
-      }
-      resolve(hasUpdate || Boolean(registration.waiting));
-    };
-
-    const handleStateChange = () => {
-      if (!installingWorker) {
-        finalize(Boolean(registration.waiting));
-        return;
-      }
-      if (installingWorker.state === 'installed' || installingWorker.state === 'activated' || installingWorker.state === 'redundant') {
-        finalize(Boolean(registration.waiting));
-      }
-    };
-
-    const bindInstallingWorker = (worker: ServiceWorker | null) => {
-      if (installingWorker) {
-        installingWorker.removeEventListener('statechange', handleStateChange);
-      }
-      installingWorker = worker;
-      if (installingWorker) {
-        installingWorker.addEventListener('statechange', handleStateChange);
-      }
-    };
-
-    const handleUpdateFound = () => {
-      bindInstallingWorker(registration.installing);
-    };
-
-    registration.addEventListener('updatefound', handleUpdateFound);
-    bindInstallingWorker(registration.installing);
-    timeoutId = window.setTimeout(() => finalize(Boolean(registration.waiting)), UPDATE_CHECK_TIMEOUT_MS);
+    registration.addEventListener('updatefound', bindInstallingWorker);
+    timeoutId = window.setTimeout(() => finalize('up-to-date'), UPDATE_DISCOVERY_TIMEOUT_MS);
+    bindInstallingWorker();
   });
 }
 
@@ -76,8 +69,11 @@ interface UpdateState {
     isCheckingForUpdate: boolean;
     pendingUpdateCheckAfterRegister: boolean;
   isApplyingUpdate: boolean;
+    /** 設定画面を開いている間 true。メイン画面の案内（ReloadPrompt）を出さない */
+    isPromptSuppressed: boolean;
     updateServiceWorker: (reloadPage?: boolean) => Promise<void>;
   updateServiceWorkerImpl: (reloadPage?: boolean) => Promise<void>;
+    setPromptSuppressed: (value: boolean) => void;
     setNeedRefresh: (value: boolean) => void;
     setOfflineReady: (value: boolean) => void;
     setRegistration: (registration: ServiceWorkerRegistration | undefined) => void;
@@ -95,6 +91,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     isCheckingForUpdate: false,
     pendingUpdateCheckAfterRegister: false,
   isApplyingUpdate: false,
+  isPromptSuppressed: false,
   updateServiceWorkerImpl: noopUpdateServiceWorker,
   updateServiceWorker: async (reloadPage = true) => {
     const { isApplyingUpdate, updateServiceWorkerImpl } = get();
@@ -115,26 +112,23 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       throw error;
     }
   },
+    setPromptSuppressed: (value) => set({ isPromptSuppressed: value }),
     setNeedRefresh: (value) => set({ needRefresh: value }),
     setOfflineReady: (value) => set({ offlineReady: value }),
     setRegistration: (registration) => set({ registration: registration ?? null }),
     checkForUpdate: async () => {
-        const registration = get().registration;
+        set({ isCheckingForUpdate: true });
+        const registration = get().registration ?? await findExistingRegistration();
         if (!registration) {
             set({ isCheckingForUpdate: false });
             return 'unavailable';
         }
 
-        set({ isCheckingForUpdate: true });
         try {
             await registration.update();
-            const hasUpdate = registration.waiting ? true : await waitForServiceWorkerUpdate(registration);
-            if (hasUpdate) {
-                set({ needRefresh: true, isCheckingForUpdate: false });
-                return 'update-found';
-            }
-            set({ isCheckingForUpdate: false });
-            return 'up-to-date';
+            const result = registration.waiting ? 'update-found' : await waitForServiceWorkerUpdate(registration);
+            set({ isCheckingForUpdate: false, ...(result === 'update-found' ? { needRefresh: true } : {}) });
+            return result;
         } catch (error) {
             console.error('Update check failed:', error);
             set({ isCheckingForUpdate: false });

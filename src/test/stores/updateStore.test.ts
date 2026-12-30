@@ -45,6 +45,20 @@ describe('updateStore', () => {
     expect(useUpdateStore.getState().needRefresh).toBe(true);
   });
 
+  it('ページの登録が終わる前でも、登録済みのものがあれば確認できる。無ければ確認できないと返す', async () => {
+    const getRegistration = vi.fn().mockResolvedValueOnce(createRegistration({} as ServiceWorker)).mockResolvedValueOnce(undefined);
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration } });
+    try {
+      expect(await useUpdateStore.getState().checkForUpdate()).toBe('update-found');
+      expect(await useUpdateStore.getState().checkForUpdate()).toBe('unavailable');
+      vi.stubGlobal('navigator', {});
+      expect(await useUpdateStore.getState().checkForUpdate()).toBe('unavailable');
+      expect(useUpdateStore.getState().isCheckingForUpdate).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('更新が無ければ最新扱いにする', async () => {
     const registration = createRegistration();
     useUpdateStore.getState().setRegistration(registration as ServiceWorkerRegistration);
@@ -55,6 +69,51 @@ describe('updateStore', () => {
 
     expect(result).toBe('up-to-date');
     expect(useUpdateStore.getState().needRefresh).toBe(false);
+  });
+
+  describe('新しい版の読み込み中', () => {
+    /** 読み込み中の Service Worker と、それが見つかった状態の registration */
+    function createInstalling() {
+      const worker = Object.assign(new EventTarget(), { state: 'installing' });
+      const registration = createRegistration();
+      const mutable = registration as { waiting: unknown; installing: unknown };
+      mutable.installing = worker;
+      useUpdateStore.getState().setRegistration(registration as ServiceWorkerRegistration);
+      const moveTo = (state: string) => {
+        worker.state = state;
+        mutable.installing = null;
+        if (state === 'installed') mutable.waiting = worker;
+        worker.dispatchEvent(new Event('statechange'));
+      };
+      return { moveTo };
+    }
+
+    it('読み込みが終われば更新ありを返す', async () => {
+      const { moveTo } = createInstalling();
+      const pending = useUpdateStore.getState().checkForUpdate();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(useUpdateStore.getState().isCheckingForUpdate).toBe(true);
+      moveTo('installed');
+      expect(await pending).toBe('update-found');
+      expect(useUpdateStore.getState().needRefresh).toBe(true);
+    });
+
+    it('回線が遅くて終わらないときは「更新なし」にせず、準備中を返す', async () => {
+      createInstalling();
+      const pending = useUpdateStore.getState().checkForUpdate();
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(await pending).toBe('preparing');
+      expect(useUpdateStore.getState().needRefresh).toBe(false);
+      expect(useUpdateStore.getState().isCheckingForUpdate).toBe(false);
+    });
+
+    it('読み込みに失敗したら「更新なし」にせず、エラーを返す', async () => {
+      const { moveTo } = createInstalling();
+      const pending = useUpdateStore.getState().checkForUpdate();
+      await vi.advanceTimersByTimeAsync(100);
+      moveTo('redundant');
+      expect(await pending).toBe('error');
+    });
   });
 
   it('更新適用は多重実行されず、適用開始時に更新通知を閉じる', async () => {

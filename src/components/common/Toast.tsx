@@ -22,8 +22,12 @@ const Toast: React.FC<ToastProps> = ({ message, onClose }) => {
   if (!message) return null;
 
   return (
-    <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-green-600 text-white px-4 py-2 rounded-lg shadow-xl z-200 flex items-center gap-2 animate-bounce">
-      <CheckCircle className="w-4 h-4" />
+    // スクロール位置や、開いている設定画面・ダイアログに関係なく見えるようにする
+    <div
+      role="status"
+      className="fixed top-4 left-1/2 w-max max-w-[calc(100vw-2rem)] transform -translate-x-1/2 bg-green-600 text-white px-4 py-2 rounded-lg shadow-xl z-[450] flex items-center gap-2 animate-bounce"
+    >
+      <CheckCircle className="w-4 h-4 shrink-0" />
       <span className="text-sm font-bold">{message}</span>
     </div>
   );

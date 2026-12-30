@@ -33,9 +33,8 @@ import {
   useMediaStore,
   useOverlayStore,
 } from '../../stores';
-import { useUIStore } from '../../stores/uiStore';
 import { useOfflineModeStore } from '../../stores/offlineModeStore';
-import { useUpdateStore } from '../../stores/updateStore';
+import { useUpdateStore, type UpdateCheckResult } from '../../stores/updateStore';
 import { useCanvasStore, type ExportQuality } from '../../stores/canvasStore';
 import type { LogEntry } from '../../stores';
 import StableLabel from '../common/StableLabel';
@@ -132,7 +131,22 @@ const SETTINGS_ON_BUTTON_ACTIVE = 'border-amber-400/80 bg-amber-500 text-black h
 const SETTINGS_TOGGLE_BUTTON_INACTIVE =
   'border-gray-700 bg-gray-900 text-gray-300 hover:bg-gray-800';
 const SETTINGS_ACTION_BUTTON =
-  'flex min-h-[42px] w-full max-w-[calc(50%-0.25rem)] items-center justify-center rounded-lg border border-blue-500/80 bg-blue-600 px-4 py-2.5 text-sm md:text-[15px] font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:border-gray-700 disabled:bg-gray-800 disabled:text-gray-400';
+  'flex min-h-[42px] w-full items-center justify-center rounded-lg border border-blue-500/80 bg-blue-600 px-4 py-2.5 text-sm md:text-[15px] font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:border-gray-700 disabled:bg-gray-800 disabled:text-gray-400';
+
+/** 「更新を確認」の結果。どの結果でも、押したボタンのすぐ上に必ず出す */
+const UPDATE_CHECK_MESSAGES: Record<UpdateCheckResult, { text: string; className: string }> = {
+  'up-to-date': { text: '最新の状態です。', className: 'text-green-300' },
+  'update-found': { text: '新しいバージョンがあります。「更新する」を押すと切り替わります。', className: 'text-blue-300' },
+  preparing: { text: '新しいバージョンを読み込んでいます。終わるとお知らせします。', className: 'text-blue-300' },
+  unavailable: {
+    text: '確認できませんでした。ページを再読み込みしてから、もう一度お試しください。',
+    className: 'text-amber-300',
+  },
+  error: {
+    text: '確認できませんでした。通信の状態を確かめて、もう一度お試しください。',
+    className: 'text-amber-300',
+  },
+};
 
 /**
  * APIキーをlocalStorageから取得
@@ -256,7 +270,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
   const clearLogs = useLogStore((s) => s.clearLogs);
   const clearErrorFlag = useLogStore((s) => s.clearErrorFlag);
   const exportLogs = useLogStore((s) => s.exportLogs);
-  const showToast = useUIStore((s) => s.showToast);
   const offlineMode = useOfflineModeStore((s) => s.offlineMode);
   const setOfflineMode = useOfflineModeStore((s) => s.setOfflineMode);
   // 動画の出力設定（書き出し解像度・出力中のミニプレビュー表示）
@@ -269,6 +282,22 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
   const checkForUpdate = useUpdateStore((s) => s.checkForUpdate);
   const clearUpdateSignals = useUpdateStore((s) => s.clearUpdateSignals);
   const isCheckingForUpdate = useUpdateStore((s) => s.isCheckingForUpdate);
+  const needRefresh = useUpdateStore((s) => s.needRefresh);
+  const [updateCheckNotice, setUpdateCheckNotice] = useState<{ result: UpdateCheckResult; checkedAt: string } | null>(null);
+  // 読み込みが終わったら、「読み込んでいます」のまま残さず「あります」に替える
+  const updateCheckResult = updateCheckNotice?.result === 'preparing' && needRefresh
+    ? 'update-found'
+    : updateCheckNotice?.result;
+  const isApplyingUpdate = useUpdateStore((s) => s.isApplyingUpdate);
+  const updateServiceWorker = useUpdateStore((s) => s.updateServiceWorker);
+  const setPromptSuppressed = useUpdateStore((s) => s.setPromptSuppressed);
+
+  // 設定画面では、更新の案内を「ソフトウェア更新」の欄 1 か所にまとめる（自動の案内は閉じてから出す）
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    setPromptSuppressed(true);
+    return () => setPromptSuppressed(false);
+  }, [isOpen, setPromptSuppressed]);
   const registration = useUpdateStore((s) => s.registration);
   const queueUpdateCheckAfterRegister = useUpdateStore((s) => s.queueUpdateCheckAfterRegister);
   const flavorBadge = getAppFlavorBadge(appFlavor);
@@ -276,6 +305,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
 
   useEffect(() => {
     if (isOpen) {
+      setUpdateCheckNotice(null);
       setApiKey(getStoredApiKey());
       setSaved(false);
       setShowKey(false);
@@ -460,10 +490,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
 
   const handleManualUpdateCheck = async () => {
     if (offlineMode) return;
+    setUpdateCheckNotice(null);
     const result = await checkForUpdate();
-    if (result === 'up-to-date') {
-      showToast('更新がありませんでした');
-    }
+    const checkedAt = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+    setUpdateCheckNotice({ result, checkedAt });
   };
 
   const maskApiKey = (key: string): string => {
@@ -719,7 +749,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                     から選べます。境界診断を選んだ場合は、プレビューを停止して再生し直すと反映されます。
                   </li>
                   <li>
-                    「ソフトウェア更新を確認」で手動確認できます。オフラインモード中はこのボタンを使用できません。
+                    「ソフトウェア更新」の「更新を確認」で、新しいバージョンがあるかを調べられます。見つかると「更新する」が押せるようになります。オフラインモード中は使用できません。
                   </li>
                   <li>ログタブでは実行ログ確認、コピー、JSON出力、クリアができます。「設定」ボタンでは、不具合の解析に使う設定（クリップの並び・トリム・再生速度・トランジション・音声の配置など、画面に表示されている値だけ）を保存できます。キャプション本文やナレーション原稿は含みません。</li>
                 </ol>
@@ -1065,14 +1095,26 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
               <div className="bg-gray-800 rounded-xl p-4 md:p-5 space-y-3">
                 <div className="space-y-1">
                   <div className="text-sm md:text-base font-bold text-white">ソフトウェア更新</div>
-                  <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
-                    新しいバージョンが公開されているか確認します。
+                  {/* 結果は説明文と入れ替える。ボタンが動かず、下に「更新」の帯が出ても隠れない */}
+                  <p
+                    role="status"
+                    data-testid="update-check-result"
+                    className={`text-xs md:text-sm leading-relaxed ${
+                      updateCheckResult ? UPDATE_CHECK_MESSAGES[updateCheckResult].className : 'text-gray-300'
+                    }`}
+                  >
+                    <StableLabel wrap reserve={[`${UPDATE_CHECK_MESSAGES.unavailable.text}（00:00 確認）`]}>
+                      {updateCheckResult
+                        ? `${UPDATE_CHECK_MESSAGES[updateCheckResult].text}（${updateCheckNotice?.checkedAt} 確認）`
+                        : '新しいバージョンが公開されているか確認します。'}
+                    </StableLabel>
                   </p>
                 </div>
-                <div className="flex justify-center">
+                {/* 「更新する」は使えないときも薄く出しておき、見つかっても押したボタンを動かさない */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={handleManualUpdateCheck}
-                    disabled={isCheckingForUpdate || offlineMode}
+                    disabled={isCheckingForUpdate || isApplyingUpdate || offlineMode}
                     className={SETTINGS_ACTION_BUTTON}
                   >
                     {isCheckingForUpdate ? (
@@ -1083,6 +1125,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                     ) : (
                       '更新を確認'
                     )}
+                  </button>
+                  <button
+                    onClick={() => void updateServiceWorker(true)}
+                    disabled={updateCheckResult !== 'update-found' || isApplyingUpdate || offlineMode}
+                    className={SETTINGS_ACTION_BUTTON}
+                  >
+                    {isApplyingUpdate ? '更新中...' : '更新する'}
                   </button>
                 </div>
               </div>
@@ -1199,39 +1248,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
           ) : null}
         </div>
 
-        {/* バージョン情報 & 更新確認 */}
+        {/* バージョン情報 */}
         <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:pb-3 border-t border-gray-700 pt-3 shrink-0 flex flex-col items-center gap-2">
           <span className="text-xs md:text-sm text-gray-400">タートルビデオ v{APP_VERSION}</span>
-          <UpdateStatus />
         </div>
       </div>
-    </div>
-  );
-};
-
-const UpdateStatus: React.FC = () => {
-  const needRefresh = useUpdateStore((s) => s.needRefresh);
-  const isApplyingUpdate = useUpdateStore((s) => s.isApplyingUpdate);
-  const updateServiceWorker = useUpdateStore((s) => s.updateServiceWorker);
-  const offlineMode = useOfflineModeStore((s) => s.offlineMode);
-
-  if (offlineMode || (!needRefresh && !isApplyingUpdate)) return null;
-
-  return (
-    <div className="w-full bg-blue-500/10 border border-blue-500/30 rounded-lg p-2 flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2 text-blue-400">
-        <RefreshCw className="w-4 h-4 animate-spin-slow" />
-        <span className="text-xs font-bold">
-          {isApplyingUpdate ? '更新を適用中です' : '新しいバージョンがあります'}
-        </span>
-      </div>
-      <button
-        onClick={() => void updateServiceWorker(true)}
-        disabled={isApplyingUpdate}
-        className="bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900/60 disabled:text-blue-200/70 text-white px-3 py-1.5 rounded text-xs font-bold transition"
-      >
-        <StableLabel reserve={['更新中...']} className="text-center">{isApplyingUpdate ? '更新中...' : '更新'}</StableLabel>
-      </button>
     </div>
   );
 };

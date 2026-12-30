@@ -9,6 +9,7 @@ const ReloadPromptInner: React.FC = () => {
     const { isIosSafari } = usePlatformCapabilities();
     const storeNeedRefresh = useUpdateStore((state) => state.needRefresh);
     const isApplyingUpdate = useUpdateStore((state) => state.isApplyingUpdate);
+    const isPromptSuppressed = useUpdateStore((state) => state.isPromptSuppressed);
     const registration = useUpdateStore((state) => state.registration);
     const updateServiceWorker = useUpdateStore((state) => state.updateServiceWorker);
     const setNeedRefresh = useUpdateStore((state) => state.setNeedRefresh);
@@ -72,11 +73,12 @@ const ReloadPromptInner: React.FC = () => {
         }
         : undefined;
 
-    if (!storeNeedRefresh && !isApplyingUpdate) return null;
+    // 設定画面では「ソフトウェア更新」の欄だけで知らせる。閉じれば、メイン画面でここに出る
+    if (isPromptSuppressed || (!storeNeedRefresh && !isApplyingUpdate)) return null;
 
     return (
         <div
-            className="fixed bottom-4 right-4 z-[400] flex flex-col gap-2 w-full max-w-sm"
+            className="fixed bottom-4 right-4 z-[400] flex flex-col gap-2 w-full max-w-[min(24rem,calc(100vw-2rem))]"
             style={promptContainerStyle}
         >
             {(storeNeedRefresh || isApplyingUpdate) && (
