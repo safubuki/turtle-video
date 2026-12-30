@@ -1,3 +1,4 @@
+import { useAudioStore } from '../stores/audioStore';
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MutableRefObject } from 'react';
@@ -1682,13 +1683,17 @@ describe('standard preview engine', () => {
       suspend: vi.fn().mockResolvedValue(undefined),
     }) as unknown as AudioContext;
 
-    const setup = (bgmElement: ReturnType<typeof createMockAudioElement>, gain: GainNode) => {
+    const setup = (
+      bgmElement: ReturnType<typeof createMockAudioElement>,
+      gain: GainNode,
+      clip: Partial<NarrationClip> = {},
+    ) => {
       const mediaItem = createVideoItem({ id: 'video-1', duration: 10, trimStart: 0, trimEnd: 10 });
       const videoElement = createMockVideoElement();
       videoElement.readyState = 2;
       videoElement.seeking = false;
       return setupRenderFrameHarness({
-        narrations: [createBgmClip()],
+        narrations: [{ ...createBgmClip(), ...clip }],
         mediaItems: [mediaItem],
         mediaElements: {
           [mediaItem.id]: videoElement as unknown as HTMLVideoElement,
@@ -1760,6 +1765,27 @@ describe('standard preview engine', () => {
       hook.result.current.renderFrame(1, true, false);
 
       expect(bgmElement.currentTime).toBe(0);
+    });
+
+    it('響く音声エフェクトを使うときだけ、区間が終わったあとも響きの音量を残して下げていく', () => {
+      const audioEffect = { preset: 'stadium', strength: 0.7, noise: 0 } as const;
+      // 自動調整は末尾の BGM を動画の終わりまで延ばすため切っておく。区間は 4〜5.9 秒で、終わって 0.6 秒後を見る
+      useAudioStore.setState({ bgmAutoAdjustToTimeline: false });
+      const volumeAt = (clip: Partial<NarrationClip>, time = 6.5) => {
+        const bgmElement = createMockAudioElement();
+        bgmElement.paused = false;
+        const gain = createGain();
+        setup(bgmElement, gain, clip).hook.result.current.renderFrame(time, true, false);
+        expect(bgmElement.pause).toHaveBeenCalled();
+        return (gain.gain.setTargetAtTime as ReturnType<typeof vi.fn>).mock.lastCall?.[0];
+      };
+
+      expect(volumeAt({})).toBe(0);
+      expect(volumeAt({ audioEffect })).toBeCloseTo(2 * (1 - 0.6 / 2.6), 6);
+      expect(volumeAt({ audioEffect }, 9)).toBe(0);
+      expect(volumeAt({ audioEffect, fadeOut: true })).toBe(0);
+      expect(volumeAt({ audioEffect: { ...audioEffect, preset: 'phone' } })).toBe(0);
+      useAudioStore.setState({ bgmAutoAdjustToTimeline: true });
     });
 
     it('頭出し済みの要素は区間に入った瞬間にシークせずそのまま鳴らす', () => {

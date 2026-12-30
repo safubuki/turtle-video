@@ -63,6 +63,11 @@ export function isManualSaveSlot(slot: SaveSlot): slot is ManualSaveSlot {
   return slot !== 'auto';
 }
 
+export interface SerializedBulkAudioEffect {
+  enabled: boolean;
+  effect?: { preset: string; strength: number; noise: number };
+}
+
 // 保存されるメディアアイテムのシリアライズ形式
 export interface SerializedMediaItem {
   id: string;
@@ -144,6 +149,8 @@ export interface SerializedMediaItem {
   voiceKeepRatio?: number;
   /** 「背景音の除去」「人の声の除去」を時間で変える点（素材の秒と残す割合。任意・旧データは無し＝一定） */
   bgmKeepCurve?: { sec: number; keepRatio: number; voiceKeepRatio?: number }[];
+  /** 音声エフェクト（任意・旧データは無し＝一括設定に従う） */
+  audioEffect?: { preset: string; strength: number; noise: number };
   /** バッジ文言 ja | en（任意・旧データは ja） */
   speedBadgeLabelStyle?: 'ja' | 'en';
   /** バッジ位置 X%（任意） */
@@ -205,6 +212,8 @@ export interface SerializedNarrationClip {
   fadeOutDuration?: number;
   /** 音量揃えゲイン（任意・旧データは 1） */
   audioNormalizeGain?: number;
+  /** 音声エフェクト（任意・旧データは無し＝一括設定に従う） */
+  audioEffect?: { preset: string; strength: number; noise: number };
 }
 
 // 保存されるキャプションの形式
@@ -473,6 +482,10 @@ export interface ProjectData {
   /** ナレーション間の音量揃え（任意・旧データは OFF） */
   narrationAudioNormalizeEnabled?: boolean;
   narrationAudioNormalizeMode?: 'mean' | 'loudest';
+  /** 種類ごとの一括音声エフェクト（任意・旧データは OFF）。カードの個別設定を優先する */
+  bulkVideoAudioEffect?: SerializedBulkAudioEffect;
+  bulkBgmAudioEffect?: SerializedBulkAudioEffect;
+  bulkNarrationAudioEffect?: SerializedBulkAudioEffect;
 }
 
 export function toManualProjectSummary(data: ProjectData & { slot: ManualSaveSlot }): ManualProjectSummary {

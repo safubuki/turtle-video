@@ -457,11 +457,14 @@ export function getPreviewAudioOutputMode(
     /** フェード適用前の基準音量。増幅（>100%）判定に使う（フェード中の経路切替を防ぐ） */
     baseVolume?: number;
     sourceType?: 'video' | 'audio';
+    /** 音声エフェクトなど、WebAudio でしかできない加工をするか */
+    requiresProcessing?: boolean;
   },
 ): PreviewAudioOutputMode {
   // HTMLMediaElement.volume は 1.0 が上限のため、増幅（>100%）は native 経路では表現できない。
-  // 増幅が設定された動画だけ WebAudio 経路（gain）へルーティングして反映する。
-  const wantsAmplification = (options.baseVolume ?? options.desiredVolume) > 1.001;
+  // 増幅か音声エフェクトが設定された動画だけ WebAudio 経路（gain）へルーティングして反映する。
+  const wantsWebAudio = options.requiresProcessing === true
+    || (options.baseVolume ?? options.desiredVolume) > 1.001;
 
   // 一度 WebAudio ノードを持った要素は native へ戻さない（経路ラッチ）。
   // createMediaElementSource() は同一要素に 1 回しか呼べず、disconnect() してもブラウザ内部の
@@ -478,7 +481,7 @@ export function getPreviewAudioOutputMode(
   }
 
   if (!options.isExporting && options.sourceType === 'video') {
-    return wantsAmplification ? 'webaudio' : 'native';
+    return wantsWebAudio ? 'webaudio' : 'native';
   }
 
   if (Math.abs(options.desiredVolume - 1) > 0.001) {

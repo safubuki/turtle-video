@@ -17,6 +17,7 @@ import { useCanvasStore } from '../stores/canvasStore';
 import { useOverlayStore } from '../stores/overlayStore';
 import { buildGlobalMediaColorKey, buildMediaColorKey } from '../utils/mediaColor';
 import { toBgmKeepProfileKey } from '../utils/voiceIsolationMix';
+import { buildAudioEffectKey, buildBulkAudioEffectKey } from '../utils/audioEffects';
 
 /** 自動保存間隔の設定キー */
 export const AUTO_SAVE_INTERVAL_KEY = 'turtle-video-auto-save-interval';
@@ -113,6 +114,9 @@ export function useAutoSave() {
   const bulkNarrationVolume = useAudioStore((s) => s.bulkNarrationVolume);
   const narrationAudioNormalizeEnabled = useAudioStore((s) => s.narrationAudioNormalizeEnabled);
   const narrationAudioNormalizeMode = useAudioStore((s) => s.narrationAudioNormalizeMode);
+  const bulkVideoAudioEffect = useMediaStore((s) => s.bulkVideoAudioEffect);
+  const bulkBgmAudioEffect = useAudioStore((s) => s.bulkBgmAudioEffect);
+  const bulkNarrationAudioEffect = useAudioStore((s) => s.bulkNarrationAudioEffect);
   // dataUrl は大きいのでハッシュは mode/time のみ（内容変更は set 時に mode/time も変わる）
   const isClipsLocked = useMediaStore((s) => s.isClipsLocked);
   const bgm = useAudioStore((s) => s.bgm);
@@ -204,6 +208,7 @@ export function useAutoSave() {
         m.bgmKeepRatio ?? 1,
         m.voiceKeepRatio ?? 1,
         m.bgmKeepCurve ? toBgmKeepProfileKey({ kind: 'curve', points: m.bgmKeepCurve }) : '',
+        buildAudioEffectKey(m.audioEffect),
       ].join(':')).join(','),
       projectPosterMode,
       projectPosterTimelineTime,
@@ -224,6 +229,9 @@ export function useAutoSave() {
       bulkNarrationVolume,
       narrationAudioNormalizeEnabled ? '1' : '0',
       narrationAudioNormalizeMode,
+      buildBulkAudioEffectKey(bulkVideoAudioEffect),
+      buildBulkAudioEffectKey(bulkBgmAudioEffect),
+      buildBulkAudioEffectKey(bulkNarrationAudioEffect),
       bgm ? [
         bgm.file?.name ?? '',
         bgm.url,
@@ -255,6 +263,7 @@ export function useAutoSave() {
         n.fadeInDuration ?? '',
         n.fadeOutDuration ?? '',
         n.audioNormalizeGain ?? 1,
+        buildAudioEffectKey(n.audioEffect),
       ].join(':')).join(','),
       narrations.length,
       narrations.map((n) => [
@@ -282,6 +291,7 @@ export function useAutoSave() {
         n.aiTtsPace ?? 'normal',
         n.aiTtsStyleDetail ?? '',
         n.audioNormalizeGain ?? 1,
+        buildAudioEffectKey(n.audioEffect),
       ].join(':')).join(','),
       captions.length,
       captions.map((c) => [
@@ -394,6 +404,9 @@ export function useAutoSave() {
     bulkNarrationVolume,
     narrationAudioNormalizeEnabled,
     narrationAudioNormalizeMode,
+    bulkVideoAudioEffect,
+    bulkBgmAudioEffect,
+    bulkNarrationAudioEffect,
     bgm,
     bgmClips,
     bgmAutoAdjustToTimeline,

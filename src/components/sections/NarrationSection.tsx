@@ -35,6 +35,8 @@ import { useUIStore } from '../../stores/uiStore';
 import { SwipeProtectedSlider } from '../SwipeProtectedSlider';
 import NumericSliderField from '../common/NumericSliderField';
 import { CompactFieldHeader, CompactMuteToggle } from '../common/CompactField';
+import AudioEffectField from '../common/AudioEffectField';
+import { resolveBulkAudioEffect } from '../../utils/audioEffects';
 import {
   TIME_SLIDER_STEP_SEC,
   TIME_STEPPER_STEP_SEC,
@@ -87,6 +89,8 @@ interface NarrationSectionProps {
   onSplitNarration?: (id: string) => void;
   onUpdateVolume: (id: string, value: string) => void;
   onToggleMute: (id: string) => void;
+  /** 音声エフェクト（undefined で一括設定に従う。standard のみ） */
+  onUpdateAudioEffect?: (id: string, effect: NarrationClip['audioEffect']) => void;
   onUpdateTrimStart: (id: string, value: string) => void;
   onUpdateTrimEnd: (id: string, value: string) => void;
   formatTime: (seconds: number) => string;
@@ -119,6 +123,7 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
   onSplitNarration,
   onUpdateVolume,
   onToggleMute,
+  onUpdateAudioEffect,
   onUpdateTrimStart,
   onUpdateTrimEnd,
   formatTime,
@@ -132,6 +137,7 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
   const { isIosSafari } = usePlatformCapabilities();
   const uiCapabilities = getAppFlavorUiCapabilities(isIosSafari ? 'apple-safari' : 'standard');
   const duplicateNarration = useAudioStore((s) => s.duplicateNarration);
+  const bulkAudioEffect = useAudioStore((s) => resolveBulkAudioEffect(s.bulkNarrationAudioEffect));
   const canDuplicate = !isIosSafari;
   const isAnyCaptionGenerationRunning = captionGeneratingNarrationId !== null;
 
@@ -566,6 +572,19 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                   >
                     <span className="font-medium">音量揃え</span>
                     <span>{formatNormalizeAdjustment(clip.audioNormalizeGain ?? 1)}</span>
+                  </div>
+                )}
+
+                {uiCapabilities.supportsAudioEffects && onUpdateAudioEffect && (
+                  <div className="rounded-lg bg-gray-800/50 px-2 py-1.5">
+                    <AudioEffectField
+                      target="ナレーション"
+                      accent="indigo"
+                      effect={clip.audioEffect}
+                      bulkEffect={bulkAudioEffect}
+                      disabled={isNarrationLocked}
+                      onChange={(effect) => onUpdateAudioEffect(clip.id, effect)}
+                    />
                   </div>
                 )}
 

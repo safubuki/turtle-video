@@ -5,7 +5,8 @@
  * @license GPL-3.0-or-later
  * @description 書き出しフレームレート（30fps 標準 / 60fps なめらか）の純ロジック【standard 限定】。
  *
- * 60fps は「動画出力オプション」で選んだときだけ使う。既定は 30fps で、30fps の経路は従来と同じ値になる。
+ * 60fps は「動画出力オプション」で選んだときと、動画がすべて 60fps 相当のとき（hooks/useAutoExportFrameRate.ts）に使う。
+ * 既定は 30fps で、30fps の経路は従来と同じ値になる。
  *
  * 60fps の書き出しは、タイムラインを壁時計の半分の速さで進める（ペーシング倍率 2）。
  * 出力 1 コマを確定するには rAF が約 2 回必要（13-204 の取り込み判定）だが、60Hz 画面で
@@ -33,7 +34,7 @@ export const HIGH_EXPORT_FRAME_RATE: ExportFrameRate = 60;
 /** ペーシング倍率 1 の基準 fps（出力 1 コマに rAF 2 回を確保できる上限） */
 export const EXPORT_PACING_BASE_FPS = 30;
 
-/** 「60fps の素材が含まれています」と提案する素材 fps の下限（50 / 59.94 / 60 / 120 など） */
+/** 「60fps 相当の素材」とみなす fps の下限（50 / 59.94 / 60 / 120 など） */
 export const HIGH_FRAME_RATE_SOURCE_MIN_FPS = 50;
 
 /** 60fps 書き出しのビットレート倍率（同じ画質を保つ目安。一般的な配信推奨値も 30fps の約 1.5 倍） */
@@ -64,9 +65,28 @@ export function scaleExportVideoBitrateForFrameRate(bitrate: number, fps: unknow
     : bitrate;
 }
 
-/** 素材の fps が「60fps 相当」か（提案表示用） */
+/** 素材の fps が「60fps 相当」か */
 export function isHighFrameRateSource(fps: number | null | undefined): boolean {
   return Number.isFinite(fps) && (fps as number) >= HIGH_FRAME_RATE_SOURCE_MIN_FPS;
+}
+
+/** 動画素材の fps の内訳。none=動画なし、high=すべて 60fps 相当、mixed=30fps などと混在、standard=60fps 相当なし */
+export type SourceFrameRateKind = 'none' | 'standard' | 'mixed' | 'high';
+
+/** fps を調べられなかった素材（null）は、60fps と言い切れないので 60fps 相当に数えない */
+export function classifySourceFrameRates(frameRates: readonly (number | null)[]): SourceFrameRateKind {
+  if (frameRates.length === 0) return 'none';
+  const highCount = frameRates.filter(isHighFrameRateSource).length;
+  if (highCount === 0) return 'standard';
+  return highCount === frameRates.length ? 'high' : 'mixed';
+}
+
+/** 60fps の 1 コマごとに新しい絵がある素材の下限（59.94 は足りる。50 は 6 コマに 1 回足りない） */
+const FULL_HIGH_FRAME_RATE_MIN_FPS = 57;
+
+/** 60fps で書き出すとき、コマの足りない素材（30 / 50fps など）が含まれるか */
+export function needsFrameInterpolationForHighFrameRate(frameRates: readonly (number | null)[]): boolean {
+  return frameRates.some((fps) => fps === null || fps < FULL_HIGH_FRAME_RATE_MIN_FPS);
 }
 
 export type ExportFrameRateFallbackReason =

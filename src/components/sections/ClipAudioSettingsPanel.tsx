@@ -4,10 +4,11 @@
  * @copyright Copyright (C) 2026 safubuki (Turtle Village)
  * @license GPL-3.0-or-later
  * @description 「音声 一括設定」アコーディオン。
- * 一括ミュート・一括音量・音量揃えを、動画 / BGM / ナレーションで共通利用する。
+ * 一括ミュート・一括音量・音量揃え・一括音声エフェクトを、動画 / BGM / ナレーションで共通利用する。
  */
 import React, { useMemo, useState } from 'react';
-import type { VideoAudioNormalizeMode } from '../../types';
+import type { AudioEffectSettings, BulkAudioEffect, VideoAudioNormalizeMode } from '../../types';
+import AudioEffectField from '../common/AudioEffectField';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
 import NumericSliderField from '../common/NumericSliderField';
 import {
@@ -44,6 +45,7 @@ const KIND_COPY: Record<
     analyzing: string;
     analyzeError: string;
     fileFallback: string;
+    effectHint: string;
   }
 > = {
   video: {
@@ -55,6 +57,7 @@ const KIND_COPY: Record<
     analyzing: '各動画の音量を解析しています…',
     analyzeError: '一部の動画を解析できませんでした。解析できたカードだけ揃えます。',
     fileFallback: '動画',
+    effectHint: 'チェックを入れると、すべての動画に同じ音声エフェクトをかけます。',
   },
   bgm: {
     muteHint: 'チェックを入れると、すべてのBGMをミュートします。',
@@ -65,6 +68,7 @@ const KIND_COPY: Record<
     analyzing: '各BGMの音量を解析しています…',
     analyzeError: '一部のBGMを解析できませんでした。解析できた曲だけ揃えます。',
     fileFallback: 'BGM',
+    effectHint: 'チェックを入れると、すべてのBGMに同じ音声エフェクトをかけます。',
   },
   narration: {
     muteHint: 'チェックを入れると、すべてのナレーションをミュートします。',
@@ -75,6 +79,7 @@ const KIND_COPY: Record<
     analyzing: '各ナレーションの音量を解析しています…',
     analyzeError: '一部のナレーションを解析できませんでした。解析できたクリップだけ揃えます。',
     fileFallback: 'ナレーション',
+    effectHint: 'チェックを入れると、すべてのナレーションに同じ音声エフェクトをかけます。',
   },
 };
 
@@ -93,6 +98,7 @@ const NORMALIZE_MODE_OPTIONS: { value: VideoAudioNormalizeMode; label: string; d
 
 export interface ClipAudioSettingsItem extends AudioNormalizeSource {
   audioNormalizeGain?: number;
+  audioEffect?: AudioEffectSettings;
 }
 
 export interface ClipAudioSettingsPanelProps {
@@ -116,6 +122,11 @@ export interface ClipAudioSettingsPanelProps {
    */
   onMaximizeVolume?: () => void;
   maximizeAvailable?: boolean;
+  /** 一括音声エフェクト。onChangeBulkAudioEffect を渡したときだけ欄を出す（standard のみ） */
+  bulkAudioEffect?: BulkAudioEffect;
+  onChangeBulkAudioEffect?: (patch: Partial<BulkAudioEffect>) => void;
+  /** 個別に選んだエフェクトをすべて外す */
+  onClearAudioEffects?: () => void;
   accordionId?: string;
 }
 
@@ -136,6 +147,9 @@ const ClipAudioSettingsPanel: React.FC<ClipAudioSettingsPanelProps> = ({
   onApplyNormalizeGains,
   onMaximizeVolume,
   maximizeAvailable = false,
+  bulkAudioEffect,
+  onChangeBulkAudioEffect,
+  onClearAudioEffects,
   accordionId,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -160,6 +174,7 @@ const ClipAudioSettingsPanel: React.FC<ClipAudioSettingsPanelProps> = ({
 
   const volumePercent = Math.round(bulkVolume * 100);
   const hasItems = items.length > 0;
+  const individualEffectCount = items.filter((item) => item.audioEffect).length;
   const selectedMode = NORMALIZE_MODE_OPTIONS.find((option) => option.value === normalizeMode)
     ?? NORMALIZE_MODE_OPTIONS[0];
 
@@ -327,6 +342,52 @@ const ClipAudioSettingsPanel: React.FC<ClipAudioSettingsPanelProps> = ({
               </div>
             )}
           </div>
+
+          {onChangeBulkAudioEffect && bulkAudioEffect && (
+            <div className="rounded-lg border border-gray-700/60 bg-black/20 p-2 space-y-2">
+              <label
+                className={`flex items-center gap-1.5 ${CHECKBOX_TEXT_CLASS} ${isLocked ? 'opacity-50' : 'cursor-pointer'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={bulkAudioEffect.enabled}
+                  disabled={isLocked}
+                  onChange={(event) => onChangeBulkAudioEffect({ enabled: event.target.checked })}
+                  className="rounded accent-sky-500 w-3.5 h-3.5"
+                  aria-label="一括音声エフェクト"
+                />
+                <span>一括音声エフェクト</span>
+              </label>
+              <p className={HELP_TEXT_CLASS}>{copy.effectHint}</p>
+              {bulkAudioEffect.enabled && (
+                <>
+                  <AudioEffectField
+                    target={`すべての${copy.maximizeTarget}`}
+                    effect={bulkAudioEffect.effect}
+                    disabled={isLocked}
+                    onChange={(effect) => onChangeBulkAudioEffect({ effect })}
+                  />
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className={`min-w-0 flex-1 basis-40 ${HELP_TEXT_CLASS}`}>
+                      {individualEffectCount > 0
+                        ? `個別に選んだ ${individualEffectCount} 件は、そちらを優先しています。`
+                        : 'カードで個別に選ぶと、そちらを優先します。'}
+                    </p>
+                    {individualEffectCount > 0 && onClearAudioEffects && (
+                      <button
+                        type="button"
+                        onClick={onClearAudioEffects}
+                        disabled={isLocked}
+                        className="min-h-8 rounded-lg border border-gray-600 bg-gray-800 px-2.5 text-[11px] font-semibold text-gray-200 transition hover:border-sky-500/60 hover:text-sky-100 disabled:cursor-not-allowed disabled:opacity-40 md:text-xs"
+                      >
+                        すべて一括に合わせる
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

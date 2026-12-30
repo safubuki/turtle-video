@@ -1297,17 +1297,31 @@ describe('PreviewSection 書き出しフレームレート', () => {
     expect(screen.getByTestId('preview-output-fps-badge')).toHaveTextContent('60fps');
   });
 
-  it('60fps の素材があるときだけ提案を出し、60fps を選ぶと消える（自動では切り替えない）', () => {
-    const { rerender, props } = renderPreviewSection({ hasHighFrameRateSource: false });
+  it('30fps と 60fps の素材が混ざるときは提案を出し、60fps を選ぶと消える（この画面では切り替えない）', () => {
+    const { rerender, props } = renderPreviewSection({ sourceFrameRateKind: 'standard' });
     fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
     expect(screen.queryByTestId('export-frame-rate-suggestion')).not.toBeInTheDocument();
 
-    rerender(<PreviewSection {...props} hasHighFrameRateSource />);
+    rerender(<PreviewSection {...props} sourceFrameRateKind="mixed" />);
     expect(screen.getByTestId('export-frame-rate-suggestion')).toHaveTextContent('60fps の動画が含まれています');
     expect(useCanvasStore.getState().exportFrameRate).toBe(30);
 
     fireEvent.click(screen.getByRole('button', { name: '60fps（なめらか）' }));
     expect(screen.queryByTestId('export-frame-rate-suggestion')).not.toBeInTheDocument();
+  });
+
+  it('60fps の書き出しでコマの間を補わないとき、60fps でない素材が混ざっていれば案内する', () => {
+    useCanvasStore.getState().setExportFrameRate(60);
+    useCanvasStore.getState().setExportFrameInterpolation(false);
+    const { rerender, props } = renderPreviewSection({ sourceFrameRateKind: 'high' });
+    fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
+    expect(screen.queryByTestId('export-frame-interpolation-suggestion')).not.toBeInTheDocument();
+
+    rerender(<PreviewSection {...props} sourceFrameRateKind="mixed" />);
+    expect(screen.getByTestId('export-frame-interpolation-suggestion')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('export-frame-interpolation-toggle'));
+    expect(screen.queryByTestId('export-frame-interpolation-suggestion')).not.toBeInTheDocument();
+    expect(useCanvasStore.getState().exportFrameInterpolation).toBe(true);
   });
 
   it('キャプションのみの書き出しではフレームレートを出さない', () => {
@@ -1328,7 +1342,7 @@ describe('PreviewSection 書き出しフレームレート', () => {
 
   it('apple-safari ではフレームレートの選択を出さない', () => {
     useCanvasStore.getState().setExportFrameRate(60);
-    renderPreviewSection({ appFlavor: 'apple-safari', supportsCaptionLayerExport: false, hasHighFrameRateSource: true });
+    renderPreviewSection({ appFlavor: 'apple-safari', supportsCaptionLayerExport: false, sourceFrameRateKind: 'high' });
     expect(screen.queryByTestId('preview-output-fps-badge')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '動画出力オプション' }));
     expect(screen.queryByText('フレームレート')).not.toBeInTheDocument();

@@ -151,6 +151,9 @@ import { resolveMediaPosition, scaleMediaPositionToCanvas } from '../../../utils
 import { resolveMediaStretchFactor } from '../../../utils/mediaStretch';
 import { isBgmRemovalActive } from '../../../utils/voiceIsolationMix';
 import { peekMixedVoiceAudio } from '../../../utils/voiceIsolationService';
+import { canVideoClipRingOut } from '../../../utils/audioEffects';
+import { resolveMediaItemAudioEffect, resolvePipelineClipAudioEffect } from '../audioEffectSelection';
+import { resolvePreviewEffectTailVolume, syncPreviewAudioEffects } from './previewAudioEffects';
 import {
   ensureVoiceCompanionElement,
   followVideoElement,
@@ -4605,7 +4608,8 @@ export function usePreviewEngine({
                   vol *= overlapAudioCrossIn;
                 }
                 // 背景音・人の声の除去: 混ぜ直した音を鳴らせるなら、動画要素の音は 0 にする
-                if (applyVoiceCompanionAudio(conf, videoMediaEl as HTMLVideoElement, vol, true)) {
+                const usesCompanion = applyVoiceCompanionAudio(conf, videoMediaEl as HTMLVideoElement, vol, true);
+                if (usesCompanion) {
                   vol = 0;
                 }
 
@@ -4618,6 +4622,7 @@ export function usePreviewEngine({
                     desiredVolume: vol,
                     baseVolume: resolveMediaPlaybackVolume(conf),
                     sourceType: 'video',
+                    requiresProcessing: !usesCompanion && resolveMediaItemAudioEffect(conf) !== null,
                   }) === 'webaudio'
                 ) {
                   hasAudioNode = ensureAudioNodeForElement(id, videoMediaEl);
@@ -4890,8 +4895,9 @@ export function usePreviewEngine({
                 if (applyVoiceCompanionAudio(conf, peerVideoEl, peerVol, isActivePlaying)) {
                   peerVol = 0;
                 }
+                const peerNeedsEffect = resolveMediaItemAudioEffect(conf) !== null;
                 if (
-                  isComparePeer
+                  (isComparePeer || peerNeedsEffect)
                   && !peerHasNode
                   && peerVol > 0
                   && getPreviewAudioOutputMode(previewPlatformPolicy, {
@@ -4901,9 +4907,10 @@ export function usePreviewEngine({
                     desiredVolume: peerVol,
                     baseVolume: resolveMediaPlaybackVolume(conf),
                     sourceType: 'video',
+                    requiresProcessing: peerNeedsEffect,
                   }) === 'webaudio'
                 ) {
-                  // 100% 超の増幅は WebAudio 経路でないと効かない（active と同じ扱い）
+                  // 100% 超の増幅と音声エフェクトは WebAudio 経路でないと効かない（active と同じ扱い）
                   peerHasNode = ensureAudioNodeForElement(id, peerVideoEl);
                   if (peerHasNode && !_isExporting) {
                     requestPreviewAudioRouteRefreshRef.current();
@@ -5008,7 +5015,21 @@ export function usePreviewEngine({
               });
             }
             if (conf.type === 'video' && gainNode && audioCtxRef.current) {
-              gainNode.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.05);
+              // スタジアムなど響くエフェクトは、カードが終わったあとも響きだけを残す。
+              // 要素が止まっている（新しい音が入らない）ことを確かめ、先回り再生中の音は漏らさない。
+              const inactiveRange = timelineRanges.get(id);
+              const tailVolume = isActivePlaying
+                && !_isExporting
+                && inactiveRange
+                && (element as HTMLVideoElement).paused
+                ? resolvePreviewEffectTailVolume({
+                  settings: resolveMediaItemAudioEffect(conf),
+                  volume: resolveMediaPlaybackVolume(conf),
+                  canRingOut: () => canVideoClipRingOut(currentItems, currentItems.indexOf(conf)),
+                  secondsSinceEnd: time - inactiveRange.end,
+                })
+                : 0;
+              gainNode.gain.setTargetAtTime(tailVolume, audioCtxRef.current.currentTime, 0.05);
             }
           }
         });
@@ -5309,7 +5330,22 @@ export function usePreviewEngine({
                 isExporting: _isExporting,
               });
               if (gainNode && audioCtxRef.current) {
-                gainNode.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.1);
+                // 響くエフェクトは、鳴り終わったあとも響きだけを残す（書き出しと同じ長さ）
+                const tailVolume = _isExporting || effective.isDisabled || isSilencedByEndroll
+                  ? 0
+                  : resolvePreviewEffectTailVolume({
+                    settings: resolvePipelineClipAudioEffect(clip),
+                    volume: clampPreviewAudioGain(resolveMediaPlaybackVolume(clip)),
+                    canRingOut: () => !clip.fadeOut,
+                    secondsSinceEnd: clipTime - playableDuration,
+                  }) * (isBgmClipId(clip.id)
+                    ? resolveBgmEndrollFadeGain({
+                      endroll: endrollOverlayRef?.current,
+                      clipsDuration: clipsDurationSec,
+                      timeSec: time,
+                    })
+                    : 1);
+                gainNode.gain.setTargetAtTime(tailVolume, audioCtxRef.current.currentTime, 0.1);
               }
               if (!avoidNarPause && !element.paused) element.pause();
               if (clipSyncState && prerollPreviewAudioClip()) {
@@ -5484,6 +5520,20 @@ export function usePreviewEngine({
             : resolvePreviewBgmGain(currentBgm, time, totalDurationRef.current);
           gainNodesRef.current.bgm.gain.setValueAtTime(finalBgmGainValue, audioCtxRef.current.currentTime);
         }
+
+        syncPreviewAudioEffects({
+          ctx: audioCtxRef.current,
+          sourceNodes: sourceNodesRef.current,
+          gainNodes: gainNodesRef.current,
+          mediaElements: mediaElementsRef.current,
+          mediaItems: currentItems,
+          clips: currentNarrations,
+          usesVoiceCompanion: (item) => isBgmRemovalActive(item)
+            && item.file instanceof File
+            && peekMixedVoiceAudio(item.file, item) !== null,
+          // 60fps 書き出しの音は事前レンダリングだけを使う（ライブの音は使われない）
+          bypass: _isExporting && exportPacingFactorRef.current > 1,
+        });
 
         if (isActivePlaying && audioResumeWaitFramesRef.current > 0) {
           audioResumeWaitFramesRef.current -= 1;

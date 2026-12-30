@@ -20,7 +20,7 @@ import {
   SlidersHorizontal,
   Columns2,
 } from 'lucide-react';
-import type { BgmKeepPoint, ClipTransition, MediaColorAdjust, MediaItem, MediaZoomDirection, SplitCompareSettings } from '../../types';
+import type { AudioEffectSettings, BgmKeepPoint, ClipTransition, MediaColorAdjust, MediaItem, MediaZoomDirection, SplitCompareSettings } from '../../types';
 import ClipItem from '../media/ClipItem';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
 import StableLabel from '../common/StableLabel';
@@ -663,6 +663,10 @@ interface ClipsSectionProps {
   onSeekToTime?: (time: number) => void;
   /** 声の分離（解析）を始める（除去の欄を開いたとき・失敗したあとのやり直し） */
   onRequestMediaBgmAnalysis?: (id: string) => void;
+  /** 音声エフェクト（undefined で一括設定に従う。standard の動画のみ） */
+  onUpdateMediaAudioEffect?: (id: string, effect: AudioEffectSettings | undefined) => void;
+  /** 一括設定で今掛かっている音声エフェクト（無ければ null） */
+  bulkAudioEffect?: AudioEffectSettings | null;
   onToggleMediaMute: (id: string) => void;
   onBeforeTransitionEdit: () => void;
   onUpdateVideoPlaybackSpeed?: (id: string, speed: number) => void;
@@ -741,6 +745,8 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
   onUpdateMediaBgmKeepCurve,
   onSeekToTime,
   onRequestMediaBgmAnalysis,
+  onUpdateMediaAudioEffect,
+  bulkAudioEffect = null,
   onToggleMediaMute,
   onBeforeTransitionEdit,
   onUpdateVideoPlaybackSpeed,
@@ -1331,6 +1337,10 @@ const ClipsSection: React.FC<ClipsSectionProps> = ({
             bgmRemovalLevels={uiCapabilities.supportsBgmRemoval && v.type === 'video'
               ? getVoiceIsolationLevels(v.file)
               : undefined}
+            onUpdateAudioEffect={uiCapabilities.supportsAudioEffects && v.type === 'video' && onUpdateMediaAudioEffect
+              ? (effect) => onUpdateMediaAudioEffect(v.id, effect)
+              : undefined}
+            bulkAudioEffect={bulkAudioEffect}
             onToggleMute={() => onToggleMediaMute(v.id)}
             bulkVolumeEnabled={bulkVolumeEnabled}
             onUpdatePlaybackSpeed={

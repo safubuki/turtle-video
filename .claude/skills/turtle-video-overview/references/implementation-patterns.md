@@ -6059,3 +6059,52 @@ export 終了（成功/失敗/中断）
   - `flex-wrap` は、狭い画面や大きい文字のために残してよい。状態で中身の幅が変わらなければ、折り返し方も変わらない。
   - プレビューの操作部は `flex-col` で、音割れの注意は `order-1`、下の欄は `order-2`。間に部品を足すときは順番を確かめる。
   - 確かめ方: 同じ画面幅で、押す前と後・再生前と再生中のボタンの座標を比べる（幅 360 / 412 / PC）。jsdom では座標を測れない。
+
+### 13-365. 音声エフェクト（ラジオ・電話・スタジアム・水中など。ボイスチェンジャーは 13-367）
+
+- **ファイル**: `src/utils/audioEffects.ts`（一覧・設定値・優先順位・余韻）, `src/utils/audioEffectGraph.ts`（音作り）, `src/utils/audioEffectLiveChain.ts`（プレビューへの差し込み）, `src/flavors/standard/audioEffectSelection.ts`, `src/flavors/standard/preview/previewAudioEffects.ts`, `src/flavors/standard/export/exportAudioEffects.ts`, `src/components/common/AudioEffectField.tsx`, 各カード・一括設定・ストア・保存, テスト `audioEffects` / `audioEffectGraph` / `audioEffect.ui`
+- **対象 flavor**: standard のみ（`supportsAudioEffects`）。グラフと差し込みは `src/utils` に置いた。
+- **設計**:
+  - Web Audio の標準ノードだけで組み、プレビュー（AudioContext）と書き出し（OfflineAudioContext）で同じ `createAudioEffectGraph` を使う。響きと雑音は、種を固定した乱数から作る（毎回同じ波形）。
+  - 配線は `source → エフェクト → gain`。gain から先（音量・フェード・出力先の切り替え）は従来のまま。
+  - 一括は「カードの個別設定 → 一括」の順に決める（キャプションの個別設定と同じ。一括音量のようにカードの値を書き換えない）。
+  - 動画は 100% 以下だと WebAudio を通らないので、エフェクトがあるときだけ `requiresProcessing` で WebAudio 経路へ入れる（一度入れたら戻さない経路ラッチは従来どおり）。
+- **注意**:
+  - MediaElementSource の行き先を空にしない（動画の再生が止まることがある）。つなぎ替えは「新しい先へつないでから古い先を外す」。
+  - source を捨てる所では `releaseLiveAudioEffect` も呼ぶ（`detachAudioNode`・カード削除・一括クリア）。呼ばないと雑音と揺れのノードが残る。
+  - 停止中はグラフを外して直結に戻す（鳴っていないカードの残響まで計算し続けないため）。
+  - `LOUDNESS_MAKEUP_DB` は実測の補正表。帯域やひずみを変えたら測り直す（Edge の OfflineAudioContext で、読み上げの女声・それを低くした声・合成した音楽を通し、K 特性の実効値を元の音とそろえた）。
+  - Biquad の lowpass / highpass の Q は dB 指定。WaveShaper の curve は差し替えず、強さは前後の gain で変える。
+  - 余韻は、プレビュー（`resolvePreviewEffectTailVolume`）と書き出し（`connectExportAudioSource`）で同じ直線にする。
+- **確認（2026-12-30・Windows の Edge headless で実アプリを操作）**:
+  - 動画に電話: スピーカーへ出る音と書き出した MP4 の音で、6 帯域の比率の差は 0.6dB 以内。
+  - ナレーションにスタジアム: 終わってから 1.2 秒後までの余韻の差は 1.5dB 以内。
+  - 再生中に 7 回切り替えても再生は続き（最初に WebAudio へ移すとき約 0.15 秒の遅れ）、停止後の音は無音。
+  - 未確認: Android 実機、人の耳での聞こえ方、「背景音の除去」との併用の実音。
+
+### 13-366. 60fps の動画だけなら、書き出しを自動で 60fps・補間なしにする
+
+- **ファイル**: `src/hooks/useAutoExportFrameRate.ts`（`useHasHighFrameRateSource.ts` を置き換え）, `src/utils/exportFrameRate.ts`（`classifySourceFrameRates` / `needsFrameInterpolationForHighFrameRate`）, `src/components/sections/PreviewSection.tsx`, `src/components/TurtleVideo.tsx`, テスト `useAutoExportFrameRate`
+- **変更**: 13-339 の「自動では切り替えない」を、利用者の要望で改めた。すべての動画が 60fps 相当のときだけ切り替え、混在では案内だけにする。
+- **注意**:
+  - 自動で変えるのは「内訳が変わった瞬間」で、設定が初期値のままのときだけ。音量などの編集で `mediaItems` が作り直されても、もう一度は適用しない。
+  - 保存データの読み込みは `clipListRestoreEpoch` で見分け、保存されている設定を使う。
+  - fps を調べられない素材（WebM など）は 60fps と決めつけない。
+
+### 13-367. ボイスチェンジャー（低い声・高い声・子ども・ヘリウム・別人の声）
+
+- **ファイル**: `src/utils/voiceChangerDsp.ts`（声の処理）, `src/utils/voiceChanger.ts`（種類ごとの高さ・太さ、書き出し用の一括処理）, `src/utils/voiceChanger.worklet.ts`（プレビュー用 AudioWorklet）, `src/utils/audioEffectGraph.ts`（`prepareAudioEffect` / `GraphKit.voice`）, `src/flavors/standard/preview/useVoiceChangerPreload.ts`, `src/flavors/standard/export/exportAudioEffects.ts`（`applyExportVoiceChanger`）, テスト `voiceChanger` / `audioEffectGraph`
+- **対象 flavor**: standard のみ（13-365 と同じ）。
+- **設計**:
+  - PSOLA（声の 1 周期ごとに波形を切り出して並べ直す）を自前で実装。並べる間隔で高さ、切り出した波形の伸び縮みで太さを変える。再生速度を変える方式と違い、長さは変わらない。
+  - プレビューは AudioWorklet（約 55 ミリ秒遅れて鳴る）。書き出しは同じ計算を音源のデータへ直接掛け、遅れの分を詰める。Worklet を読み込めなくても、書き出しで元の声がそのまま出ることはない。
+  - 残り（低音・高音の調整、音量合わせ、リミッター）は 13-365 のグラフを共用する。
+- **注意**:
+  - 書き出しの音源は、同じファイルを使うほかのカードと共有している。書き換えずに複製する。
+  - `source.start` の第 3 引数（長さ）は音源側の秒数。再生速度を掛けない。
+  - Worklet は `?worker&url` で読み込む（TypeScript と import をまとめるため）。`voiceChanger.ts` と `voiceChangerDsp.ts` に、DOM やストアを使うものを import しない。
+  - 読み込みは非同期。`syncLiveAudioEffect` は終わるまで今の音のまま待つ。最初の再生の頭で元の声が漏れないよう、種類を選んだ時点で `useVoiceChangerPreload` が読み込む。
+- **確認（2026-12-30・Windows の Edge headless）**:
+  - 高さは狙いの ±6% 以内（日本語の読み上げの女声 1 種・倍率 7 通り）、太さは ±0.02 倍以内（日本語・英語の女声 2 種）。声の周期のはっきりさは、一番強く変えた「別人の声」でも元の 9 割以上。
+  - 実アプリ: 初期値 70% でプレビューは 0.67 倍 / 1.50 倍（狙い 0.667 / 1.498）、書き出しと映像のずれは 0 ミリ秒。本番ビルドでも読み込めて効く。
+  - 未確認: 人の耳での自然さ、実際の男性の声、BGM 入りの動画、Android 実機。

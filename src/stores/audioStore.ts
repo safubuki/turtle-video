@@ -8,7 +8,15 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { AudioTrack, BgmClip, NarrationClip, NarrationSourceType, VideoAudioNormalizeMode } from '../types';
+import type {
+  AudioEffectSettings,
+  AudioTrack,
+  BgmClip,
+  BulkAudioEffect,
+  NarrationClip,
+  NarrationSourceType,
+  VideoAudioNormalizeMode,
+} from '../types';
 import {
   applyBulkMuteToAddedAudioClips,
   applyBulkVolumeToAddedAudioClips,
@@ -21,6 +29,11 @@ import {
   DEFAULT_VIDEO_AUDIO_NORMALIZE_MODE,
   normalizeVideoAudioNormalizeMode,
 } from '../utils/videoAudioLoudness';
+import {
+  DEFAULT_BULK_AUDIO_EFFECT,
+  normalizeAudioEffectSettings,
+  normalizeBulkAudioEffect,
+} from '../utils/audioEffects';
 import { useLogStore } from './logStore';
 
 interface CreateNarrationClipParams {
@@ -69,6 +82,8 @@ interface AudioState {
   /** BGM 間の音量揃え */
   bgmAudioNormalizeEnabled: boolean;
   bgmAudioNormalizeMode: VideoAudioNormalizeMode;
+  /** BGM の一括音声エフェクト。曲で個別に選んだもの（audioEffect）を優先する */
+  bulkBgmAudioEffect: BulkAudioEffect;
   /** ナレーションの一括ミュート。クリップ 0 本でも ON にでき、追加クリップへ継承する */
   bulkNarrationMuted: boolean;
   /** ナレーションの一括音量 */
@@ -77,6 +92,8 @@ interface AudioState {
   /** ナレーション間の音量揃え */
   narrationAudioNormalizeEnabled: boolean;
   narrationAudioNormalizeMode: VideoAudioNormalizeMode;
+  /** ナレーションの一括音声エフェクト。クリップで個別に選んだもの（audioEffect）を優先する */
+  bulkNarrationAudioEffect: BulkAudioEffect;
 
   // BGM actions
   setBgm: (track: AudioTrack | null) => void;
@@ -142,6 +159,11 @@ interface AudioState {
   setBgmAudioNormalizeMode: (mode: VideoAudioNormalizeMode) => void;
   applyBgmNormalizeGains: (gains: Record<string, number>) => void;
   setAllBgmClipsMuted: (muted: boolean) => void;
+  /** 曲ごとの音声エフェクト（undefined で一括設定に従う） */
+  updateBgmClipAudioEffect: (id: string, effect: AudioEffectSettings | undefined) => void;
+  setBulkBgmAudioEffect: (patch: Partial<BulkAudioEffect>) => void;
+  /** すべての曲の個別エフェクトを外し、一括設定にそろえる */
+  clearBgmAudioEffects: () => void;
 
   setBulkNarrationVolumeEnabled: (enabled: boolean) => void;
   setBulkNarrationVolume: (volume: number) => void;
@@ -149,6 +171,11 @@ interface AudioState {
   setNarrationAudioNormalizeMode: (mode: VideoAudioNormalizeMode) => void;
   applyNarrationNormalizeGains: (gains: Record<string, number>) => void;
   setAllNarrationsMuted: (muted: boolean) => void;
+  /** クリップごとの音声エフェクト（undefined で一括設定に従う） */
+  updateNarrationAudioEffect: (id: string, effect: AudioEffectSettings | undefined) => void;
+  setBulkNarrationAudioEffect: (patch: Partial<BulkAudioEffect>) => void;
+  /** すべてのナレーションの個別エフェクトを外し、一括設定にそろえる */
+  clearNarrationAudioEffects: () => void;
 
   // Clear
   clearAllAudio: () => void;
@@ -173,11 +200,13 @@ interface AudioState {
       bulkBgmVolume?: number;
       bgmAudioNormalizeEnabled?: boolean;
       bgmAudioNormalizeMode?: VideoAudioNormalizeMode;
+      bulkBgmAudioEffect?: BulkAudioEffect;
       bulkNarrationMuted?: boolean;
       bulkNarrationVolumeEnabled?: boolean;
       bulkNarrationVolume?: number;
       narrationAudioNormalizeEnabled?: boolean;
       narrationAudioNormalizeMode?: VideoAudioNormalizeMode;
+      bulkNarrationAudioEffect?: BulkAudioEffect;
     },
   ) => void;
 }
@@ -712,11 +741,13 @@ export const useAudioStore = create<AudioState>()(
       bulkBgmVolume: 1,
       bgmAudioNormalizeEnabled: false,
       bgmAudioNormalizeMode: DEFAULT_VIDEO_AUDIO_NORMALIZE_MODE,
+      bulkBgmAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
       bulkNarrationMuted: false,
       bulkNarrationVolumeEnabled: false,
       bulkNarrationVolume: 1,
       narrationAudioNormalizeEnabled: false,
       narrationAudioNormalizeMode: DEFAULT_VIDEO_AUDIO_NORMALIZE_MODE,
+      bulkNarrationAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
 
       // === BGM actions ===
       setBgm: (track) => {
@@ -1342,6 +1373,25 @@ export const useAudioStore = create<AudioState>()(
         }));
       },
 
+      updateBgmClipAudioEffect: (id, effect) => {
+        const audioEffect = normalizeAudioEffectSettings(effect);
+        set((state) => ({
+          bgmClips: state.bgmClips.map((clip) => (clip.id === id ? { ...clip, audioEffect } : clip)),
+        }));
+      },
+
+      setBulkBgmAudioEffect: (patch) => {
+        set((state) => ({
+          bulkBgmAudioEffect: normalizeBulkAudioEffect({ ...state.bulkBgmAudioEffect, ...patch }),
+        }));
+      },
+
+      clearBgmAudioEffects: () => {
+        set((state) => ({
+          bgmClips: state.bgmClips.map((clip) => (clip.audioEffect ? { ...clip, audioEffect: undefined } : clip)),
+        }));
+      },
+
       setBulkNarrationVolumeEnabled: (enabled) => {
         set((state) => {
           if (!enabled) return { bulkNarrationVolumeEnabled: false };
@@ -1395,6 +1445,25 @@ export const useAudioStore = create<AudioState>()(
         }));
       },
 
+      updateNarrationAudioEffect: (id, effect) => {
+        const audioEffect = normalizeAudioEffectSettings(effect);
+        set((state) => ({
+          narrations: state.narrations.map((clip) => (clip.id === id ? { ...clip, audioEffect } : clip)),
+        }));
+      },
+
+      setBulkNarrationAudioEffect: (patch) => {
+        set((state) => ({
+          bulkNarrationAudioEffect: normalizeBulkAudioEffect({ ...state.bulkNarrationAudioEffect, ...patch }),
+        }));
+      },
+
+      clearNarrationAudioEffects: () => {
+        set((state) => ({
+          narrations: state.narrations.map((clip) => (clip.audioEffect ? { ...clip, audioEffect: undefined } : clip)),
+        }));
+      },
+
       // === Clear all ===
       clearAllAudio: () => {
         const { bgm, bgmClips, narrations } = get();
@@ -1426,11 +1495,13 @@ export const useAudioStore = create<AudioState>()(
           bulkBgmVolume: 1,
           bgmAudioNormalizeEnabled: false,
           bgmAudioNormalizeMode: DEFAULT_VIDEO_AUDIO_NORMALIZE_MODE,
+          bulkBgmAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
           bulkNarrationMuted: false,
           bulkNarrationVolumeEnabled: false,
           bulkNarrationVolume: 1,
           narrationAudioNormalizeEnabled: false,
           narrationAudioNormalizeMode: DEFAULT_VIDEO_AUDIO_NORMALIZE_MODE,
+          bulkNarrationAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
         });
       },
 
@@ -1465,6 +1536,7 @@ export const useAudioStore = create<AudioState>()(
           bulkBgmVolume: clampMediaVolume(bulkAudioSettings?.bulkBgmVolume ?? 1),
           bgmAudioNormalizeEnabled: Boolean(bulkAudioSettings?.bgmAudioNormalizeEnabled),
           bgmAudioNormalizeMode: normalizeVideoAudioNormalizeMode(bulkAudioSettings?.bgmAudioNormalizeMode),
+          bulkBgmAudioEffect: normalizeBulkAudioEffect(bulkAudioSettings?.bulkBgmAudioEffect),
           bulkNarrationMuted: resolveSavedBulkMuted(
             bulkAudioSettings?.bulkNarrationMuted,
             areAllExistingAudioClipsMuted(newNarrations),
@@ -1475,6 +1547,7 @@ export const useAudioStore = create<AudioState>()(
           narrationAudioNormalizeMode: normalizeVideoAudioNormalizeMode(
             bulkAudioSettings?.narrationAudioNormalizeMode,
           ),
+          bulkNarrationAudioEffect: normalizeBulkAudioEffect(bulkAudioSettings?.bulkNarrationAudioEffect),
         });
       },
     }),

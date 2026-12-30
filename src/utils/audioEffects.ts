@@ -1,0 +1,328 @@
+/**
+ * @file audioEffects.ts
+ * @author Turtle Village
+ * @copyright Copyright (C) 2026 safubuki (Turtle Village)
+ * @license GPL-3.0-or-later
+ * @description 音声エフェクト（ラジオ風・電話・スタジアム・水中など）の一覧と設定値の扱い。
+ *
+ * 音を作る処理は `audioEffectGraph.ts`（Web Audio の標準ノードだけ。AI・通信・外部ライブラリは使わない）。
+ * ここには DOM / Web Audio に触れない純粋な処理だけを置く。
+ *
+ * どのエフェクトが掛かるか（キャプションの個別設定と同じ考え方）:
+ * - カードで選んだもの（`audioEffect`）が最優先。`none` は「一括設定が ON でも、このカードには掛けない」。
+ * - カードが未設定（undefined）なら一括設定に従う。一括設定が OFF・未選択なら何も掛けない。
+ */
+import type { AudioEffectPresetId, AudioEffectSettings, BulkAudioEffect, MediaItem } from '../types';
+import { resolveSplitCompareRoles } from './splitCompare';
+import { getTimelineOverlapToNext } from './transitionTimeline';
+
+export type ActiveAudioEffectPresetId = Exclude<AudioEffectPresetId, 'none'>;
+export type AudioEffectGroupId = 'voice' | 'device' | 'space' | 'tone';
+
+export interface AudioEffectPreset {
+  id: ActiveAudioEffectPresetId;
+  group: AudioEffectGroupId;
+  label: string;
+  /** 閉じた見出しの右などに出す短い名前 */
+  shortLabel: string;
+  description: string;
+  /** 重ねられる環境音の名前（「雑音」「泡の音」など）。無いエフェクトは undefined */
+  noiseLabel?: string;
+  /** 音が終わったあとも響きを残す秒数。響かないエフェクトは 0 */
+  tailSec: number;
+}
+
+export const AUDIO_EFFECT_GROUPS: readonly { id: AudioEffectGroupId; label: string }[] = [
+  { id: 'voice', label: '声を変える（ボイスチェンジャー）' },
+  { id: 'device', label: '機器ごしの音' },
+  { id: 'space', label: '場所の響き' },
+  { id: 'tone', label: '音質を整える' },
+];
+
+export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
+  {
+    id: 'voiceLow',
+    group: 'voice',
+    label: '低い声（男性風）',
+    shortLabel: '低い声',
+    description: '声を低く太くします。女性の声は男性風に、男性の声はさらに重い声になります。',
+    tailSec: 0,
+  },
+  {
+    id: 'voiceHigh',
+    group: 'voice',
+    label: '高い声（女性風）',
+    shortLabel: '高い声',
+    description: '声を高く細くします。男性の声は女性風に、女性の声はさらに高い声になります。',
+    tailSec: 0,
+  },
+  {
+    id: 'voiceChild',
+    group: 'voice',
+    label: '子どもの声',
+    shortLabel: '子どもの声',
+    description: '声をぐっと高く細くした、小さな子どもやアニメのキャラクターのような声です。',
+    tailSec: 0,
+  },
+  {
+    id: 'voiceHelium',
+    group: 'voice',
+    label: 'ヘリウムの声',
+    shortLabel: 'ヘリウム',
+    description: '話す高さはあまり変えずに響きだけを細くした、ヘリウムガスを吸ったような声です。',
+    tailSec: 0,
+  },
+  {
+    id: 'voiceHidden',
+    group: 'voice',
+    label: '別人の声（インタビュー風）',
+    shortLabel: '別人の声',
+    description: '低くこもらせた、テレビの匿名インタビューのような声です。',
+    tailSec: 0,
+  },
+  {
+    id: 'robot',
+    group: 'voice',
+    label: 'ロボット',
+    shortLabel: 'ロボット',
+    description: '金属っぽく震える、機械がしゃべっているような声です。',
+    tailSec: 0.1,
+  },
+  {
+    id: 'radio',
+    group: 'device',
+    label: '昔のラジオ',
+    shortLabel: 'ラジオ',
+    description: '高い音と低い音が削れ、ザーッという雑音が混じる古いラジオの音です。',
+    noiseLabel: '雑音',
+    tailSec: 0,
+  },
+  {
+    id: 'phone',
+    group: 'device',
+    label: '電話',
+    shortLabel: '電話',
+    description: '声の真ん中の高さだけが残る、アナログ電話の受話器ごしの音です。',
+    noiseLabel: '回線の雑音',
+    tailSec: 0,
+  },
+  {
+    id: 'transceiver',
+    group: 'device',
+    label: '無線機（トランシーバー）',
+    shortLabel: '無線機',
+    description: '電話よりさらに狭く、音がつぶれてザラザラした無線の音です。',
+    noiseLabel: '雑音',
+    tailSec: 0,
+  },
+  {
+    id: 'megaphone',
+    group: 'device',
+    label: '拡声器（メガホン）',
+    shortLabel: '拡声器',
+    description: '中くらいの高さが強く割れ、少し跳ね返って聞こえる拡声器の音です。',
+    tailSec: 0.5,
+  },
+  {
+    id: 'record',
+    group: 'device',
+    label: '古いレコード',
+    shortLabel: 'レコード',
+    description: '音がわずかに揺れ、プチプチという針の音が混じります。BGM にも合います。',
+    noiseLabel: '針の音',
+    tailSec: 0,
+  },
+  {
+    id: 'stadium',
+    group: 'space',
+    label: 'スタジアム',
+    shortLabel: 'スタジアム',
+    description: '広い会場の場内放送のように、遅れて何度も跳ね返って響きます。',
+    tailSec: 2.6,
+  },
+  {
+    id: 'hall',
+    group: 'space',
+    label: 'コンサートホール',
+    shortLabel: 'ホール',
+    description: '大きなホールのように、なめらかで長い響きが付きます。',
+    tailSec: 2,
+  },
+  {
+    id: 'bath',
+    group: 'space',
+    label: 'お風呂',
+    shortLabel: 'お風呂',
+    description: 'タイル張りの浴室のように、明るい響きがすぐ返ってきます。',
+    tailSec: 1,
+  },
+  {
+    id: 'cave',
+    group: 'space',
+    label: '洞窟・トンネル',
+    shortLabel: '洞窟',
+    description: '暗くこもった響きと、やまびこのような反響が長く残ります。',
+    tailSec: 3,
+  },
+  {
+    id: 'underwater',
+    group: 'space',
+    label: '水中',
+    shortLabel: '水中',
+    description: '高い音が消えてこもり、ゆらゆら揺れる水の中の音です。',
+    noiseLabel: '泡の音',
+    tailSec: 0.5,
+  },
+  {
+    id: 'nextRoom',
+    group: 'space',
+    label: '隣の部屋（壁ごし）',
+    shortLabel: '壁ごし',
+    description: '壁の向こうから聞こえてくるような、低くこもった音です。',
+    tailSec: 0.4,
+  },
+  {
+    id: 'clear',
+    group: 'tone',
+    label: 'くっきり（声を聞きやすく）',
+    shortLabel: 'くっきり',
+    description: '低いこもりを減らして声の輪郭を立て、小さい声と大きい声の差をそろえます。',
+    tailSec: 0,
+  },
+  {
+    id: 'warm',
+    group: 'tone',
+    label: 'あたたかい',
+    shortLabel: 'あたたかい',
+    description: '耳に刺さる高い音を抑え、低めの音をふくらませたやわらかい音です。',
+    tailSec: 0,
+  },
+  {
+    id: 'bass',
+    group: 'tone',
+    label: '重低音',
+    shortLabel: '重低音',
+    description: '低い音を大きく持ち上げます。BGM の迫力を出したいときに向いています。',
+    tailSec: 0,
+  },
+];
+
+const PRESET_BY_ID = new Map<string, AudioEffectPreset>(
+  AUDIO_EFFECT_PRESETS.map((preset) => [preset.id, preset]),
+);
+
+/** 「それらしく聞こえて、内容も聞き取れる」目安。100% は大げさに掛けたいとき用 */
+export const AUDIO_EFFECT_STRENGTH_DEFAULT = 0.7;
+export const AUDIO_EFFECT_NOISE_DEFAULT = 0.4;
+
+export const DEFAULT_BULK_AUDIO_EFFECT: BulkAudioEffect = { enabled: false };
+
+function clampRatio(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.max(0, Math.min(1, value)) * 100) / 100
+    : fallback;
+}
+
+export function findAudioEffectPreset(id: string | null | undefined): AudioEffectPreset | null {
+  return id ? PRESET_BY_ID.get(id) ?? null : null;
+}
+
+export function createAudioEffectSettings(preset: AudioEffectPresetId): AudioEffectSettings {
+  return { preset, strength: AUDIO_EFFECT_STRENGTH_DEFAULT, noise: AUDIO_EFFECT_NOISE_DEFAULT };
+}
+
+/**
+ * 保存データなど外から来た値を整える。知らないエフェクト（新しい版で作ったデータなど）は
+ * 未設定として扱い、元の音で鳴らす。
+ */
+export function normalizeAudioEffectSettings(value: unknown): AudioEffectSettings | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const candidate = value as Partial<AudioEffectSettings>;
+  if (candidate.preset !== 'none' && !findAudioEffectPreset(candidate.preset)) return undefined;
+  return {
+    preset: candidate.preset as AudioEffectPresetId,
+    strength: clampRatio(candidate.strength, AUDIO_EFFECT_STRENGTH_DEFAULT),
+    noise: clampRatio(candidate.noise, AUDIO_EFFECT_NOISE_DEFAULT),
+  };
+}
+
+export function normalizeBulkAudioEffect(value: unknown): BulkAudioEffect {
+  if (!value || typeof value !== 'object') return DEFAULT_BULK_AUDIO_EFFECT;
+  const candidate = value as Partial<BulkAudioEffect>;
+  const effect = normalizeAudioEffectSettings(candidate.effect);
+  return {
+    enabled: Boolean(candidate.enabled),
+    ...(effect && effect.preset !== 'none' ? { effect } : {}),
+  };
+}
+
+export function isDefaultBulkAudioEffect(bulk: BulkAudioEffect): boolean {
+  return !bulk.enabled && !bulk.effect;
+}
+
+/** 音が変わる設定か（`none`・強さ 0 で環境音も無いものは、何も掛けない） */
+export function isAudibleAudioEffect(
+  settings: AudioEffectSettings | null | undefined,
+): settings is AudioEffectSettings & { preset: ActiveAudioEffectPresetId } {
+  const preset = findAudioEffectPreset(settings?.preset);
+  if (!settings || !preset) return false;
+  return settings.strength > 0 || (Boolean(preset.noiseLabel) && settings.noise > 0);
+}
+
+/** 一括設定で今掛けているエフェクト（OFF・未選択なら null） */
+export function resolveBulkAudioEffect(bulk: BulkAudioEffect | null | undefined): AudioEffectSettings | null {
+  return bulk?.enabled && isAudibleAudioEffect(bulk.effect) ? bulk.effect : null;
+}
+
+/**
+ * カードに実際に掛けるエフェクト。掛けないときは null。
+ * 毎フレーム呼ばれるため、新しいオブジェクトは作らず渡された設定をそのまま返す。
+ */
+export function resolveAudioEffect(
+  own: AudioEffectSettings | null | undefined,
+  bulk: BulkAudioEffect | null | undefined,
+): AudioEffectSettings | null {
+  if (own) return isAudibleAudioEffect(own) ? own : null;
+  return resolveBulkAudioEffect(bulk);
+}
+
+export function getAudioEffectTailSec(settings: AudioEffectSettings | null | undefined): number {
+  if (!settings || settings.strength <= 0) return 0;
+  return findAudioEffectPreset(settings.preset)?.tailSec ?? 0;
+}
+
+/**
+ * 音が終わったあとの響きの音量係数（終わった瞬間が 1、tailSec で 0 の直線）。
+ * プレビュー（毎フレーム）と書き出し（linearRamp）で同じ形にする。
+ */
+export function resolveAudioEffectTailGain(
+  settings: AudioEffectSettings | null | undefined,
+  secondsSinceEnd: number,
+): number {
+  const tailSec = getAudioEffectTailSec(settings);
+  if (tailSec <= 0 || !(secondsSinceEnd >= 0) || secondsSinceEnd >= tailSec) return 0;
+  return 1 - secondsSinceEnd / tailSec;
+}
+
+/**
+ * 動画カードの終わりで、響きを次のカードへ残してよいか。
+ * フェードアウト・ディゾルブは終わりまでに無音になり、2 画面表示はペアでまとめて音を消すため、
+ * あとから響きだけが戻ってこないよう残さない。
+ */
+export function canVideoClipRingOut(items: readonly MediaItem[], index: number): boolean {
+  const item = items[index];
+  return Boolean(item)
+    && item.type === 'video'
+    && !item.fadeOut
+    && resolveSplitCompareRoles(items)[index] === null
+    && getTimelineOverlapToNext(items, index) <= 0;
+}
+
+/** 変更検知（自動保存・プレビューキャッシュ）用のキー。未設定は空文字 */
+export function buildAudioEffectKey(settings: AudioEffectSettings | null | undefined): string {
+  return settings ? `${settings.preset}@${settings.strength}/${settings.noise}` : '';
+}
+
+export function buildBulkAudioEffectKey(bulk: BulkAudioEffect): string {
+  return `${bulk.enabled ? 1 : 0}${buildAudioEffectKey(bulk.effect)}`;
+}

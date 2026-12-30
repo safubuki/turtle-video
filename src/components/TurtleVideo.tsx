@@ -40,7 +40,7 @@ import type { ExportPreparationStep } from '../hooks/export-strategies/types';
 import { usePreventUnload } from '../hooks/usePreventUnload';
 import { usePreventWindowFileDrop } from '../hooks/useFileDropZone';
 import { useTimelineWaveform } from '../hooks/useTimelineWaveform';
-import { useHasHighFrameRateSource } from '../hooks/useHasHighFrameRateSource';
+import { useAutoExportFrameRate } from '../hooks/useAutoExportFrameRate';
 import { DEFAULT_EXPORT_FRAME_INTERPOLATION, DEFAULT_EXPORT_FRAME_RATE } from '../utils/exportFrameRate';
 import { findAdjacentSilenceBoundary, planClippingFixUpdates, planVolumeMaximizeUpdates } from '../utils/timelineWaveform';
 import { useProjectStore } from '../stores/projectStore';
@@ -105,6 +105,8 @@ import type { ColorSnapshot } from './media/ClipColorPanel';
 import type { MediaComposition, MediaMotionPoint } from '../utils/mediaMotion';
 import { buildMediaStretchKey, type MediaStretch } from '../utils/mediaStretch';
 import { isBgmRemovalActive, isVoiceRemovalActive } from '../utils/voiceIsolationMix';
+import { releaseLiveAudioEffect } from '../utils/audioEffectLiveChain';
+import { isDefaultBulkAudioEffect, resolveBulkAudioEffect } from '../utils/audioEffects';
 import {
   getMixedAudioKey,
   getMixedVoiceAudio,
@@ -293,6 +295,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const resetBulkVideoAudioSettings = useMediaStore((s) => s.resetBulkVideoAudioSettings);
   const bulkColorEnabled = useMediaStore((s) => s.bulkColorEnabled);
   const bulkColorAdjust = useMediaStore((s) => s.bulkColorAdjust);
+  const bulkVideoAudioEffect = useMediaStore((s) => s.bulkVideoAudioEffect);
+  const setBulkVideoAudioEffect = useMediaStore((s) => s.setBulkVideoAudioEffect);
+  const updateAudioEffect = useMediaStore((s) => s.updateAudioEffect);
+  const clearVideoAudioEffects = useMediaStore((s) => s.clearVideoAudioEffects);
   const bulkColorPresetId = useMediaStore((s) => s.bulkColorPresetId);
   const bulkColorPresetStrength = useMediaStore((s) => s.bulkColorPresetStrength);
   const setBulkColorEnabled = useMediaStore((s) => s.setBulkColorEnabled);
@@ -333,6 +339,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const setBgmAudioNormalizeMode = useAudioStore((s) => s.setBgmAudioNormalizeMode);
   const applyBgmNormalizeGains = useAudioStore((s) => s.applyBgmNormalizeGains);
   const setAllBgmClipsMuted = useAudioStore((s) => s.setAllBgmClipsMuted);
+  const bulkBgmAudioEffect = useAudioStore((s) => s.bulkBgmAudioEffect);
+  const setBulkBgmAudioEffect = useAudioStore((s) => s.setBulkBgmAudioEffect);
+  const clearBgmAudioEffects = useAudioStore((s) => s.clearBgmAudioEffects);
 
   const narrations = useAudioStore((s) => s.narrations);
   const isNarrationLocked = useAudioStore((s) => s.isNarrationLocked);
@@ -347,6 +356,10 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const setNarrationAudioNormalizeMode = useAudioStore((s) => s.setNarrationAudioNormalizeMode);
   const applyNarrationNormalizeGains = useAudioStore((s) => s.applyNarrationNormalizeGains);
   const setAllNarrationsMuted = useAudioStore((s) => s.setAllNarrationsMuted);
+  const bulkNarrationAudioEffect = useAudioStore((s) => s.bulkNarrationAudioEffect);
+  const setBulkNarrationAudioEffect = useAudioStore((s) => s.setBulkNarrationAudioEffect);
+  const updateNarrationAudioEffect = useAudioStore((s) => s.updateNarrationAudioEffect);
+  const clearNarrationAudioEffects = useAudioStore((s) => s.clearNarrationAudioEffects);
   const addNarration = useAudioStore((s) => s.addNarration);
   const splitNarration = useAudioStore((s) => s.splitNarration);
   const updateNarrationStartTime = useAudioStore((s) => s.updateNarrationStartTime);
@@ -3250,6 +3263,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
 
     // オーディオノードを解放
     if (sourceNodesRef.current[id]) {
+      releaseLiveAudioEffect(sourceNodesRef.current[id]);
       try {
         sourceNodesRef.current[id].disconnect();
       } catch (e) {
@@ -3799,6 +3813,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       || narrationAudioNormalizeEnabled
       || bulkNarrationVolume !== 1
       || narrationAudioNormalizeMode !== 'mean'
+      || !isDefaultBulkAudioEffect(bulkVideoAudioEffect)
+      || !isDefaultBulkAudioEffect(bulkBgmAudioEffect)
+      || !isDefaultBulkAudioEffect(bulkNarrationAudioEffect)
     ),
     [
       mediaItems.length,
@@ -3826,6 +3843,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       narrationAudioNormalizeEnabled,
       bulkNarrationVolume,
       narrationAudioNormalizeMode,
+      bulkVideoAudioEffect,
+      bulkBgmAudioEffect,
+      bulkNarrationAudioEffect,
     ],
   );
 
@@ -3839,18 +3859,21 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       || mediaState.bulkVideoVolumeEnabled
       || mediaState.videoAudioNormalizeEnabled
       || mediaState.bulkVideoVolume !== 1
-      || mediaState.videoAudioNormalizeMode !== 'mean';
+      || mediaState.videoAudioNormalizeMode !== 'mean'
+      || !isDefaultBulkAudioEffect(mediaState.bulkVideoAudioEffect);
     const hasBulkColor = mediaState.bulkColorEnabled || Boolean(mediaState.bulkColorAdjust);
     const hasBulkBgmAudio = audioState.bulkBgmMuted
       || audioState.bulkBgmVolumeEnabled
       || audioState.bgmAudioNormalizeEnabled
       || audioState.bulkBgmVolume !== 1
-      || audioState.bgmAudioNormalizeMode !== 'mean';
+      || audioState.bgmAudioNormalizeMode !== 'mean'
+      || !isDefaultBulkAudioEffect(audioState.bulkBgmAudioEffect);
     const hasBulkNarrationAudio = audioState.bulkNarrationMuted
       || audioState.bulkNarrationVolumeEnabled
       || audioState.narrationAudioNormalizeEnabled
       || audioState.bulkNarrationVolume !== 1
-      || audioState.narrationAudioNormalizeMode !== 'mean';
+      || audioState.narrationAudioNormalizeMode !== 'mean'
+      || !isDefaultBulkAudioEffect(audioState.bulkNarrationAudioEffect);
 
     if (
       mediaItems.length === 0
@@ -3878,6 +3901,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     pause();
     setProcessing(false);
     Object.values(sourceNodesRef.current).forEach((n) => {
+      releaseLiveAudioEffect(n);
       try {
         n.disconnect();
       } catch (e) {
@@ -4545,11 +4569,16 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     renderFrame,
   ]);
 
-  // 60fps 相当の動画素材があるときだけ、動画出力オプションで 60fps を提案する（自動では切り替えない）
-  const hasHighFrameRateSource = useHasHighFrameRateSource(
+  // 動画がすべて 60fps 相当なら書き出しも 60fps にする。30fps などと混ざるときは変えず、オプション内で案内する
+  const sourceFrameRateKind = useAutoExportFrameRate({
     mediaItems,
-    uiCapabilities.supportsExportFrameRateSelection,
-  );
+    enabled: uiCapabilities.supportsExportFrameRateSelection,
+    restoreEpoch: clipListRestoreEpoch,
+    onAutoEnabled: () => showToast(
+      '60fps の動画に合わせて、書き出しを 60fps にしました（時間は約2倍）。動画出力オプションで変えられます。',
+      6000,
+    ),
+  });
 
   // Issue #114: 書き出しオプション（セッション中のみ。プロジェクト保存対象外）
   const [exportOutputOptions, setExportOutputOptions] = useState<ExportOutputOptions>(
@@ -5155,6 +5184,11 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
                   onApplyNormalizeGains={applyVideoNormalizeGains}
                   onMaximizeVolume={supportsTimelineWaveform ? () => handleMaximizeVolume('video') : undefined}
                   maximizeAvailable={maximizeVolumeAvailable}
+                  bulkAudioEffect={bulkVideoAudioEffect}
+                  onChangeBulkAudioEffect={uiCapabilities.supportsAudioEffects
+                    ? withoutPreviewPause('update-bulk-video-audio-effect', setBulkVideoAudioEffect)
+                    : undefined}
+                  onClearAudioEffects={withoutPreviewPause('clear-video-audio-effects', clearVideoAudioEffects)}
                 />
               ) : undefined}
               colorSettingsPanel={uiCapabilities.supportsMediaColor ? (
@@ -5218,6 +5252,8 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
               onResetMediaColor={handleResetMediaColor}
               onResetMediaSetting={handleResetMediaSetting}
               onUpdateMediaVolume={withoutPreviewPause('update-media-volume', updateVolume)}
+              onUpdateMediaAudioEffect={withoutPreviewPause('update-media-audio-effect', updateAudioEffect)}
+              bulkAudioEffect={resolveBulkAudioEffect(bulkVideoAudioEffect)}
               onToggleMediaMute={withPreviewPause('toggle-media-mute', toggleMute)}
               bulkVolumeEnabled={bulkVideoVolumeEnabled}
               onBeforeTransitionEdit={() => pausePreviewBeforeEdit('edit-clip-transition')}
@@ -5256,6 +5292,11 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
                   onApplyNormalizeGains={applyBgmNormalizeGains}
                   onMaximizeVolume={supportsTimelineWaveform ? () => handleMaximizeVolume('bgm') : undefined}
                   maximizeAvailable={maximizeVolumeAvailable}
+                  bulkAudioEffect={bulkBgmAudioEffect}
+                  onChangeBulkAudioEffect={uiCapabilities.supportsAudioEffects
+                    ? withoutPreviewPause('update-bulk-bgm-audio-effect', setBulkBgmAudioEffect)
+                    : undefined}
+                  onClearAudioEffects={withoutPreviewPause('clear-bgm-audio-effects', clearBgmAudioEffects)}
                 />
               ) : undefined}
               bulkVolumeEnabled={bulkBgmVolumeEnabled}
@@ -5303,6 +5344,11 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
                   onApplyNormalizeGains={applyNarrationNormalizeGains}
                   onMaximizeVolume={supportsTimelineWaveform ? () => handleMaximizeVolume('narration') : undefined}
                   maximizeAvailable={maximizeVolumeAvailable}
+                  bulkAudioEffect={bulkNarrationAudioEffect}
+                  onChangeBulkAudioEffect={uiCapabilities.supportsAudioEffects
+                    ? withoutPreviewPause('update-bulk-narration-audio-effect', setBulkNarrationAudioEffect)
+                    : undefined}
+                  onClearAudioEffects={withoutPreviewPause('clear-narration-audio-effects', clearNarrationAudioEffects)}
                 />
               ) : undefined}
               bulkVolumeEnabled={bulkNarrationVolumeEnabled}
@@ -5329,6 +5375,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
               onSplitNarration={handleSplitNarration}
               onUpdateVolume={handleUpdateNarrationVolume}
               onToggleMute={handleToggleNarrationMute}
+              onUpdateAudioEffect={withoutPreviewPause('update-narration-audio-effect', updateNarrationAudioEffect)}
               onUpdateTrimStart={handleUpdateNarrationTrimStart}
               onUpdateTrimEnd={handleUpdateNarrationTrimEnd}
               formatTime={formatTime}
@@ -5462,7 +5509,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
                 supportsCaptionLayerExport={supportsCaptionLayerExport}
                 onDownloadSubtitles={downloadSubtitleFiles}
                 hasCaptionsForSubtitleExport={captions.length > 0}
-                hasHighFrameRateSource={hasHighFrameRateSource}
+                sourceFrameRateKind={sourceFrameRateKind}
               />
             </div>
           </div>

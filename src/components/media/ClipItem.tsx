@@ -25,7 +25,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
-import type { BgmKeepPoint, MediaColorAdjust, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoPlaybackSpeed } from '../../types';
+import type { AudioEffectSettings, BgmKeepPoint, MediaColorAdjust, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoPlaybackSpeed } from '../../types';
 import ClipThumbnail from '../common/ClipThumbnail';
 import ClipFileNameButton from './ClipFileNameButton';
 import StableLabel from '../common/StableLabel';
@@ -90,6 +90,8 @@ import type { MediaComposition, MediaMotionPoint } from '../../utils/mediaMotion
 import { resolveMediaStretchFactor, type MediaStretch } from '../../utils/mediaStretch';
 import ClipCompositionPanel from './ClipCompositionPanel';
 import ClipBgmRemovalField from './ClipBgmRemovalField';
+import AudioEffectField from '../common/AudioEffectField';
+import { findAudioEffectPreset, isAudibleAudioEffect } from '../../utils/audioEffects';
 import type { VoiceIsolationStatus } from '../../utils/voiceIsolationService';
 import type { VoiceIsolationLevels } from '../../utils/voiceIsolationMix';
 import ClipColorPanel, { type ColorSnapshot } from './ClipColorPanel';
@@ -178,6 +180,10 @@ export interface ClipItemProps {
   onRequestBgmAnalysis?: () => void;
   /** 分離し終えた素材の音の大きさ（BGM の減り具合のグラフ用） */
   bgmRemovalLevels?: VoiceIsolationLevels | null;
+  /** 音声エフェクト（standard の動画のみ。未指定なら欄を出さない。undefined で一括設定に従う） */
+  onUpdateAudioEffect?: (effect: AudioEffectSettings | undefined) => void;
+  /** 一括設定で今掛かっている音声エフェクト（無ければ null） */
+  bulkAudioEffect?: AudioEffectSettings | null;
   /** 一括音量が有効なときは個別スライダーを無効化する */
   bulkVolumeEnabled?: boolean;
   onUpdatePlaybackSpeed?: (speed: VideoPlaybackSpeed) => void;
@@ -355,6 +361,8 @@ const ClipItem: React.FC<ClipItemProps> = ({
   bgmRemovalStatus,
   onRequestBgmAnalysis,
   bgmRemovalLevels,
+  onUpdateAudioEffect,
+  bulkAudioEffect = null,
   bulkVolumeEnabled = false,
   onUpdatePlaybackSpeed,
   onUpdateShowSpeedBadge,
@@ -387,6 +395,11 @@ const ClipItem: React.FC<ClipItemProps> = ({
   // 位置の px ⇔ % はプレビュー寸法が基準（書き出し中も表示の % を変えない）
   const canvasWidth = useCanvasStore((s) => s.previewWidth);
   const canvasHeight = useCanvasStore((s) => s.previewHeight);
+  const activeAudioEffect = v.audioEffect ?? bulkAudioEffect;
+  /** 音量の欄を閉じていても、掛けているエフェクトが分かるようにする */
+  const audioEffectName = onUpdateAudioEffect && isAudibleAudioEffect(activeAudioEffect)
+    ? findAudioEffectPreset(activeAudioEffect.preset)?.shortLabel
+    : undefined;
   const isDisabled = isClipsLocked || v.isLocked;
   const playbackSpeed = normalizeVideoPlaybackSpeed(v.playbackSpeed);
   const speedBadgeLabelStyle = normalizeSpeedBadgeLabelStyle(v.speedBadgeLabelStyle);
@@ -1028,6 +1041,12 @@ const ClipItem: React.FC<ClipItemProps> = ({
             disabled={isDisabled}
             controlsId={`clip-volume-speed-${v.id}`}
             onToggle={() => setIsVolumeSpeedOpen(!isVolumeSpeedOpen)}
+            trailing={audioEffectName && (
+              <span className="rounded-full border border-sky-500/50 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-200">
+                {audioEffectName}
+              </span>
+            )}
+            showHint={!audioEffectName}
           />
           {isVolumeSpeedOpen && (
             <div
@@ -1081,6 +1100,15 @@ const ClipItem: React.FC<ClipItemProps> = ({
               </div>
             )}
             </div>
+            {onUpdateAudioEffect && (
+              <AudioEffectField
+                target="動画"
+                effect={v.audioEffect}
+                bulkEffect={bulkAudioEffect}
+                disabled={isDisabled}
+                onChange={onUpdateAudioEffect}
+              />
+            )}
             {onUpdateBgmKeepRatio && (
               <ClipBgmRemovalField
                 itemId={v.id}

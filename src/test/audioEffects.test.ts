@@ -1,0 +1,192 @@
+/**
+ * @file audioEffects.test.ts
+ * @description 音声エフェクトの設定値（保存データの読み取り・個別と一括の優先順位・響きの残し方）とストア操作。
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AudioEffectSettings, MediaItem, NarrationClip } from '../types';
+import {
+  AUDIO_EFFECT_GROUPS,
+  AUDIO_EFFECT_PRESETS,
+  buildAudioEffectKey,
+  canVideoClipRingOut,
+  createAudioEffectSettings,
+  DEFAULT_BULK_AUDIO_EFFECT,
+  getAudioEffectTailSec,
+  normalizeAudioEffectSettings,
+  normalizeBulkAudioEffect,
+  resolveAudioEffect,
+  resolveAudioEffectTailGain,
+} from '../utils/audioEffects';
+import { useAudioStore } from '../stores/audioStore';
+import { useMediaStore } from '../stores/mediaStore';
+
+const radio: AudioEffectSettings = { preset: 'radio', strength: 0.7, noise: 0.4 };
+const stadium: AudioEffectSettings = { preset: 'stadium', strength: 0.7, noise: 0.4 };
+
+function createVideo(overrides: Partial<MediaItem> = {}): MediaItem {
+  return {
+    id: 'v1', file: new File(['x'], 'v.mp4', { type: 'video/mp4' }), type: 'video', url: 'blob:v', volume: 1,
+    isMuted: false, fadeIn: false, fadeOut: false, fadeInDuration: 1, fadeOutDuration: 1, duration: 5,
+    originalDuration: 5, trimStart: 0, trimEnd: 5, scale: 1, positionX: 0, positionY: 0,
+    isTransformOpen: false, isLocked: false, ...overrides,
+  };
+}
+
+function createClip(id: string, overrides: Partial<NarrationClip> = {}): NarrationClip {
+  return {
+    id, sourceType: 'file', file: new File(['x'], `${id}.wav`, { type: 'audio/wav' }), url: `blob:${id}`,
+    startTime: 0, volume: 1, isMuted: false, trimStart: 0, trimEnd: 4, duration: 4, isAiEditable: false, ...overrides,
+  };
+}
+
+describe('音声エフェクトの一覧', () => {
+  it('id は重複せず、すべてどれかの分類に入る', () => {
+    const ids = AUDIO_EFFECT_PRESETS.map((preset) => preset.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const groups = new Set(AUDIO_EFFECT_GROUPS.map((group) => group.id));
+    expect(AUDIO_EFFECT_PRESETS.every((preset) => groups.has(preset.group))).toBe(true);
+  });
+});
+
+describe('保存データの読み取り', () => {
+  it('知らないエフェクト・壊れた値は未設定にし、強さは範囲に収める', () => {
+    expect(normalizeAudioEffectSettings(undefined)).toBeUndefined();
+    expect(normalizeAudioEffectSettings('radio')).toBeUndefined();
+    expect(normalizeAudioEffectSettings({ preset: 'future-effect', strength: 1, noise: 1 })).toBeUndefined();
+    expect(normalizeAudioEffectSettings({ preset: 'phone', strength: 9, noise: -3 })).toEqual({ preset: 'phone', strength: 1, noise: 0 });
+    expect(normalizeAudioEffectSettings({ preset: 'phone' })).toEqual(createAudioEffectSettings('phone'));
+    expect(normalizeAudioEffectSettings({ preset: 'none', strength: 0.5, noise: 0.5 })?.preset).toBe('none');
+  });
+
+  it('一括設定は OFF でも選んだ種類を覚え、「なし」は未選択として扱う', () => {
+    expect(normalizeBulkAudioEffect(null)).toEqual({ enabled: false });
+    expect(normalizeBulkAudioEffect({ enabled: false, effect: radio })).toEqual({ enabled: false, effect: radio });
+    expect(normalizeBulkAudioEffect({ enabled: true, effect: { ...radio, preset: 'none' } })).toEqual({ enabled: true });
+  });
+});
+
+describe('どのエフェクトが掛かるか', () => {
+  it('個別 → 一括の順に決め、個別の「なし」は一括を打ち消す', () => {
+    const bulk = { enabled: true, effect: stadium };
+    expect(resolveAudioEffect(undefined, bulk)).toBe(stadium);
+    expect(resolveAudioEffect(radio, bulk)).toBe(radio);
+    expect(resolveAudioEffect({ ...radio, preset: 'none' }, bulk)).toBeNull();
+    expect(resolveAudioEffect(undefined, { ...bulk, enabled: false })).toBeNull();
+    expect(resolveAudioEffect(undefined, { enabled: true })).toBeNull();
+  });
+
+  it('強さ 0% は元の音。ただし環境音のあるエフェクトは、雑音だけを足せる', () => {
+    expect(resolveAudioEffect({ ...stadium, strength: 0 }, null)).toBeNull();
+    expect(resolveAudioEffect({ ...radio, strength: 0, noise: 0 }, null)).toBeNull();
+    expect(resolveAudioEffect({ ...radio, strength: 0 }, null)).not.toBeNull();
+  });
+});
+
+describe('音が終わったあとの響き', () => {
+  it('響くエフェクトだけ、決まった秒数で直線的に 0 へ下がる', () => {
+    const tail = getAudioEffectTailSec(stadium);
+    expect(tail).toBeGreaterThan(1);
+    expect(resolveAudioEffectTailGain(stadium, 0)).toBe(1);
+    expect(resolveAudioEffectTailGain(stadium, tail / 2)).toBeCloseTo(0.5, 6);
+    expect(resolveAudioEffectTailGain(stadium, tail)).toBe(0);
+    expect(resolveAudioEffectTailGain(stadium, -0.1)).toBe(0);
+    expect(resolveAudioEffectTailGain(radio, 0)).toBe(0);
+    expect(resolveAudioEffectTailGain({ ...stadium, strength: 0 }, 0)).toBe(0);
+    expect(resolveAudioEffectTailGain(null, 0)).toBe(0);
+  });
+
+  it('フェードアウト・ディゾルブ・2 画面表示・画像では、響きを次のカードへ残さない', () => {
+    const next = createVideo({ id: 'v2' });
+    expect(canVideoClipRingOut([createVideo(), next], 0)).toBe(true);
+    expect(canVideoClipRingOut([createVideo({ fadeOut: true }), next], 0)).toBe(false);
+    expect(canVideoClipRingOut([createVideo({ transitionToNext: { type: 'dissolve', duration: 1 } }), next], 0)).toBe(false);
+    expect(canVideoClipRingOut([createVideo({ transitionToNext: { type: 'fade-black', duration: 1 } }), next], 0)).toBe(true);
+    const compare = createVideo({
+      splitCompareToNext: {
+        layout: 'horizontal', divider: 'straight', fit: 'cover', lineColor: 'white',
+        fadeIn: false, fadeOut: false, fadeInDuration: 1, fadeOutDuration: 1,
+      },
+    });
+    expect(canVideoClipRingOut([compare, next], 0)).toBe(false);
+    expect(canVideoClipRingOut([compare, next], 1)).toBe(false);
+    expect(canVideoClipRingOut([createVideo({ type: 'image' })], 0)).toBe(false);
+    expect(canVideoClipRingOut([], 0)).toBe(false);
+  });
+});
+
+describe('変更検知のキー', () => {
+  it('種類・強さ・環境音のどれが変わっても変わり、未設定は空', () => {
+    const keys = [undefined, radio, { ...radio, strength: 0.5 }, { ...radio, noise: 0 }, stadium].map(buildAudioEffectKey);
+    expect(keys[0]).toBe('');
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('ストア操作', () => {
+  beforeEach(() => {
+    useMediaStore.setState({
+      mediaItems: [createVideo(), createVideo({ id: 'img', type: 'image' })],
+      bulkVideoAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
+    });
+    useAudioStore.setState({
+      bgmClips: [createClip('bgmclip_1')],
+      narrations: [createClip('narration_1')],
+      bulkBgmAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
+      bulkNarrationAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
+    });
+  });
+
+  it('動画だけに個別のエフェクトを付け、まとめて外せる', () => {
+    useMediaStore.getState().updateAudioEffect('v1', radio);
+    useMediaStore.getState().updateAudioEffect('img', radio);
+    expect(useMediaStore.getState().mediaItems.map((item) => item.audioEffect)).toEqual([radio, undefined]);
+    useMediaStore.getState().clearVideoAudioEffects();
+    expect(useMediaStore.getState().mediaItems[0].audioEffect).toBeUndefined();
+  });
+
+  it('一括を ON/OFF してもカードの個別設定と、一括で選んだ種類は残る', () => {
+    useMediaStore.getState().updateAudioEffect('v1', radio);
+    useMediaStore.getState().setBulkVideoAudioEffect({ effect: stadium });
+    useMediaStore.getState().setBulkVideoAudioEffect({ enabled: true });
+    useMediaStore.getState().setBulkVideoAudioEffect({ enabled: false });
+    expect(useMediaStore.getState().bulkVideoAudioEffect).toEqual({ enabled: false, effect: stadium });
+    expect(useMediaStore.getState().mediaItems[0].audioEffect).toEqual(radio);
+    useMediaStore.getState().setBulkVideoAudioEffect({ effect: undefined });
+    expect(useMediaStore.getState().bulkVideoAudioEffect.effect).toBeUndefined();
+  });
+
+  it('BGM とナレーションは互いに影響しない', () => {
+    const store = useAudioStore.getState();
+    store.setBulkBgmAudioEffect({ enabled: true, effect: stadium });
+    store.updateNarrationAudioEffect('narration_1', radio);
+    let state = useAudioStore.getState();
+    expect(state.bulkNarrationAudioEffect.enabled).toBe(false);
+    expect(state.bgmClips[0].audioEffect).toBeUndefined();
+    expect(state.narrations[0].audioEffect).toEqual(radio);
+
+    store.updateBgmClipAudioEffect('bgmclip_1', radio);
+    store.clearNarrationAudioEffects();
+    state = useAudioStore.getState();
+    expect(state.bgmClips[0].audioEffect).toEqual(radio);
+    expect(state.narrations[0].audioEffect).toBeUndefined();
+    store.clearBgmAudioEffects();
+    expect(useAudioStore.getState().bgmClips[0].audioEffect).toBeUndefined();
+  });
+
+  it('ナレーションを分割すると、前半・後半とも同じエフェクトのまま', () => {
+    useAudioStore.getState().updateNarrationAudioEffect('narration_1', radio);
+    useAudioStore.getState().splitNarration('narration_1', 2);
+    expect(useAudioStore.getState().narrations.map((clip) => clip.audioEffect)).toEqual([radio, radio]);
+  });
+
+  it('一括クリア用の初期化で、一括エフェクトも元へ戻る', () => {
+    useMediaStore.getState().setBulkVideoAudioEffect({ enabled: true, effect: radio });
+    useAudioStore.getState().setBulkBgmAudioEffect({ enabled: true, effect: radio });
+    useAudioStore.getState().setBulkNarrationAudioEffect({ enabled: true, effect: radio });
+    useMediaStore.getState().resetBulkVideoAudioSettings();
+    useAudioStore.getState().resetBulkAudioSettings();
+    expect(useMediaStore.getState().bulkVideoAudioEffect).toEqual(DEFAULT_BULK_AUDIO_EFFECT);
+    expect(useAudioStore.getState().bulkBgmAudioEffect).toEqual(DEFAULT_BULK_AUDIO_EFFECT);
+    expect(useAudioStore.getState().bulkNarrationAudioEffect).toEqual(DEFAULT_BULK_AUDIO_EFFECT);
+  });
+});

@@ -71,6 +71,9 @@ import {
 } from '../../../utils/audioTimeStretch';
 import { isBgmRemovalActive } from '../../../utils/voiceIsolationMix';
 import { getMixedVoiceAudio } from '../../../utils/voiceIsolationService';
+import { canVideoClipRingOut } from '../../../utils/audioEffects';
+import { resolveMediaItemAudioEffect, resolvePipelineClipAudioEffect } from '../audioEffectSelection';
+import { applyExportVoiceChanger, connectExportAudioSource } from './exportAudioEffects';
 import {
   resolveVideoEncoderConfig,
   buildBaselineVideoEncoderConfig,
@@ -895,15 +898,23 @@ async function offlineRenderAudio(
 
       if (audioBuffer) {
         const source = offlineCtx.createBufferSource();
-        source.buffer = audioBuffer;
         const gain = offlineCtx.createGain();
-        source.connect(gain);
         gain.connect(offlineCtx.destination);
 
         const vol = resolveMediaPlaybackVolume(item);
         const mediaRange = mediaRangeByItemId.get(item.id);
         const clipStart = mediaRange?.start ?? timelinePosition;
         const clipEnd = clipStart + item.duration;
+        const audioEffect = resolveMediaItemAudioEffect(item);
+        connectExportAudioSource({
+          ctx: offlineCtx,
+          source,
+          gain,
+          settings: audioEffect,
+          startSec: clipStart,
+          endSec: clipEnd,
+          maxTailSec: canVideoClipRingOut(mediaItems, mediaRange?.index ?? mediaItems.indexOf(item)) ? Infinity : 0,
+        });
 
         // フェード区間（重なった場合に按分）。並べて比較のペアは 2 枚とも同じ区間・同じ秒数
         // （ペアの始まり〜長いほうの終わり、ペア設定のフェード）で、映像と一緒に立ち上がり・消える。
@@ -973,6 +984,13 @@ async function offlineRenderAudio(
           }),
           playSourceDuration,
         });
+        source.buffer = await applyExportVoiceChanger(
+          offlineCtx,
+          audioBuffer,
+          audioEffect,
+          { startSec: schedule.offsetSec, durationSec: schedule.durationSec },
+          signal,
+        );
         source.playbackRate.value = schedule.playbackRate;
         source.start(clipStart, schedule.offsetSec, schedule.durationSec);
         scheduledSources++;
@@ -992,6 +1010,7 @@ async function offlineRenderAudio(
           usedSpeedAlignedPcm,
           scheduleDuration: Math.round(schedule.durationSec * 100) / 100,
           volume: vol,
+          audioEffect: audioEffect?.preset ?? null,
           bufferDuration: Math.round(audioBuffer.duration * 100) / 100,
           bufferSampleRate: audioBuffer.sampleRate,
           scheduledSources,
@@ -1118,9 +1137,7 @@ async function offlineRenderAudio(
     if (!audioBuffer) return;
 
     const source = offlineCtx.createBufferSource();
-    source.buffer = audioBuffer;
     const gain = offlineCtx.createGain();
-    source.connect(gain);
     gain.connect(offlineCtx.destination);
 
     // 設定区間は保持し、動画尺 D で有効区間のみ再生（Issue #206・プレビューと同一契約）
@@ -1145,6 +1162,28 @@ async function offlineRenderAudio(
       playDuration = Math.min(playDuration, endrollNarrationCutoff - clipStart);
     }
     if (playDuration <= 0) return;
+
+    // 響きもエンドロールへはみ出させない（ナレーションは本編の終わりで無音にする）
+    const tailRoomSec = endrollNarrationCutoff !== null && !isBgmClipId(clip.id)
+      ? endrollNarrationCutoff - (clipStart + playDuration)
+      : Infinity;
+    const audioEffect = resolvePipelineClipAudioEffect(clip);
+    source.buffer = await applyExportVoiceChanger(
+      offlineCtx,
+      audioBuffer,
+      audioEffect,
+      { startSec: trimStart, durationSec: playDuration },
+      signal,
+    );
+    connectExportAudioSource({
+      ctx: offlineCtx,
+      source,
+      gain,
+      settings: audioEffect,
+      startSec: clipStart,
+      endSec: clipStart + playDuration,
+      maxTailSec: clip.fadeOut ? 0 : tailRoomSec,
+    });
 
     const clipVol = resolveMediaPlaybackVolume(clip);
     const clipFadeInDur = clip.fadeIn ? Math.min(clip.fadeInDuration || 1, playDuration) : 0;

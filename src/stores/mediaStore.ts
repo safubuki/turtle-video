@@ -12,7 +12,7 @@
  */
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { BgmKeepPoint, MediaColorAdjust, MediaColorMatch, MediaColorPresetId, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoAudioNormalizeMode, VideoPlaybackSpeed } from '../types';
+import type { AudioEffectSettings, BgmKeepPoint, BulkAudioEffect, MediaColorAdjust, MediaColorMatch, MediaColorPresetId, MediaItem, MediaZoomDirection, SpeedBadgeLabelStyle, VideoAudioNormalizeMode, VideoPlaybackSpeed } from '../types';
 import {
   MEDIA_COLOR_PRESET_STRENGTH_DEFAULT,
   findMediaColorPreset,
@@ -92,6 +92,11 @@ import {
 } from '../utils/mediaMotion';
 import { useLogStore } from './logStore';
 import { normalizeBgmKeepCurve, normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
+import {
+  DEFAULT_BULK_AUDIO_EFFECT,
+  normalizeAudioEffectSettings,
+  normalizeBulkAudioEffect,
+} from '../utils/audioEffects';
 
 export type ProjectPosterMode = 'auto' | 'manual';
 
@@ -167,6 +172,8 @@ interface MediaState {
   videoAudioNormalizeEnabled: boolean;
   /** 音量揃えの目標。mean=平均、loudest=一番大きい音。旧データは mean */
   videoAudioNormalizeMode: VideoAudioNormalizeMode;
+  /** 動画の一括音声エフェクト。カードで個別に選んだもの（audioEffect）を優先する */
+  bulkVideoAudioEffect: BulkAudioEffect;
   /** 全体の色合い一括設定。ON のとき個別色合いの上から重ね掛けする（standard 限定 UI） */
   bulkColorEnabled: boolean;
   /** 全体の色合いの 5 項目（明るさ・コントラスト・彩度・色温度・色かぶり）。すべて 0 なら undefined */
@@ -299,6 +306,12 @@ interface MediaState {
   updateVoiceKeepRatio: (id: string, ratio: number) => void;
   /** 背景音・人の声の除去を時間で変える点（undefined で「一定」に戻す。一定の値はそのまま残る） */
   updateBgmKeepCurve: (id: string, curve: BgmKeepPoint[] | undefined) => void;
+  /** カードの音声エフェクト（undefined で一括設定に従う。動画のみ） */
+  updateAudioEffect: (id: string, effect: AudioEffectSettings | undefined) => void;
+  /** 一括音声エフェクトの ON/OFF・種類・強さを変える（カードの個別設定は書き換えない） */
+  setBulkVideoAudioEffect: (patch: Partial<BulkAudioEffect>) => void;
+  /** すべての動画の個別エフェクトを外し、一括設定にそろえる */
+  clearVideoAudioEffects: () => void;
   toggleMute: (id: string) => void;
   /** 動画の再生速度（0.5〜8.0）。タイムライン尺を再計算する */
   updateVideoPlaybackSpeed: (id: string, speed: VideoPlaybackSpeed) => void;
@@ -372,6 +385,7 @@ interface MediaState {
       bulkVideoVolume?: number;
       videoAudioNormalizeEnabled?: boolean;
       videoAudioNormalizeMode?: VideoAudioNormalizeMode;
+      bulkVideoAudioEffect?: BulkAudioEffect;
     },
     colorSettings?: {
       bulkColorEnabled?: boolean;
@@ -407,6 +421,7 @@ export const useMediaStore = create<MediaState>()(
       bulkVideoVolume: 1,
       videoAudioNormalizeEnabled: false,
       videoAudioNormalizeMode: 'mean',
+      bulkVideoAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
       bulkColorEnabled: false,
       bulkColorAdjust: undefined,
       bulkColorPresetId: null,
@@ -1297,6 +1312,29 @@ export const useMediaStore = create<MediaState>()(
         }));
       },
 
+      updateAudioEffect: (id, effect) => {
+        const normalized = normalizeAudioEffectSettings(effect);
+        set((state) => ({
+          mediaItems: state.mediaItems.map((item) => (
+            item.id === id && item.type === 'video' ? { ...item, audioEffect: normalized } : item
+          )),
+        }));
+      },
+
+      setBulkVideoAudioEffect: (patch) => {
+        set((state) => ({
+          bulkVideoAudioEffect: normalizeBulkAudioEffect({ ...state.bulkVideoAudioEffect, ...patch }),
+        }));
+      },
+
+      clearVideoAudioEffects: () => {
+        set((state) => ({
+          mediaItems: state.mediaItems.map((item) => (
+            item.audioEffect ? { ...item, audioEffect: undefined } : item
+          )),
+        }));
+      },
+
       setBulkVideoVolumeEnabled: (enabled) => {
         set((state) => {
           if (!enabled) {
@@ -1588,6 +1626,7 @@ export const useMediaStore = create<MediaState>()(
           bulkVideoVolume: 1,
           videoAudioNormalizeEnabled: false,
           videoAudioNormalizeMode: DEFAULT_VIDEO_AUDIO_NORMALIZE_MODE,
+          bulkVideoAudioEffect: DEFAULT_BULK_AUDIO_EFFECT,
         });
       },
 
@@ -1620,6 +1659,7 @@ export const useMediaStore = create<MediaState>()(
           bulkVideoVolume: clampMediaVolume(audioSettings?.bulkVideoVolume ?? 1),
           videoAudioNormalizeEnabled: Boolean(audioSettings?.videoAudioNormalizeEnabled),
           videoAudioNormalizeMode: normalizeVideoAudioNormalizeMode(audioSettings?.videoAudioNormalizeMode),
+          bulkVideoAudioEffect: normalizeBulkAudioEffect(audioSettings?.bulkVideoAudioEffect),
           bulkColorEnabled: Boolean(colorSettings?.bulkColorEnabled),
           bulkColorAdjust: normalizeMediaColorAdjust(colorSettings?.bulkColorAdjust),
           bulkColorPresetId: null,

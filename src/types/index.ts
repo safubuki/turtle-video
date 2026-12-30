@@ -231,6 +231,47 @@ export interface MediaColorMatch {
   strength: number;
 }
 
+/**
+ * 音声エフェクトの種類。`none` は「一括設定が ON でも、このカードには掛けない」という明示の指定。
+ * 名前・説明は `src/utils/audioEffects.ts`、音の作り方は `src/utils/audioEffectGraph.ts`。
+ */
+export type AudioEffectPresetId =
+  | 'none'
+  | 'radio'
+  | 'phone'
+  | 'transceiver'
+  | 'megaphone'
+  | 'record'
+  | 'stadium'
+  | 'hall'
+  | 'bath'
+  | 'cave'
+  | 'underwater'
+  | 'nextRoom'
+  | 'clear'
+  | 'warm'
+  | 'bass'
+  | 'robot'
+  | 'voiceLow'
+  | 'voiceHigh'
+  | 'voiceChild'
+  | 'voiceHelium'
+  | 'voiceHidden';
+
+export interface AudioEffectSettings {
+  preset: AudioEffectPresetId;
+  /** 効果の強さ（0〜1） */
+  strength: number;
+  /** 重ねる環境音（雑音・泡の音など）の大きさ（0〜1）。環境音の無いエフェクトでは使わない */
+  noise: number;
+}
+
+/** 動画 / BGM / ナレーションの種類ごとの一括エフェクト。カードで個別に選んだものを優先する */
+export interface BulkAudioEffect {
+  enabled: boolean;
+  effect?: AudioEffectSettings;
+}
+
 // メディアアイテム (動画/画像)
 /**
  * 「背景音の除去」「人の声の除去」を時間で変える点（MediaItem.bgmKeepCurve）。1 つの点が両方の強さを持つ。
@@ -377,6 +418,11 @@ export interface MediaItem {
    */
   bgmKeepCurve?: BgmKeepPoint[];
   /**
+   * 音声エフェクト（動画のみ・standard 限定）。未定義は一括設定に従う（一括も無ければ元の音）。
+   * @see src/utils/audioEffects.ts
+   */
+  audioEffect?: AudioEffectSettings;
+  /**
    * バッジ文言: `ja` = 「2倍速」、`en` = 「2x」。未定義は ja。
    */
   speedBadgeLabelStyle?: SpeedBadgeLabelStyle;
@@ -446,6 +492,8 @@ export interface NarrationClip {
   fadeOutDuration?: number;
   /** 音量揃えゲイン（任意・旧データは 1） */
   audioNormalizeGain?: number;
+  /** 音声エフェクト（任意・standard 限定）。未定義は一括設定に従う */
+  audioEffect?: AudioEffectSettings;
 }
 
 /**

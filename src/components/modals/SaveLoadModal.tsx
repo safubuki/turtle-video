@@ -701,6 +701,7 @@ export default function SaveLoadModal({
           bulkVideoVolume: data.bulkVideoVolume,
           videoAudioNormalizeEnabled: data.videoAudioNormalizeEnabled,
           videoAudioNormalizeMode: data.videoAudioNormalizeMode,
+          bulkVideoAudioEffect: data.bulkVideoAudioEffect,
         }, {
           bulkColorEnabled: data.bulkColorEnabled,
           bulkColorAdjust: data.bulkColorAdjust,
@@ -718,11 +719,13 @@ export default function SaveLoadModal({
             bulkBgmVolume: data.bulkBgmVolume,
             bgmAudioNormalizeEnabled: data.bgmAudioNormalizeEnabled,
             bgmAudioNormalizeMode: data.bgmAudioNormalizeMode,
+            bulkBgmAudioEffect: data.bulkBgmAudioEffect,
             bulkNarrationMuted: data.bulkNarrationMuted,
             bulkNarrationVolumeEnabled: data.bulkNarrationVolumeEnabled,
             bulkNarrationVolume: data.bulkNarrationVolume,
             narrationAudioNormalizeEnabled: data.narrationAudioNormalizeEnabled,
             narrationAudioNormalizeMode: data.narrationAudioNormalizeMode,
+            bulkNarrationAudioEffect: data.bulkNarrationAudioEffect,
           },
         );
         // 動画タイトル（Issue #211）も同時に復元する。旧データは既定値で補完済み

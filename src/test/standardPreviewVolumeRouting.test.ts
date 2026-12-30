@@ -91,6 +91,18 @@ describe('standard preview volume routing', () => {
     })).toBe('native');
   });
 
+  it('音声エフェクトを使う動画は、音量 100% 以下でも WebAudio 経路にする', () => {
+    const options = {
+      hasAudioNode: false,
+      isExporting: false,
+      audibleSourceCount: 1,
+      desiredVolume: 0.5,
+      sourceType: 'video' as const,
+    };
+    expect(getPreviewAudioOutputMode(policy, { ...options, requiresProcessing: true })).toBe('webaudio');
+    expect(getPreviewAudioOutputMode(policy, { ...options, requiresProcessing: false })).toBe('native');
+  });
+
   it('keeps BGM/narration (audio) on webaudio as before', () => {
     expect(getPreviewAudioOutputMode(policy, {
       hasAudioNode: true,

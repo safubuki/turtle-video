@@ -18,6 +18,8 @@ export interface AppFlavorUiCapabilities {
   supportsClipAudioSettings: boolean;
   /** 動画カードの「背景音・人の声の除去」（端末内 AI で声を分け、背景音または人の声を減らす） */
   supportsBgmRemoval: boolean;
+  /** 音声エフェクト（ラジオ風・電話・スタジアム・水中など）。動画・BGM・ナレーションの各カードと一括設定 */
+  supportsAudioEffects: boolean;
   supportsWatermark: boolean;
   supportsNarrationCaptionGeneration: boolean;
   supportsVideoTitle: boolean;
@@ -43,6 +45,7 @@ export function getAppFlavorUiCapabilities(appFlavor: AppFlavor): AppFlavorUiCap
     supportsBulkMediaMute: supportsStandardFeatures,
     supportsClipAudioSettings: supportsStandardFeatures,
     supportsBgmRemoval: supportsStandardFeatures,
+    supportsAudioEffects: supportsStandardFeatures,
     supportsWatermark: supportsStandardFeatures,
     supportsNarrationCaptionGeneration: supportsStandardFeatures,
     supportsVideoTitle: supportsStandardFeatures,

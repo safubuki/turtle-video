@@ -53,6 +53,7 @@ import {
   DEFAULT_EXPORT_FRAME_RATE,
   HIGH_EXPORT_FRAME_RATE,
   type ExportFrameRate,
+  type SourceFrameRateKind,
 } from '../../utils/exportFrameRate';
 import SettingsAccordionHeader from '../common/SettingsAccordionHeader';
 import ThumbnailZoomPreview, {
@@ -242,8 +243,8 @@ interface PreviewSectionProps {
   /** 字幕ファイルのみダウンロード（キャプションがあるとき） */
   onDownloadSubtitles?: () => void;
   hasCaptionsForSubtitleExport?: boolean;
-  /** タイムラインに 60fps 相当（50fps 以上）の動画素材があるか（フレームレートの提案表示用） */
-  hasHighFrameRateSource?: boolean;
+  /** 動画素材の fps の内訳（フレームレートの案内用。60fps 相当は 50fps 以上） */
+  sourceFrameRateKind?: SourceFrameRateKind;
 }
 
 /**
@@ -295,7 +296,7 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
   supportsCaptionLayerExport,
   onDownloadSubtitles,
   hasCaptionsForSubtitleExport = false,
-  hasHighFrameRateSource = false,
+  sourceFrameRateKind = 'none',
 }) => {
   const isDesktopTwoColumn = useIsDesktopTwoColumn();
   const log = useLogStore.getState();
@@ -1390,9 +1391,17 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
                               </span>
                             </span>
                           </label>
+                          {sourceFrameRateKind === 'mixed' && !exportFrameInterpolation && (
+                            <p
+                              data-testid="export-frame-interpolation-suggestion"
+                              className="mt-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1.5 text-[10px] leading-snug text-sky-200 md:text-[11px]"
+                            >
+                              60fps でない動画も含まれています。オンにすると、その動画の動きもなめらかになります。
+                            </p>
+                          )}
                         </div>
                       )}
-                      {hasHighFrameRateSource && !isHighFrameRateExportSelected && (
+                      {(sourceFrameRateKind === 'high' || sourceFrameRateKind === 'mixed') && !isHighFrameRateExportSelected && (
                         <p
                           data-testid="export-frame-rate-suggestion"
                           className="mt-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1.5 text-[10px] leading-snug text-sky-200 md:text-[11px]"

@@ -22,6 +22,8 @@ import {
   resolveSplitComparePairFadeForIndex,
 } from '../../../utils/splitCompare';
 import { resolveMediaPlaybackVolume, MEDIA_VOLUME_MAX } from '../../../utils/mediaVolume';
+import { releaseLiveAudioEffect } from '../../../utils/audioEffectLiveChain';
+import { useVoiceChangerPreload } from './useVoiceChangerPreload';
 import {
   getPreviewAudioRoutingPlan,
   shouldAttemptDeferredPreviewPlay,
@@ -175,8 +177,11 @@ export function usePreviewAudioSession({
   logInfo: _logInfo,
   logWarn,
 }: UsePreviewAudioSessionParams): UsePreviewAudioSessionResult {
+  useVoiceChangerPreload(getAudioContext);
+
   const detachAudioNode = useCallback((id: string) => {
     if (sourceNodesRef.current[id]) {
+      releaseLiveAudioEffect(sourceNodesRef.current[id]);
       try {
         sourceNodesRef.current[id].disconnect();
       } catch {

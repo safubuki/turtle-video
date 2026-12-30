@@ -9,6 +9,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type {
+  BulkAudioEffect,
   MediaColorAdjust,
   MediaItem,
   AudioTrack,
@@ -70,6 +71,11 @@ import { normalizeMediaZoomAmount, normalizeMediaZoomDirection, hasMediaZoomRang
 import { hasMediaPanRange, createMediaPanRangePatch } from '../utils/mediaPan';
 import { createMediaStretchStoragePatch } from '../utils/mediaStretch';
 import { isBgmKeepRatioReducing, normalizeBgmKeepCurve, normalizeBgmKeepRatio } from '../utils/voiceIsolationMix';
+import {
+  isDefaultBulkAudioEffect,
+  normalizeAudioEffectSettings,
+  normalizeBulkAudioEffect,
+} from '../utils/audioEffects';
 import { normalizeMediaColorAdjust, normalizeMediaColorMatch } from '../utils/mediaColor';
 
 import { MEDIA_VOLUME_MAX } from '../utils/mediaVolume';
@@ -316,6 +322,9 @@ interface ProjectState {
     bulkNarrationVolume: number;
     narrationAudioNormalizeEnabled: boolean;
     narrationAudioNormalizeMode: 'mean' | 'loudest';
+    bulkVideoAudioEffect: BulkAudioEffect;
+    bulkBgmAudioEffect: BulkAudioEffect;
+    bulkNarrationAudioEffect: BulkAudioEffect;
   } | null>;
 
   deleteAllSaves: () => Promise<void>;
@@ -572,6 +581,7 @@ async function serializeMediaItem(item: MediaItem): Promise<SerializedMediaItem>
     ...(item.type === 'video' && normalizeBgmKeepCurve(item.bgmKeepCurve)
       ? { bgmKeepCurve: normalizeBgmKeepCurve(item.bgmKeepCurve) }
       : {}),
+    ...(item.type === 'video' && item.audioEffect ? { audioEffect: normalizeAudioEffectSettings(item.audioEffect) } : {}),
     speedBadgeLabelStyle: item.type === 'video'
       ? normalizeSpeedBadgeLabelStyle(item.speedBadgeLabelStyle)
       : undefined,
@@ -581,6 +591,20 @@ async function serializeMediaItem(item: MediaItem): Promise<SerializedMediaItem>
     speedBadgePositionY: item.type === 'video' && Number.isFinite(item.speedBadgePositionY)
       ? item.speedBadgePositionY
       : undefined,
+  };
+}
+
+/** 一括音声エフェクト（使っていないものは保存しない＝旧データと同じ形） */
+function serializeBulkAudioEffects(): Pick<
+  ProjectData,
+  'bulkVideoAudioEffect' | 'bulkBgmAudioEffect' | 'bulkNarrationAudioEffect'
+> {
+  const { bulkVideoAudioEffect } = useMediaStore.getState();
+  const { bulkBgmAudioEffect, bulkNarrationAudioEffect } = useAudioStore.getState();
+  return {
+    ...(isDefaultBulkAudioEffect(bulkVideoAudioEffect) ? {} : { bulkVideoAudioEffect }),
+    ...(isDefaultBulkAudioEffect(bulkBgmAudioEffect) ? {} : { bulkBgmAudioEffect }),
+    ...(isDefaultBulkAudioEffect(bulkNarrationAudioEffect) ? {} : { bulkNarrationAudioEffect }),
   };
 }
 
@@ -614,6 +638,7 @@ function deserializeMediaItem(data: SerializedMediaItem): MediaItem {
     ? normalizeBgmKeepRatio(data.voiceKeepRatio)
     : undefined;
   const bgmKeepCurve = data.type === 'video' ? normalizeBgmKeepCurve(data.bgmKeepCurve) : undefined;
+  const audioEffect = data.type === 'video' ? normalizeAudioEffectSettings(data.audioEffect) : undefined;
   const speedBadgeLabelStyle = data.type === 'video'
     ? normalizeSpeedBadgeLabelStyle(data.speedBadgeLabelStyle ?? DEFAULT_SPEED_BADGE_LABEL_STYLE)
     : undefined;
@@ -685,6 +710,7 @@ function deserializeMediaItem(data: SerializedMediaItem): MediaItem {
     ...(bgmKeepRatio !== undefined ? { bgmKeepRatio } : {}),
     ...(voiceKeepRatio !== undefined ? { voiceKeepRatio } : {}),
     ...(bgmKeepCurve ? { bgmKeepCurve } : {}),
+    ...(audioEffect ? { audioEffect } : {}),
     speedBadgeLabelStyle,
     speedBadgePositionX: badgePos?.x,
     speedBadgePositionY: badgePos?.y,
@@ -841,6 +867,7 @@ async function serializeNarrationClip(clip: NarrationClip): Promise<SerializedNa
     audioNormalizeGain: Number.isFinite(clip.audioNormalizeGain) && (clip.audioNormalizeGain as number) > 0
       ? clip.audioNormalizeGain
       : 1,
+    ...(clip.audioEffect ? { audioEffect: normalizeAudioEffectSettings(clip.audioEffect) } : {}),
   };
 }
 
@@ -863,6 +890,7 @@ function deserializeNarrationClip(data: SerializedNarrationClip): NarrationClip 
     url = '';
   }
 
+  const audioEffect = normalizeAudioEffectSettings(data.audioEffect);
   const duration = Math.max(0, data.duration);
   const trimStart = Math.max(0, Math.min(duration, data.trimStart ?? 0));
   const trimEnd = Math.max(trimStart, Math.min(duration, data.trimEnd ?? duration));
@@ -898,6 +926,7 @@ function deserializeNarrationClip(data: SerializedNarrationClip): NarrationClip 
     audioNormalizeGain: Number.isFinite(data.audioNormalizeGain) && (data.audioNormalizeGain as number) > 0
       ? data.audioNormalizeGain
       : 1,
+    ...(audioEffect ? { audioEffect } : {}),
   };
 }
 
@@ -1094,6 +1123,7 @@ export const useProjectStore = create<ProjectState>()(
               bulkNarrationVolume: useAudioStore.getState().bulkNarrationVolume,
               narrationAudioNormalizeEnabled: useAudioStore.getState().narrationAudioNormalizeEnabled,
               narrationAudioNormalizeMode: useAudioStore.getState().narrationAudioNormalizeMode,
+              ...serializeBulkAudioEffects(),
               // 動画タイトル（Issue #211）。キャプションとは別管理なので
               // captions / captionSettings とは独立したフィールドへ保存する。
               // 呼び出し側の引数を増やさず、保存時にストアから直接読む
@@ -1247,6 +1277,7 @@ export const useProjectStore = create<ProjectState>()(
               bulkNarrationVolume: useAudioStore.getState().bulkNarrationVolume,
               narrationAudioNormalizeEnabled: useAudioStore.getState().narrationAudioNormalizeEnabled,
               narrationAudioNormalizeMode: useAudioStore.getState().narrationAudioNormalizeMode,
+              ...serializeBulkAudioEffects(),
               // 動画タイトル（Issue #211）。キャプションとは別管理なので
               // captions / captionSettings とは独立したフィールドへ保存する。
               // 呼び出し側の引数を増やさず、保存時にストアから直接読む
@@ -1422,6 +1453,9 @@ export const useProjectStore = create<ProjectState>()(
               : 1,
             narrationAudioNormalizeEnabled: Boolean(data.narrationAudioNormalizeEnabled),
             narrationAudioNormalizeMode: data.narrationAudioNormalizeMode === 'loudest' ? 'loudest' : 'mean',
+            bulkVideoAudioEffect: normalizeBulkAudioEffect(data.bulkVideoAudioEffect),
+            bulkBgmAudioEffect: normalizeBulkAudioEffect(data.bulkBgmAudioEffect),
+            bulkNarrationAudioEffect: normalizeBulkAudioEffect(data.bulkNarrationAudioEffect),
           };
         } catch (error) {
           useLogStore.getState().error('SYSTEM', 'プロジェクト読み込み失敗', {
