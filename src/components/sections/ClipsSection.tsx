@@ -504,7 +504,7 @@ const ClipTransitionConnector: React.FC<{
                   onChangeDuration={(fadeOutDuration) => updateSplitCompare({ fadeOutDuration })}
                 />
                 <p className="text-[10px] md:text-xs leading-snug text-gray-400">
-                  左右の映像・境界線・音をまとめてフェードします。2画面表示中はカードのフェードは使いません。
+                  2画面の映像・境界線・音をまとめてフェードします。2画面表示中はカードのフェードは使いません。
                 </p>
               </div>
             </>

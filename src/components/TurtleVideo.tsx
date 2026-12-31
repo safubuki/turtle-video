@@ -2165,7 +2165,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     if (offlineMode) return;
     const apiKey = getApiKey();
     if (!apiKey) {
-      setError('APIキーが設定されていません。右上の歯車アイコンから設定してください。');
+      setError('APIキーが設定されていません。画面上部の歯車アイコン（設定）から設定してください。');
       return;
     }
     aiScriptAbortRef.current?.abort();
@@ -2285,7 +2285,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     if (aiSpeechRequestInFlightRef.current) return;
     const apiKey = getApiKey();
     if (!apiKey) {
-      setError('APIキーが設定されていません。右上の歯車アイコンから設定してください。');
+      setError('APIキーが設定されていません。画面上部の歯車アイコン（設定）から設定してください。');
       return;
     }
 

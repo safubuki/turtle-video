@@ -293,7 +293,7 @@ describe('CaptionSection outline and color controls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'キャプションの文字揃え 左揃え' }));
     expect(props.onSetTextAlign).toHaveBeenCalledWith('left');
-    expect(screen.getByRole('button', { name: 'キャプションの文字揃え 中揃え' }))
+    expect(screen.getByRole('button', { name: 'キャプションの文字揃え 中央揃え' }))
       .toHaveAttribute('aria-pressed', 'true');
   });
 

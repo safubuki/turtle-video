@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 308"
+     role="img"
+     aria-label="書き出し形式の使い分け。編集データから用途に応じて4つの形式で出力できます。完成動画MP4はそのまま投稿・共有向け。透過WebM、黒背景や白文字キーMP4、字幕SRTやVTTは他の編集ソフトや動画サービスでの合成向けです。"
+     aria-labelledby="hd-exp-title hd-exp-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="hub-spoke"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-exp-title">書き出し形式の使い分け</title>
+  <desc id="hd-exp-desc">完成動画（焼き込み）と、他ソフトでの合成に使うキャプションのみ出力の4形式を整理します。</desc>
+  <style>
+    .hd-exp-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-exp-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-exp-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-exp-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-exp-sub { fill: var(--hd-muted, #cbd5e1); }
+    .hd-exp-spoke { stroke: #64748b; stroke-width: 1.6; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .hd-exp-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-exp-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-exp-bg" x="4" y="4" width="472" height="300" rx="14"/>
+  <text class="hd-exp-title" x="240" y="34" text-anchor="middle" font-size="20">用途別の書き出し形式</text>
+
+  <!-- 放射状の接続線（中心ハブから4カードへ） -->
+  <line class="hd-exp-spoke" x1="204" y1="158" x2="120" y2="122"/>
+  <line class="hd-exp-spoke" x1="276" y1="158" x2="360" y2="122"/>
+  <line class="hd-exp-spoke" x1="204" y1="194" x2="120" y2="230"/>
+  <line class="hd-exp-spoke" x1="276" y1="194" x2="360" y2="230"/>
+
+  <!-- 左上: 完成動画（主役） -->
+  <rect x="18" y="56" width="206" height="72" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.8"/>
+  <polygon points="34,71 34,85 45,78" fill="#60a5fa"/>
+  <text x="128" y="84" text-anchor="middle" fill="#eff6ff" font-size="18" font-weight="700">完成動画 MP4</text>
+  <text x="121" y="112" text-anchor="middle" fill="#bfdbfe" font-size="17">そのまま投稿・共有</text>
+
+  <!-- 右上: 透過 WebM -->
+  <rect class="hd-exp-card" x="256" y="56" width="206" height="72" rx="10"/>
+  <circle cx="276" cy="78" r="6" fill="none" stroke="#c084fc" stroke-width="1.6" stroke-dasharray="3 2"/>
+  <text class="hd-exp-head" x="366" y="84" text-anchor="middle" font-size="18">透過 WebM</text>
+  <text class="hd-exp-sub" x="359" y="112" text-anchor="middle" font-size="17">背景透過で重ねる</text>
+
+  <!-- 中心ハブ（円） -->
+  <circle cx="240" cy="176" r="36" fill="#065f46" stroke="#34d399" stroke-width="2"/>
+  <text x="240" y="172" text-anchor="middle" fill="#ecfdf5" font-size="17" font-weight="700">編集</text>
+  <text x="240" y="194" text-anchor="middle" fill="#a7f3d0" font-size="17">データ</text>
+
+  <!-- 左下: 黒背景 / 白キー MP4 -->
+  <rect class="hd-exp-card" x="18" y="220" width="206" height="72" rx="10"/>
+  <path d="M 28 242 L 36 236 L 44 242 L 36 248 Z" fill="#fbbf24"/>
+  <text class="hd-exp-head" x="130" y="248" text-anchor="middle" font-size="17">黒背景・白キーMP4</text>
+  <text class="hd-exp-sub" x="121" y="276" text-anchor="middle" font-size="17">別ソフトで合成向け</text>
+
+  <!-- 右下: 字幕 SRT / VTT -->
+  <rect class="hd-exp-card" x="256" y="220" width="206" height="72" rx="10"/>
+  <path d="M 270 236 H 284 M 270 242 H 282 M 270 248 H 279" stroke="#34d399" stroke-width="1.8" stroke-linecap="round"/>
+  <text class="hd-exp-head" x="366" y="248" text-anchor="middle" font-size="18">字幕 SRT / VTT</text>
+  <text class="hd-exp-sub" x="359" y="276" text-anchor="middle" font-size="17">テキスト字幕データ</text>
+</svg>

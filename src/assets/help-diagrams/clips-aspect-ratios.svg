@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 288"
+     role="img"
+     aria-label="動画の形式3種類の比較。横16:9はYouTubeやPC向け、縦9:16はショート動画向けで横長素材の左右を自動切り抜き、素材に合わせるは1対1や4対3など元の比率に合わせます。"
+     aria-labelledby="hd-ar-title hd-ar-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="catalog-grid"
+     data-audit-profile="icon-rich"
+     data-copy-register="guide">
+  <title id="hd-ar-title">3 つの動画形式の違い</title>
+  <desc id="hd-ar-desc">横16:9、縦9:16、素材に合わせるで画面の縦横比と表示範囲が変わります。</desc>
+  <style>
+    .hd-ar-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-ar-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-ar-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-ar-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-ar-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-ar-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-ar-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-ar-bg" x="4" y="4" width="472" height="280" rx="14"/>
+  <text class="hd-ar-title" x="240" y="34" text-anchor="middle" font-size="20">3 つの動画形式の違い</text>
+
+  <!-- カード1: 横16:9 -->
+  <rect class="hd-ar-card" x="18" y="58" width="140" height="212" rx="10"/>
+  <!-- 16:9 フレーム -->
+  <g transform="translate(88, 122)">
+    <rect x="-56" y="-32" width="112" height="64" rx="5" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+    <circle cx="-26" cy="-12" r="8" fill="#fbbf24"/>
+    <path d="M -52 28 L -18 -4 L 8 18 L 28 2 L 52 28 Z" fill="#3b82f6" opacity="0.8"/>
+  </g>
+  <text class="hd-ar-head" x="88" y="196" text-anchor="middle" font-size="18">横 16:9</text>
+  <text class="hd-ar-sub" x="88" y="224" text-anchor="middle" font-size="17">YouTube</text>
+  <text class="hd-ar-sub" x="88" y="248" text-anchor="middle" font-size="17">PC 動画向け</text>
+
+  <!-- カード2: 縦9:16 -->
+  <rect class="hd-ar-card" x="170" y="58" width="140" height="212" rx="10"/>
+  <!-- 9:16 フレーム + 左右切り抜き暗示 -->
+  <g transform="translate(240, 122)">
+    <rect x="-52" y="-30" width="104" height="60" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1" stroke-dasharray="3 3"/>
+    <rect x="-26" y="-46" width="52" height="92" rx="5" fill="#2e1065" stroke="#c084fc" stroke-width="2"/>
+    <circle cx="-8" cy="-18" r="7" fill="#fbbf24"/>
+    <path d="M -24 42 L -4 8 L 12 24 L 24 12 L 24 42 Z" fill="#a855f7" opacity="0.85"/>
+  </g>
+  <text class="hd-ar-head" x="240" y="196" text-anchor="middle" font-size="18">縦 9:16</text>
+  <text class="hd-ar-sub" x="240" y="224" text-anchor="middle" font-size="17">ショート向け</text>
+  <text class="hd-ar-sub" x="240" y="248" text-anchor="middle" font-size="17">左右を切抜き</text>
+
+  <!-- カード3: 素材に合わせる -->
+  <rect class="hd-ar-card" x="322" y="58" width="140" height="212" rx="10"/>
+  <!-- 1:1 / 自動フレーム -->
+  <g transform="translate(392, 122)">
+    <rect x="-38" y="-38" width="76" height="76" rx="5" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+    <circle cx="-14" cy="-14" r="8" fill="#fbbf24"/>
+    <path d="M -35 34 L -10 2 L 10 20 L 24 8 L 35 34 Z" fill="#10b981" opacity="0.85"/>
+    <!-- 四隅のフィット矢印 -->
+    <path d="M -46 -36 V -46 H -36 M 36 -46 H 46 V -36 M -46 36 V 46 H -36 M 36 46 H 46 V 36" fill="none" stroke="#6ee7b7" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <text class="hd-ar-head" x="392" y="196" text-anchor="middle" font-size="18">素材に合わせる</text>
+  <text class="hd-ar-sub" x="392" y="224" text-anchor="middle" font-size="17">1:1 や 4:3</text>
+  <text class="hd-ar-sub" x="392" y="248" text-anchor="middle" font-size="17">元の比率維持</text>
+</svg>

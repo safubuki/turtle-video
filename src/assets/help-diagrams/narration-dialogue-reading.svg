@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 296"
+     role="img"
+     aria-label="原稿編集の便利記法。2人の掛け合いは行頭にAやBを付けます。読み方指定は括弧と縦線でひらがなを指定し、音声はひらがなで読み上げ、キャプションは元の漢字のまま表示します。"
+     aria-labelledby="hd-dlg-title hd-dlg-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="mock-screen"
+     data-audit-profile="ui-mock"
+     data-copy-register="guide">
+  <title id="hd-dlg-title">掛け合い・読み方指定・間の入れ方</title>
+  <desc id="hd-dlg-desc">AとBの掛け合いや読み方指定（音声だけひらがな、字幕は漢字）の見た目と働きを示します。</desc>
+  <style>
+    .hd-dlg-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-dlg-panel { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-dlg-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-dlg-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-dlg-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-dlg-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-dlg-panel { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-dlg-bg" x="4" y="4" width="472" height="288" rx="14"/>
+  <text class="hd-dlg-title" x="240" y="34" text-anchor="middle" font-size="20">原稿の掛け合い と 読み方指定</text>
+
+  <!-- 上段: 原稿欄モック -->
+  <rect class="hd-dlg-panel" x="18" y="56" width="444" height="114" rx="10"/>
+  <rect x="28" y="68" width="424" height="90" rx="6" fill="#020617" stroke="#334155" stroke-width="1"/>
+
+  <!-- 1行目: A のセリフ + 読み方指定 -->
+  <circle cx="48" cy="94" r="11" fill="#2563eb"/>
+  <text x="48" y="100" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">A</text>
+  <text x="68" y="100" fill="#f8fafc" font-size="17">［清水寺｜きよみずでら］<tspan fill="#cbd5e1">へ行ったよ</tspan></text>
+
+  <!-- 2行目: B のセリフ + 間タグ -->
+  <circle cx="48" cy="134" r="11" fill="#db2777"/>
+  <text x="48" y="140" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">B</text>
+  <text x="68" y="140" fill="#c084fc" font-size="17">[少し間] <tspan fill="#f8fafc">いいね！きれいだった？</tspan></text>
+
+  <!-- 矢印（2本） -->
+  <line x1="130" y1="172" x2="130" y2="192" stroke="#60a5fa" stroke-width="2"/>
+  <polygon points="124,188 136,188 130,198" fill="#60a5fa"/>
+  <line x1="350" y1="172" x2="350" y2="192" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="344,188 356,188 350,198" fill="#fbbf24"/>
+
+  <!-- 下段左: 音声での出力 -->
+  <rect x="18" y="200" width="214" height="76" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="125" y="228" text-anchor="middle" fill="#bfdbfe" font-size="17" font-weight="700">音声の読み上げ</text>
+  <text x="125" y="258" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700">「きよみずでら」</text>
+
+  <!-- 下段右: キャプションでの出力 -->
+  <rect x="248" y="200" width="214" height="76" rx="10" fill="#451a03" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="355" y="228" text-anchor="middle" fill="#fde68a" font-size="17" font-weight="700">キャプション表示</text>
+  <text x="355" y="258" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700">「清水寺」のまま</text>
+</svg>

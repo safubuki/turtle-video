@@ -40,6 +40,7 @@ import {
 } from '../../hooks/useAutoSave';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
+import HelpDiagramCard from '../common/HelpDiagramCard';
 import type { ProjectPersistenceHealthSnapshot } from '../../stores/projectPersistenceHealth';
 
 interface SaveLoadModalProps {
@@ -133,7 +134,7 @@ function formatExactDateTime(isoString: string | null): string {
 function getPersistenceModeLabel(saveHealth: ProjectPersistenceHealthSnapshot | null): string {
   if (!saveHealth) return '未取得';
   if (saveHealth.persistenceMode === 'persistent') return '永続化済み';
-  if (saveHealth.persistenceMode === 'best-effort') return 'best-effort';
+  if (saveHealth.persistenceMode === 'best-effort') return '通常保存（OSにより整理対象）';
   return '情報取得不可';
 }
 
@@ -899,6 +900,7 @@ export default function SaveLoadModal({
                 <div className="space-y-3 text-xs md:text-sm text-orange-50 leading-relaxed">
                   <div className="space-y-1.5">
                     <div className="font-semibold text-orange-100">保存</div>
+                    <HelpDiagramCard diagramId="modal_saveload_slots" />
                     <div className="rounded-lg border border-orange-300/30 bg-orange-500/8 px-3 py-2">
                       <div className="text-[11px] md:text-xs font-semibold text-orange-200">
                         現在の保存モード
@@ -908,22 +910,10 @@ export default function SaveLoadModal({
                       </div>
                     </div>
                     <ul className="list-disc ml-4 space-y-1">
-                      <li>保存データはブラウザ上の IndexedDB に保存されます。</li>
-                      <li>ブラウザやアプリを閉じても、保存データは保持されます。</li>
-                      <li>自動保存間隔はオフ/1分/2分/5分から選べます。</li>
-                      <li>
-                        自動保存は定期的に上書き保存されるため、保存データが増え続けずローカル領域を圧迫しにくい設計です。
-                      </li>
-                      <li>
-                        自動保存の状態と前回保存日時を確認できます。停止や失敗が疑われる場合は、右側のくるくるアイコン「自動保存を再始動」を押してください。
-                      </li>
-                      <li>手動保存は①②③の3枠です。保存先を選び、上書き時は確認します。</li>
-                      <li>保存名は空でも構いません。名前を押すと後から変更できます。</li>
-                      <li>
-                        保存に失敗した場合は、画面に原因・使用量・推奨対応が表示されます。「自動保存を削除して再試行」または「保存DBを初期化して再試行」は、確認内容を読んでから実行してください。
-                      </li>
-                      <li>手動保存は個別・一括で削除できます。自動保存も消す場合は「すべての保存データを削除」を使います。</li>
                       <li>{runtimeGuidance.summary}</li>
+                      <li>自動保存はオフ／1分／2分／5分から選択。停止が疑われる場合は右側の更新アイコンで再始動できます。</li>
+                      <li>手動保存は①②③の3枠（名前は後から変更可・上書き時は確認）。</li>
+                      <li>保存失敗時は画面の案内に従い、不要データ削除やDB初期化で再試行できます。</li>
                       {runtimeGuidance.bullets.map((bullet) => (
                         <li key={bullet}>{bullet}</li>
                       ))}
@@ -933,10 +923,7 @@ export default function SaveLoadModal({
                   <div className="space-y-1.5">
                     <div className="font-semibold text-orange-100">素材</div>
                     <ul className="list-disc ml-4 space-y-1">
-                      <li>
-                        素材生成では現在のプロジェクトキャンバスサイズに合わせた黒画像・白画像を作成できます。
-                      </li>
-                      <li>動画のつなぎや背景用のプレースホルダー素材として利用できます。</li>
+                      <li>現在の画面サイズに合わせた黒・白の単色画像を作成し、つなぎや背景に使えます。</li>
                     </ul>
                   </div>
                 </div>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 288"
+     role="img"
+     aria-label="設定画面の3つのタブの役割。APIキータブではGemini APIキーをブラウザ内だけに保存します。設定タブではオフラインモード、出力品質、ミニプレビュー、ログモード、ソフトウェア更新を切り替えます。ログタブでは動作ログ確認と不具合解析用の設定出力ができます。"
+     aria-labelledby="hd-set-title hd-set-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="checklist-sheet"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-set-title">設定画面 3 つのタブの役割</title>
+  <desc id="hd-set-desc">APIキー、設定、ログの3タブで確認・変更できる項目を一覧にまとめています。</desc>
+  <style>
+    .hd-set-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-set-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-set-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-set-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-set-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-set-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-set-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-set-bg" x="4" y="4" width="472" height="280" rx="14"/>
+  <text class="hd-set-title" x="240" y="34" text-anchor="middle" font-size="20">設定画面 3 タブの早見表</text>
+
+  <!-- 行1: APIキー -->
+  <rect x="18" y="56" width="444" height="64" rx="10" fill="#172554" fill-opacity="0.7" stroke="#60a5fa" stroke-width="1.6"/>
+  <!-- チェック丸アイコン -->
+  <circle cx="44" cy="88" r="12" fill="#2563eb"/>
+  <path d="M 39 88 L 43 92 L 50 84" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="66" y="82" fill="#eff6ff" font-size="18" font-weight="700">APIキー</text>
+  <text x="176" y="82" fill="#bfdbfe" font-size="17">ブラウザ内にのみ保存</text>
+  <text x="66" y="108" fill="#dbeafe" font-size="17">AIナレーション用の Gemini キー登録</text>
+
+  <!-- 行2: 設定 -->
+  <rect class="hd-set-card" x="18" y="130" width="444" height="68" rx="10"/>
+  <circle cx="44" cy="164" r="12" fill="#d97706"/>
+  <path d="M 39 164 L 43 168 L 50 160" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="hd-set-head" x="66" y="158" font-size="18">各種設定</text>
+  <text x="176" y="158" fill="#fde68a" font-size="17">出力品質・オフライン</text>
+  <text class="hd-set-sub" x="66" y="186" font-size="17">自動/フルHD/HD・更新確認・ログ詳しさ</text>
+
+  <!-- 行3: ログ -->
+  <rect class="hd-set-card" x="18" y="208" width="444" height="64" rx="10"/>
+  <circle cx="44" cy="240" r="12" fill="#059669"/>
+  <path d="M 39 240 L 43 244 L 50 236" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="hd-set-head" x="66" y="234" font-size="18">ログ</text>
+  <text x="176" y="234" fill="#6ee7b7" font-size="17">不具合の調査用</text>
+  <text class="hd-set-sub" x="66" y="260" font-size="17">動作ログ・設定値のみ保存（原稿除外）</text>
+</svg>

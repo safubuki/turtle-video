@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 318"
+     role="img"
+     aria-label="BGMのトリミングと動画上の開始位置の違い。トリミングは曲の中で使う区間（開始点から終了点）を切り出します。動画の開始位置は、切り出した曲を動画タイムラインのどこから流し始めるかを決めます。"
+     aria-labelledby="hd-bgm-title hd-bgm-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="bar-compare"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-bgm-title">BGM の「トリミング」と「開始位置」の違い</title>
+  <desc id="hd-bgm-desc">トリミングは音源内で使う区間を切り出し、開始位置は動画のどこから流すかを決めます。</desc>
+  <style>
+    .hd-bgm-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-bgm-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-bgm-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-bgm-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-bgm-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-bgm-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-bgm-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-bgm-bg" x="4" y="4" width="472" height="310" rx="14"/>
+  <text class="hd-bgm-title" x="240" y="34" text-anchor="middle" font-size="20">トリミング と 動画上の開始位置</text>
+
+  <!-- 上段: 音源ファイルのトリミング -->
+  <rect class="hd-bgm-card" x="18" y="58" width="444" height="92" rx="10"/>
+  <text class="hd-bgm-head" x="32" y="84" font-size="17">1. 音源のトリミング（使う範囲を選ぶ）</text>
+  <!-- 音源バー全体 -->
+  <rect x="32" y="96" width="416" height="24" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+  <!-- 切り出し範囲 -->
+  <rect x="128" y="96" width="184" height="24" rx="4" fill="#6b21a8" stroke="#c084fc" stroke-width="1.8"/>
+  <text x="220" y="114" text-anchor="middle" fill="#faf5ff" font-size="17" font-weight="700">切り出す部分</text>
+  <text x="128" y="140" text-anchor="middle" fill="#e9d5ff" font-size="17">開始点</text>
+  <text x="312" y="140" text-anchor="middle" fill="#e9d5ff" font-size="17">終了点</text>
+
+  <!-- つなぎ矢印 -->
+  <path d="M 220 152 V 172" stroke="#c084fc" stroke-width="2" fill="none"/>
+  <polygon points="214,168 226,168 220,178" fill="#c084fc"/>
+
+  <!-- 下段: 動画タイムラインへの配置 -->
+  <rect class="hd-bgm-card" x="18" y="182" width="444" height="118" rx="10"/>
+  <text class="hd-bgm-head" x="32" y="208" font-size="17">2. 動画への配置（どこから流すか）</text>
+  <!-- 動画尺バー -->
+  <rect x="32" y="218" width="416" height="24" rx="5" fill="#172554" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="240" y="236" text-anchor="middle" fill="#bfdbfe" font-size="17">動画全体</text>
+  <!-- BGM配置バー -->
+  <rect x="112" y="248" width="184" height="24" rx="5" fill="#6b21a8" stroke="#c084fc" stroke-width="1.6"/>
+  <rect x="296" y="248" width="152" height="24" rx="5" fill="#065f46" fill-opacity="0.65" stroke="#34d399" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="112" y="292" text-anchor="middle" fill="#93c5fd" font-size="17">開始位置</text>
+  <text x="372" y="292" text-anchor="middle" fill="#6ee7b7" font-size="17">自動調整で末尾へ</text>
+</svg>

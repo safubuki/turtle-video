@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 292"
+     role="img"
+     aria-label="声に合わせてキャプションを付ける仕組み。端末内でナレーションの音声波形と原稿を照合し、発話している区間に合わせてキャプションカードを自動配置します。0.3秒以上の無音の間は自動で非表示にします。"
+     aria-labelledby="hd-sync-title hd-sync-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="scene"
+     data-audit-profile="icon-rich"
+     data-copy-register="guide">
+  <title id="hd-sync-title">声に合わせてキャプションを自動配置</title>
+  <desc id="hd-sync-desc">ナレーションの音声波形と原稿を端末内で照らし合わせ、話している区間へ自動でキャプションを並べます。</desc>
+  <style>
+    .hd-sync-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-sync-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-sync-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-sync-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-sync-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-sync-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-sync-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-sync-bg" x="4" y="4" width="472" height="284" rx="14"/>
+  <text class="hd-sync-title" x="240" y="34" text-anchor="middle" font-size="20">声に合わせてキャプションを配置</text>
+
+  <!-- 上段: 音声波形（発話1・無音の間・発話2） -->
+  <rect class="hd-sync-card" x="20" y="56" width="440" height="82" rx="10"/>
+  <text class="hd-sync-head" x="34" y="80" font-size="17">ナレーション音声</text>
+  <text x="446" y="80" text-anchor="end" fill="#6ee7b7" font-size="17">端末内で照合</text>
+  <!-- 波形ベースライン -->
+  <line x1="34" y1="112" x2="446" y2="112" stroke="#475569" stroke-width="1"/>
+  <!-- 発話1の波形 -->
+  <path d="M 40 112 L 50 96 L 60 126 L 72 90 L 84 128 L 96 94 L 108 124 L 120 96 L 132 122 L 144 100 L 156 120 L 168 104 L 180 112" fill="none" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/>
+  <!-- 無音の間（0.3秒以上） -->
+  <rect x="190" y="92" width="76" height="38" rx="4" fill="#fbbf24" fill-opacity="0.16" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="228" y="117" text-anchor="middle" fill="#fde68a" font-size="17">間</text>
+  <!-- 発話2の波形 -->
+  <path d="M 276 112 L 288 94 L 300 126 L 314 90 L 328 128 L 342 96 L 356 124 L 370 94 L 384 126 L 398 98 L 412 122 L 426 104 L 440 112" fill="none" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- 照合の縦矢印（左右2本） -->
+  <line x1="110" y1="140" x2="110" y2="164" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="104,160 116,160 110,170" fill="#fbbf24"/>
+  <line x1="358" y1="140" x2="358" y2="164" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="352,160 364,160 358,170" fill="#fbbf24"/>
+
+  <!-- 下段: 自動生成されたキャプションカード -->
+  <rect class="hd-sync-card" x="20" y="174" width="440" height="98" rx="10"/>
+  <text class="hd-sync-head" x="34" y="198" font-size="17">自動配置されるキャプション</text>
+
+  <!-- 字幕カード1 -->
+  <rect x="34" y="210" width="154" height="44" rx="7" fill="#451a03" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="111" y="238" text-anchor="middle" fill="#fef3c7" font-size="17" font-weight="700">今日は京都へ</text>
+
+  <!-- 間の非表示 -->
+  <text class="hd-sync-sub" x="228" y="238" text-anchor="middle" font-size="17">非表示</text>
+
+  <!-- 字幕カード2 -->
+  <rect x="272" y="210" width="174" height="44" rx="7" fill="#451a03" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="359" y="238" text-anchor="middle" fill="#fef3c7" font-size="17" font-weight="700">行ってきました</text>
+</svg>

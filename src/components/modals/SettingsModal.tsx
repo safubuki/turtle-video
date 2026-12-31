@@ -38,6 +38,7 @@ import { useUpdateStore, type UpdateCheckResult } from '../../stores/updateStore
 import { useCanvasStore, type ExportQuality } from '../../stores/canvasStore';
 import type { LogEntry } from '../../stores';
 import StableLabel from '../common/StableLabel';
+import HelpDiagramCard from '../common/HelpDiagramCard';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
 import { getEndrollDuration } from '../../utils/endrollOverlay';
 import { buildProjectDiagnostics } from '../../utils/projectDiagnostics';
@@ -732,30 +733,26 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                     <X className="w-[18px] h-[18px]" />
                   </button>
                 </div>
-                <ol className="list-decimal ml-4 space-y-1 text-xs md:text-sm text-orange-50 leading-relaxed">
-                  <li>APIキータブで Gemini APIキーを保存すると、AIナレーション機能が使えます。</li>
-                  <li>APIキーはこのブラウザに保存されます。端末を変える場合は再設定が必要です。</li>
+                <HelpDiagramCard diagramId="modal_settings_guide" />
+                <ul className="list-disc ml-4 space-y-1 text-xs md:text-sm text-orange-50 leading-relaxed">
                   <li>
-                    設定タブの「オフラインモード」は、AI機能とソフトウェア更新の通信を止めます。ONにするときだけ確認画面が表示されます。
+                    <strong>APIキー:</strong> Gemini APIキーはこのブラウザ内にのみ保存されます（別端末では再設定が必要）。
                   </li>
                   <li>
-                    「動画の出力」では
+                    <strong>オフラインモード:</strong> 「各種設定」タブで有効にすると、AI機能と更新確認の通信を止めます。
+                  </li>
+                  <li>
+                    <strong>動画の出力:</strong>{' '}
                     {uiCapabilities.supportsOutputQualitySelection
-                      ? '出力品質（自動／フルHD／HD）と、作成中のミニプレビュー表示を切り替えられます。動画の横16:9／縦9:16は「動画・画像」セクション右上で切り替えます。'
-                      : '作成中のミニプレビュー表示を切り替えられます。'}
+                      ? '出力品質（自動／フルHD／HD）と作成中ミニプレビューを設定。縦横比は「動画・画像」欄右上で切り替えます。'
+                      : '作成中ミニプレビューの表示を切り替えます。'}
                   </li>
                   <li>
-                    「ログモード」は 標準／境界診断／詳細
-                    から選べます。境界診断を選んだ場合は、プレビューを停止して再生し直すと反映されます。
+                    <strong>更新・ログ:</strong> 「各種設定」でログの詳しさ（標準／境界診断／詳細）と更新確認、「ログ」タブでログや解析用設定（原稿・字幕本文なし）を保存できます。
                   </li>
-                  <li>
-                    「ソフトウェア更新」の「更新を確認」で、新しいバージョンがあるかを調べられます。見つかると「更新する」が押せるようになります。オフラインモード中は使用できません。
-                  </li>
-                  <li>ログタブでは実行ログ確認、コピー、JSON出力、クリアができます。「設定」ボタンでは、不具合の解析に使う設定（クリップの並び・トリム・再生速度・トランジション・音声の配置など、画面に表示されている値だけ）を保存できます。キャプション本文やナレーション原稿は含みません。</li>
-                </ol>
-                <p className="text-xs md:text-sm text-orange-100/95 leading-relaxed">
-                  ※ Google AI Studio / Gemini API
-                  には利用上限（レート制限・日次上限など）があります。一定量の利用を超えると一時的に利用できなくなり、一定時間待ってから再試行が必要です。
+                </ul>
+                <p className="text-[11px] md:text-xs text-orange-100/90 leading-relaxed">
+                  ※ Gemini API には利用上限があります。上限時は時間を空けて再試行してください。
                 </p>
                 {offlineMode ? (
                   <span className="inline-flex items-center gap-1 text-xs md:text-sm text-orange-200/60">
@@ -786,7 +783,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 rounded-md border border-gray-300/25 bg-gray-100/10 px-2 py-1 text-[11px] md:text-xs font-semibold text-gray-100">
                       <History className="w-3.5 h-3.5" />
-                      前回タグからの主な変更
+                      前回バージョンからの主な変更
                     </div>
                     <h3 className="text-sm font-bold text-gray-50">
                       v{APP_RELEASE_HISTORY.previousVersion} → v{APP_VERSION}
@@ -827,7 +824,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                   ))}
                 </div>
                 <p className="text-[11px] md:text-xs text-gray-300/80 leading-relaxed">
-                  この欄は全履歴ではなく、前回タグから今回バージョンまでの概要だけを表示します。
+                  この欄は全履歴ではなく、前回バージョンから今回バージョンまでの概要だけを表示します。
                 </p>
               </div>
             </div>
@@ -1080,13 +1077,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                 {previewLogMode !== (previewLogModeAtLoadRef.current ?? 'smooth') && (
                   <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2">
                     <p className="text-xs md:text-sm text-amber-200">
-                      次の再生から反映されます。すぐ切り替えたい場合はリロードしてください。
+                      次の再生から反映されます。すぐ切り替えたい場合は再読み込みしてください。
                     </p>
                     <button
                       onClick={() => window.location.reload()}
                       className="shrink-0 rounded-md bg-amber-500 px-3 py-1.5 text-xs md:text-sm font-bold text-black hover:bg-amber-400 transition"
                     >
-                      リロード
+                      再読み込み
                     </button>
                   </div>
                 )}
@@ -1154,7 +1151,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                       <div>
                         <p className="font-bold text-red-400">エラー発生</p>
                         <p className="text-xs text-gray-400">
-                          エラー: {errorCount}件 / ワーニング: {warnCount}件
+                          エラー: {errorCount}件 / 警告: {warnCount}件
                         </p>
                       </div>
                     </>
@@ -1167,7 +1164,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                           ログ: {entries.length}件
                           {warnCount > 0 && (
                             <span className="text-yellow-400 ml-2">
-                              （ワーニングあり: {warnCount}件）
+                              （警告あり: {warnCount}件）
                             </span>
                           )}
                         </p>

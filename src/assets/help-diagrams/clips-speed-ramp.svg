@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 288"
+     role="img"
+     aria-label="前の動画から速度をなめらかにつなぐ仕組み。前のカードが等倍で次のカードが0.5倍スローのとき、次の動画の先頭0.5秒から2秒で少しずつ速度を変えて急な変化を目立たなくします。"
+     aria-labelledby="hd-spd-title hd-spd-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="ladder-steps"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-spd-title">前の動画から速度をなめらかにつなぐ</title>
+  <desc id="hd-spd-desc">前のカードと速さが違うとき、次の動画の先頭0.5〜2秒で少しずつ速度を変えて自然につなぎます。</desc>
+  <style>
+    .hd-spd-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-spd-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-spd-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-spd-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-spd-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-spd-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-spd-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-spd-bg" x="4" y="4" width="472" height="280" rx="14"/>
+  <text class="hd-spd-title" x="240" y="34" text-anchor="middle" font-size="20">速度のなめらかなつなぎ方</text>
+
+  <!-- グラフ枠 -->
+  <rect class="hd-spd-card" x="18" y="56" width="444" height="162" rx="10"/>
+
+  <!-- つなぎ目基準線（1本だけ薄く） -->
+  <line x1="172" y1="74" x2="172" y2="196" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <text class="hd-spd-sub" x="96" y="84" text-anchor="middle" font-size="17">前の動画</text>
+  <text x="316" y="84" text-anchor="middle" fill="#fde68a" font-size="17" font-weight="700">次の動画（先頭で変化）</text>
+
+  <!-- 階段ステップ＋なめらかカーブ -->
+  <!-- 前の動画：等倍(1.0x) -->
+  <line x1="36" y1="112" x2="172" y2="112" stroke="#60a5fa" stroke-width="2.4"/>
+  <circle cx="172" cy="112" r="5" fill="#60a5fa"/>
+  <text x="36" y="138" fill="#93c5fd" font-size="17" font-weight="700">1.0倍</text>
+
+  <!-- なめらか遷移区間（0.5 / 1 / 2秒） -->
+  <rect x="172" y="96" width="116" height="96" rx="4" fill="#fbbf24" fill-opacity="0.14"/>
+  <!-- 急な段差（オフ時の点線） -->
+  <path d="M 172 112 V 176 H 288" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <!-- なめらかなカーブ（オン時） -->
+  <path d="M 172 112 C 216 112 244 176 288 176" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+  <circle cx="288" cy="176" r="5" fill="#fbbf24"/>
+  <text x="230" y="212" text-anchor="middle" fill="#fde68a" font-size="17">0.5〜2秒で変化</text>
+
+  <!-- 次の動画の目標速度（0.5倍） -->
+  <line x1="288" y1="176" x2="444" y2="176" stroke="#34d399" stroke-width="2.4"/>
+  <text x="366" y="164" text-anchor="middle" fill="#6ee7b7" font-size="17" font-weight="700">0.5倍（スロー）</text>
+
+  <!-- 下段ポイント -->
+  <rect class="hd-spd-card" x="18" y="230" width="444" height="40" rx="8"/>
+  <text class="hd-spd-sub" x="240" y="256" text-anchor="middle" font-size="17">前の動画はそのまま・次の動画の先頭だけ調整</text>
+</svg>

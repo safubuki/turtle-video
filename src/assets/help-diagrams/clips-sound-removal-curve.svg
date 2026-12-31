@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 318"
+     role="img"
+     aria-label="背景音と人の声の除去の仕組み。0%は元の音、100%で除去します。背景音は橙、人の声は緑で別々に調整でき、時間で変えるモードでは点を置いてなめらかなS字カーブで強さを変化させられます。"
+     aria-labelledby="hd-sr-title hd-sr-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="meter-scale"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-sr-title">背景音・人の声の除去と時間変化</title>
+  <desc id="hd-sr-desc">除去の強さ0〜100%を背景音（橙）と人の声（緑）で別々に設定し、時間で変えるカーブも描けます。</desc>
+  <style>
+    .hd-sr-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-sr-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-sr-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-sr-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-sr-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-sr-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-sr-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-sr-bg" x="4" y="4" width="472" height="310" rx="14"/>
+  <text class="hd-sr-title" x="240" y="34" text-anchor="middle" font-size="20">背景音・人の声の除去のしくみ</text>
+
+  <!-- 上段: 強さメーター（0% → 100%） -->
+  <rect class="hd-sr-card" x="18" y="56" width="444" height="86" rx="10"/>
+  <text class="hd-sr-head" x="32" y="80" font-size="17">除去の強さ</text>
+  <text class="hd-sr-sub" x="160" y="80" font-size="17">0% 元の音</text>
+  <text x="448" y="80" text-anchor="end" fill="#fbbf24" font-size="17" font-weight="700">100% しっかり除去</text>
+  <!-- 針・目安印（帯の上側に配置して下ラベルと重ならない） -->
+  <polygon points="348,96 341,85 355,85" fill="#fde68a"/>
+  <!-- グラデーション帯 -->
+  <rect x="32" y="98" width="140" height="14" rx="7" fill="#334155"/>
+  <rect x="172" y="98" width="140" height="14" fill="#b45309"/>
+  <rect x="312" y="98" width="136" height="14" rx="7" fill="#f59e0b"/>
+  <text class="hd-sr-sub" x="102" y="133" text-anchor="middle" font-size="17">弱め</text>
+  <text x="380" y="133" text-anchor="middle" fill="#fde68a" font-size="17">強め（声を確認）</text>
+
+  <!-- 下段: 時間で変える S字カーブ図 -->
+  <rect class="hd-sr-card" x="18" y="152" width="444" height="148" rx="10"/>
+  <text class="hd-sr-head" x="32" y="178" font-size="17">時間で変える（S字カーブ）</text>
+  <!-- 凡例（右上） -->
+  <line x1="264" y1="172" x2="284" y2="172" stroke="#f59e0b" stroke-width="2.4"/>
+  <text x="290" y="178" fill="#fcd34d" font-size="17">背景音</text>
+  <line x1="364" y1="172" x2="384" y2="172" stroke="#34d399" stroke-width="2.4" stroke-dasharray="5 3"/>
+  <text x="390" y="178" fill="#6ee7b7" font-size="17">人の声</text>
+
+  <!-- グラフ領域 -->
+  <rect x="32" y="190" width="416" height="76" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <!-- 50% 基準点線（1本だけ薄く） -->
+  <line x1="34" y1="228" x2="446" y2="228" stroke="#475569" stroke-width="1" stroke-dasharray="4 4"/>
+  <!-- 背景音（橙・実線）前半100% → 後半0% -->
+  <path d="M 48 202 H 168 C 228 202 252 254 312 254 H 432" fill="none" stroke="#f59e0b" stroke-width="2.4"/>
+  <circle cx="48" cy="202" r="5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.4"/>
+  <circle cx="168" cy="202" r="5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.4"/>
+  <circle cx="312" cy="254" r="5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.4"/>
+  <circle cx="432" cy="254" r="5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.4"/>
+
+  <!-- 人の声（緑・破線）前半0% → 後半100% -->
+  <path d="M 48 254 H 168 C 228 254 252 202 312 202 H 432" fill="none" stroke="#34d399" stroke-width="2.4" stroke-dasharray="6 4"/>
+  <circle cx="168" cy="254" r="4.5" fill="#34d399" stroke="#0f172a" stroke-width="1.4"/>
+  <circle cx="312" cy="202" r="4.5" fill="#34d399" stroke="#0f172a" stroke-width="1.4"/>
+
+  <!-- 軸ラベル -->
+  <text class="hd-sr-sub" x="116" y="290" text-anchor="middle" font-size="17">前半：背景音を消す</text>
+  <text class="hd-sr-sub" x="366" y="290" text-anchor="middle" font-size="17">後半：声だけ消す</text>
+</svg>

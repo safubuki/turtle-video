@@ -146,4 +146,12 @@ describe('CaptionBulkAddModal split modes', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('ヘルプボタンから時間指定とAI連携のSVG図解を表示できる', () => {
+    renderModal();
+
+    fireEvent.click(screen.getByRole('button', { name: '時間指定と AI 連携の使い方' }));
+
+    expect(screen.getByTestId('help-diagram-modal_caption_bulk_modes')).toBeInTheDocument();
+  });
 });

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 302"
+     role="img"
+     aria-label="まとめて入力の書き方と作成されるカードの対応。通常の行は1行が1カードになります。行頭にプラスと空白を付けると直前のカードの時分割2行目になります。角括弧で開始と終了の時刻を付けると指定時刻へ配置されます。"
+     aria-labelledby="hd-blk-title hd-blk-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="mock-screen"
+     data-audit-profile="ui-mock"
+     data-copy-register="guide">
+  <title id="hd-blk-title">まとめて入力の書き方とカード対応</title>
+  <desc id="hd-blk-desc">テキストの行頭記号（+ や時刻指定）がどのようにキャプションカードへ変換されるかを示します。</desc>
+  <style>
+    .hd-blk-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-blk-panel { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-blk-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-blk-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-blk-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-blk-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-blk-panel { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-blk-bg" x="4" y="4" width="472" height="294" rx="14"/>
+  <text class="hd-blk-title" x="240" y="34" text-anchor="middle" font-size="20">入力テキスト と 作られるカード</text>
+
+  <!-- 左パネル: テキスト入力モック -->
+  <rect class="hd-blk-panel" x="16" y="56" width="214" height="226" rx="10"/>
+  <text class="hd-blk-head" x="30" y="82" font-size="17">入力（混在モード）</text>
+  <rect x="26" y="94" width="194" height="176" rx="6" fill="#020617" stroke="#334155" stroke-width="1"/>
+  <text x="36" y="122" fill="#f8fafc" font-size="17">こんにちは</text>
+  <text x="36" y="160" fill="#fde68a" font-size="17">今日は晴れ</text>
+  <text x="36" y="186" fill="#6ee7b7" font-size="17">+ 散歩しよう</text>
+  <text x="36" y="226" fill="#93c5fd" font-size="17">[0:10-0:15]</text>
+  <text x="36" y="252" fill="#dbeafe" font-size="17">夕焼け空</text>
+
+  <!-- 中央矢印 -->
+  <line x1="234" y1="176" x2="256" y2="176" stroke="#fbbf24" stroke-width="2.2"/>
+  <polygon points="252,169 252,183 264,176" fill="#fbbf24"/>
+
+  <!-- 右パネル: 生成されるカード群 -->
+  <rect class="hd-blk-panel" x="268" y="56" width="196" height="226" rx="10"/>
+  <text class="hd-blk-head" x="282" y="82" font-size="17">できるカード</text>
+
+  <!-- カード1: 通常 -->
+  <rect x="280" y="96" width="172" height="38" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/>
+  <text x="292" y="121" fill="#f8fafc" font-size="17">1. こんにちは</text>
+
+  <!-- カード2: 時分割（2行まとめ） -->
+  <rect x="280" y="142" width="172" height="64" rx="6" fill="#064e3b" fill-opacity="0.45" stroke="#34d399" stroke-width="1.5"/>
+  <text x="292" y="166" fill="#fde68a" font-size="17">2. 時分割カード</text>
+  <text x="292" y="192" fill="#a7f3d0" font-size="17">2行を順番に表示</text>
+
+  <!-- カード3: 時間指定 -->
+  <rect x="280" y="214" width="172" height="56" rx="6" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="292" y="238" fill="#eff6ff" font-size="17">3. 夕焼け空</text>
+  <text x="292" y="262" fill="#93c5fd" font-size="17">0:10〜0:15に配置</text>
+</svg>

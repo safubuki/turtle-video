@@ -178,7 +178,7 @@ describe('OverlaySection', () => {
       openEndrollTab();
 
       // 表示は中央原点。+25% は保存値 62.5%（= 25/2 + 50）
-      fireEvent.change(screen.getByLabelText('ウォーターマークの横 (右+)'), {
+      fireEvent.change(screen.getByLabelText('エンドロールの横 (右+)'), {
         target: { value: '25' },
       });
 
@@ -191,7 +191,7 @@ describe('OverlaySection', () => {
       openEndrollTab();
 
       // 数値欄は入力途中では確定せず、フォーカスを外した時点で反映する
-      const durationNumber = screen.getByLabelText('ウォーターマークの長さ（数値）');
+      const durationNumber = screen.getByLabelText('エンドロールの長さ（数値）');
       fireEvent.change(durationNumber, { target: { value: '8' } });
       fireEvent.blur(durationNumber, { target: { value: '8' } });
       expect(props.onEndrollUpdate).toHaveBeenCalledWith({ durationSec: 8 });

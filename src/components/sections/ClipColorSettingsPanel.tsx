@@ -120,7 +120,7 @@ const ClipColorSettingsPanel: React.FC<ClipColorSettingsPanelProps> = ({
               <span className="font-medium">全体の色合いを適用する</span>
             </label>
             <p className="text-[10px] leading-relaxed text-gray-400 md:text-xs">
-              各素材の個別設定の上から、全体の雰囲気を重ね掛けします（字幕・タイトル・透かしには掛かりません）。
+              各素材の個別設定の上から、全体の雰囲気を重ね掛けします（キャプション・タイトル・ロゴには掛かりません）。
             </p>
             {!enabled && hasAdjustValues && (
               <p className="text-[10px] leading-relaxed text-blue-300/90 md:text-xs">

@@ -89,7 +89,7 @@ export function getAppFlavorBadge(appFlavor: AppFlavor): AppFlavorBadge {
   return {
     label: '標準モード',
     compactLabel: '標準',
-    title: 'Android / PC 向けの標準ランタイムです',
+    title: 'Android / PC 向けの標準モードです',
     className: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200',
   };
 }
@@ -120,10 +120,10 @@ export function getDownloadRouteInfo(input: {
 
 export function getAppFlavorSupportSummary(appFlavor: AppFlavor): string {
   if (appFlavor === 'apple-safari') {
-    return 'iPhone / iPad の Safari は安定動作優先の動作モードです。基本編集・保存・書き出しを優先し、高度機能は標準モードが先行する場合があります。';
+    return 'iPhone / iPad の Safari は安定動作優先の動作モードです。基本編集・保存・書き出しを優先し、新しい機能の追加や改善は標準モードが先行する場合があります。';
   }
 
-  return 'Android / PC は標準モードです。iPhone / iPad の Safari は安定動作を優先する動作モードとして分離して扱います。高機能の改善はこの系統を先行し、保存や書き出しもブラウザ capability に応じて最適化されます。';
+  return 'Android / PC は標準モードです。iPhone / iPad の Safari は安定動作を優先する動作モードとして分離して扱います。新しい機能の追加や改善は標準モードを優先し、保存や書き出しもブラウザの対応機能に合わせて最適化されます。';
 }
 
 export function getDownloadHelpSentence(input: {
@@ -170,9 +170,9 @@ export function getSaveLoadRuntimeGuidance(input: {
         '保存データはブラウザ内に保持されます。Safari は通常タブ、ホーム画面追加、プライベートブラウズで保存領域が分かれる場合があります。',
       bullets: [
         `ファイル保存は ${downloadRoute.label} を利用します。`,
-        '手動保存→読み込み→ブラウザ再起動後の保持を、同じ起動方法のまま確認してください。',
+        '保存データを確認するときは、保存したときと同じ開き方（通常タブまたはホーム画面アイコン）で開いてください。',
         'プライベートブラウズは正式サポート対象外です。',
-        '高度機能の改善は標準モードが先行する場合があります。',
+        '新しい機能の追加や改善は標準モードが先行する場合があります。',
       ],
     };
   }
@@ -180,11 +180,11 @@ export function getSaveLoadRuntimeGuidance(input: {
   return {
     title: '標準モード',
     summary:
-      '保存データはブラウザ内に保持され、手動保存・自動保存は共通の IndexedDB 2 スロットで管理されます。',
+      '保存データはブラウザ内（IndexedDB）に保持され、手動保存（3枠）と自動保存（1枠）で管理されます。',
     bullets: [
       `ファイル保存は ${downloadRoute.label} を利用します。`,
       '自動保存は定期的に上書きされるため、不要に保存データが増え続けない構成です。',
-      '高機能の改善は標準モードを先行します。',
+      '新しい機能の追加や改善は標準モードが先行します。',
     ],
   };
 }

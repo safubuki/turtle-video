@@ -50,7 +50,7 @@ export class GeminiRequestError extends Error {
   }
 }
 
-const OPEN_SETTINGS = 'この画面を閉じて、右上の歯車からAPIキーを確認してください。';
+const OPEN_SETTINGS = 'この画面を閉じて、画面上部の歯車アイコン（設定）からAPIキーを確認してください。';
 const TRY_ANOTHER = '少し待ってからもう一度押すか、別のAIを選んでください。';
 
 const ERROR_TEXTS: Record<GeminiErrorKind, { title: string; advice: string }> = {
@@ -100,7 +100,7 @@ const ERROR_TEXTS: Record<GeminiErrorKind, { title: string; advice: string }> = 
   },
   'key-disabled': {
     title: 'このAPIキーは止められています',
-    advice: 'Google AI Studioで新しいAPIキーを作り、右上の歯車から入れ直してください。',
+    advice: 'Google AI Studioで新しいAPIキーを作り、画面上部の歯車アイコン（設定）から入れ直してください。',
   },
   permission: {
     title: 'このAPIキーでは使う許可がありません',

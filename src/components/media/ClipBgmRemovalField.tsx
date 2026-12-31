@@ -651,8 +651,8 @@ const SoundRemovalPanel: React.FC<SoundRemovalPanelProps> = ({
       {!curveMode && !isActive && (
         <p className={HINT_CLASS}>
           {onChangeVoice
-            ? '背景音を上げると声が残り、人の声を上げると BGM などが残ります。両方を同時に使えます'
-            : '上げると声を残して BGM・雑音を消します'}
+            ? '「背景音の除去」を上げると声が残り、「人の声の除去」を上げると BGM などが残ります。両方を同時に使えます。'
+            : '上げると声を残して BGM・雑音を消します。'}
         </p>
       )}
       {showLevels && (

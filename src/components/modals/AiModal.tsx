@@ -682,7 +682,7 @@ const AiModal: React.FC<AiModalProps> = ({
   };
 
   const voiceGenderFilterOptions: { id: VoiceGenderFilter; label: string }[] = [
-    { id: 'all', label: '全て' },
+    { id: 'all', label: 'すべて' },
     { id: 'female', label: '女性' },
     { id: 'male', label: '男性' },
   ];

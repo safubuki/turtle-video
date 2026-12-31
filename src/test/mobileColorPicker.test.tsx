@@ -39,7 +39,7 @@ describe('スマホ用カラーピッカー', () => {
     expect(screen.getByRole('dialog', { name: '個別キャプションの縁の色を選択' }))
       .toBeInTheDocument();
     expect(screen.getByLabelText('個別キャプションの縁の色の彩度')).toHaveValue('100');
-    expect(screen.getByLabelText('個別キャプションの縁の色の値')).toHaveValue('100');
+    expect(screen.getByLabelText('個別キャプションの縁の色の明度')).toHaveValue('100');
     expect(screen.getByText('#FF0000')).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
 
@@ -61,7 +61,7 @@ describe('スマホ用カラーピッカー', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'キャプションの背景色' }));
-    fireEvent.change(screen.getByLabelText('キャプションの背景色の色調'), {
+    fireEvent.change(screen.getByLabelText('キャプションの背景色の色相'), {
       target: { value: '120' },
     });
     fireEvent.click(screen.getByRole('button', { name: '設定' }));

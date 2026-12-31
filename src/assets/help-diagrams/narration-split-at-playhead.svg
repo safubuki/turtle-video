@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 298"
+     role="img"
+     aria-label="ナレーションを現在位置で分割する手順。1本の音声クリップをプレビュー再生位置で前半と後半の2つに分け、後半の開始位置を右へずらして好きな間を空けられます。"
+     aria-labelledby="hd-nsp-title hd-nsp-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="sequence"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-nsp-title">ナレーションを現在位置で分割する</title>
+  <desc id="hd-nsp-desc">再生位置で1本の音声を前半と後半の2つに分け、後半を動かして間を空けたり音量を変えたりできます。</desc>
+  <style>
+    .hd-nsp-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-nsp-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-nsp-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-nsp-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-nsp-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-nsp-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-nsp-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-nsp-bg" x="4" y="4" width="472" height="290" rx="14"/>
+  <text class="hd-nsp-title" x="240" y="34" text-anchor="middle" font-size="20">現在位置で分割して間を空ける</text>
+
+  <!-- Step 1: 分割前 -->
+  <rect class="hd-nsp-card" x="18" y="56" width="444" height="88" rx="10"/>
+  <circle cx="42" cy="80" r="11" fill="#4f46e5"/>
+  <text x="42" y="86" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1</text>
+  <text class="hd-nsp-head" x="62" y="86" font-size="17">分けたい位置に再生ヘッドを置く</text>
+  <rect x="34" y="102" width="380" height="28" rx="6" fill="#312e81" stroke="#818cf8" stroke-width="1.5"/>
+  <text x="128" y="122" text-anchor="middle" fill="#e0e7ff" font-size="17">1本の音声</text>
+  <!-- 再生ヘッド（分割ライン・文字と重ならない右寄り） -->
+  <line x1="224" y1="96" x2="224" y2="136" stroke="#fbbf24" stroke-width="2.2"/>
+  <polygon points="218,96 230,96 224,104" fill="#fbbf24"/>
+  <text x="318" y="122" text-anchor="middle" fill="#fde68a" font-size="17">ここで分割</text>
+
+  <!-- 矢印 -->
+  <line x1="240" y1="146" x2="240" y2="166" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="234,162 246,162 240,172" fill="#fbbf24"/>
+
+  <!-- Step 2: 分割後＋後半をずらす -->
+  <rect class="hd-nsp-card" x="18" y="176" width="444" height="104" rx="10"/>
+  <circle cx="42" cy="200" r="11" fill="#059669"/>
+  <text x="42" y="206" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2</text>
+  <text class="hd-nsp-head" x="62" y="206" font-size="17">前半・後半に分かれ、後半をずらせる</text>
+  <rect x="34" y="220" width="146" height="30" rx="6" fill="#312e81" stroke="#818cf8" stroke-width="1.5"/>
+  <text x="107" y="241" text-anchor="middle" fill="#e0e7ff" font-size="17">前半</text>
+  <!-- 間を空ける矢印 -->
+  <path d="M 188 235 H 254" stroke="#34d399" stroke-width="2"/>
+  <polygon points="250,229 250,241 260,235" fill="#34d399"/>
+  <text x="224" y="270" text-anchor="middle" fill="#6ee7b7" font-size="17">間を空ける</text>
+  <rect x="266" y="220" width="180" height="30" rx="6" fill="#065f46" stroke="#34d399" stroke-width="1.6"/>
+  <text x="356" y="241" text-anchor="middle" fill="#ecfdf5" font-size="17" font-weight="700">後半（個別調整可）</text>
+</svg>

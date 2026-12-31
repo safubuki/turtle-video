@@ -1,6 +1,6 @@
 /**
  * @file CaptionTextAlignField.tsx
- * @description キャプションの左揃え／中揃え／右揃えを一括・個別設定で共有する。
+ * @description キャプションの左揃え／中央揃え／右揃えを一括・個別設定で共有する。
  */
 import React from 'react';
 import type { CaptionTextAlign } from '../../types';
@@ -23,7 +23,7 @@ const ALIGN_OPTIONS: ReadonlyArray<{
   shortLabel: string;
 }> = [
   { value: 'left', label: '左揃え', shortLabel: '左' },
-  { value: 'center', label: '中揃え', shortLabel: '中' },
+  { value: 'center', label: '中央揃え', shortLabel: '中' },
   { value: 'right', label: '右揃え', shortLabel: '右' },
 ];
 

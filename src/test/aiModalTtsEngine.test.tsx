@@ -211,7 +211,7 @@ describe('AIナレーションスタジオ刷新UIと音声エンジン設定', 
     expect(within(screen.getByRole('listbox', { name: '声の一覧リスト' })).getByRole('button', { name: /Puck/ })).toBeInTheDocument();
     expect(within(screen.getByRole('listbox', { name: '声の一覧リスト' })).queryByRole('button', { name: /Charon/ })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('group', { name: '基本の声の雰囲気タグ' })).getByRole('button', { name: 'すべて' }));
-    fireEvent.click(within(screen.getByRole('group', { name: '声の性別で絞り込み' })).getByRole('button', { name: '全て' }));
+    fireEvent.click(within(screen.getByRole('group', { name: '声の性別で絞り込み' })).getByRole('button', { name: 'すべて' }));
 
     // 追加音声へ切替 → 自動読み込み → 用途タグ＆詳細絞り込み → 清潔な日本語カード表示を確認 → タップで選択＆自動でメイン画面へ戻る
     fireEvent.click(screen.getByRole('button', { name: '追加音声' }));

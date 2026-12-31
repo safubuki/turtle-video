@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 316"
+     role="img"
+     aria-label="2本の動画のつなぎ方3パターン。ディゾルブは前後が重なって全体が少し短くなります。フェードは黒や白を挟み全体の長さは変わりません。2画面表示は左右または上下に並べて同時再生します。"
+     aria-labelledby="hd-tr-title hd-tr-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="branch-flow"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-tr-title">クリップのつなぎ方 3 パターン</title>
+  <desc id="hd-tr-desc">ディゾルブ、フェード、2画面表示の切り替え方と動画の長さの違いを示します。</desc>
+  <style>
+    .hd-tr-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-tr-lane { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-tr-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-tr-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-tr-sub { fill: var(--hd-muted, #cbd5e1); }
+    .hd-tr-branch { stroke: #64748b; stroke-width: 1.8; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .hd-tr-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-tr-lane { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-tr-bg" x="4" y="4" width="472" height="308" rx="14"/>
+  <text class="hd-tr-title" x="240" y="34" text-anchor="middle" font-size="20">クリップのつなぎ方 3 パターン</text>
+
+  <!-- 左: 起点（動画A + 動画B） -->
+  <rect class="hd-tr-lane" x="16" y="122" width="96" height="106" rx="10"/>
+  <rect x="28" y="136" width="72" height="32" rx="6" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.4"/>
+  <text x="64" y="158" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">動画 A</text>
+  <rect x="28" y="182" width="72" height="32" rx="6" fill="#0f766e" stroke="#2dd4bf" stroke-width="1.4"/>
+  <text x="64" y="204" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">動画 B</text>
+
+  <!-- 分岐線 -->
+  <path class="hd-tr-branch" d="M 112 175 H 134 V 94 H 154"/>
+  <path class="hd-tr-branch" d="M 112 175 H 154"/>
+  <path class="hd-tr-branch" d="M 112 175 H 134 V 256 H 154"/>
+  <polygon points="150,89 150,99 158,94" fill="#a855f7"/>
+  <polygon points="150,170 150,180 158,175" fill="#94a3b8"/>
+  <polygon points="150,251 150,261 158,256" fill="#38bdf8"/>
+
+  <!-- 道1: ディゾルブ -->
+  <rect x="162" y="58" width="300" height="72" rx="10" fill="#2e1065" fill-opacity="0.45" stroke="#a855f7" stroke-width="1.5"/>
+  <text class="hd-tr-head" x="176" y="84" font-size="18">ディゾルブ</text>
+  <text x="292" y="84" fill="#e9d5ff" font-size="17">重なり分だけ短縮</text>
+  <rect x="176" y="96" width="128" height="22" rx="4" fill="#1d4ed8" fill-opacity="0.85"/>
+  <rect x="274" y="96" width="128" height="22" rx="4" fill="#0f766e" fill-opacity="0.8"/>
+  <rect x="274" y="96" width="30" height="22" fill="#c084fc" fill-opacity="0.55"/>
+  <text x="224" y="113" text-anchor="middle" fill="#ffffff" font-size="17">A</text>
+  <text x="352" y="113" text-anchor="middle" fill="#ffffff" font-size="17">B</text>
+
+  <!-- 道2: フェード -->
+  <rect class="hd-tr-lane" x="162" y="140" width="300" height="72" rx="10"/>
+  <text class="hd-tr-head" x="176" y="166" font-size="18">フェード</text>
+  <text class="hd-tr-sub" x="292" y="166" font-size="17">黒・白を挟み尺不変</text>
+  <rect x="176" y="178" width="124" height="22" rx="4" fill="#1d4ed8"/>
+  <rect x="300" y="178" width="24" height="22" fill="#020617" stroke="#64748b" stroke-width="1"/>
+  <rect x="324" y="178" width="124" height="22" rx="4" fill="#0f766e"/>
+  <text x="238" y="195" text-anchor="middle" fill="#ffffff" font-size="17">A</text>
+  <text x="386" y="195" text-anchor="middle" fill="#ffffff" font-size="17">B</text>
+
+  <!-- 道3: 2画面表示 -->
+  <rect x="162" y="222" width="300" height="74" rx="10" fill="#0c4a6e" fill-opacity="0.45" stroke="#38bdf8" stroke-width="1.5"/>
+  <text class="hd-tr-head" x="176" y="248" font-size="18">2画面表示</text>
+  <text x="292" y="248" fill="#bae6fd" font-size="17">2本を同時に再生</text>
+  <!-- 左右分割ミニ画面 -->
+  <g transform="translate(176, 258)">
+    <rect x="0" y="0" width="54" height="28" rx="3" fill="#1d4ed8" stroke="#bae6fd" stroke-width="1.2"/>
+    <rect x="56" y="0" width="54" height="28" rx="3" fill="#0f766e" stroke="#bae6fd" stroke-width="1.2"/>
+    <text x="27" y="20" text-anchor="middle" fill="#ffffff" font-size="17">A</text>
+    <text x="83" y="20" text-anchor="middle" fill="#ffffff" font-size="17">B</text>
+  </g>
+  <text x="296" y="279" fill="#e0f2fe" font-size="17">左右・上下で比較</text>
+</svg>

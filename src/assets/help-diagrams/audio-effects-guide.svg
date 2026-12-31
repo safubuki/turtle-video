@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 318"
+     role="img"
+     aria-label="音声エフェクトの4分類と調整のコツ。声を変える、機器ごし、場所の響き、音質の4分類から選び、試聴しながら聞き比べられます。効果の強さは70%が目安で、雑音や環境音を別スライダーで足せます。"
+     aria-labelledby="hd-afx-title hd-afx-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="catalog-grid"
+     data-audit-profile="icon-rich"
+     data-copy-register="guide">
+  <title id="hd-afx-title">音声エフェクト 4 分類と調整のコツ</title>
+  <desc id="hd-afx-desc">声を変える・機器ごし・場所の響き・音質の4分類から選び、試聴しながら強さ70%目安で調整します。</desc>
+  <style>
+    .hd-afx-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-afx-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-afx-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-afx-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-afx-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-afx-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-afx-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-afx-bg" x="4" y="4" width="472" height="310" rx="14"/>
+  <text class="hd-afx-title" x="240" y="34" text-anchor="middle" font-size="20">音声エフェクト 4 つの分類</text>
+
+  <!-- 2x2 分類カード -->
+  <!-- 1: 声を変える -->
+  <rect class="hd-afx-card" x="18" y="56" width="214" height="84" rx="10"/>
+  <g transform="translate(44, 84)" stroke="#60a5fa" stroke-width="1.6" fill="none">
+    <circle cx="0" cy="-6" r="6" fill="#172554"/>
+    <path d="M -9 10 C -9 1, 9 1, 9 10" stroke-linecap="round"/>
+  </g>
+  <text class="hd-afx-head" x="66" y="88" font-size="18">声を変える</text>
+  <text class="hd-afx-sub" x="30" y="122" font-size="17">高低・子ども・ロボット</text>
+
+  <!-- 2: 機器ごし -->
+  <rect class="hd-afx-card" x="248" y="56" width="214" height="84" rx="10"/>
+  <g transform="translate(274, 84)" stroke="#fbbf24" stroke-width="1.6" fill="none">
+    <rect x="-10" y="-7" width="20" height="15" rx="3" fill="#451a03"/>
+    <circle cx="-4" cy="1" r="3"/>
+    <line x1="2" y1="-2" x2="7" y2="-2"/>
+    <line x1="2" y1="3" x2="7" y2="3"/>
+  </g>
+  <text class="hd-afx-head" x="296" y="88" font-size="18">機器ごし</text>
+  <text class="hd-afx-sub" x="260" y="122" font-size="17">ラジオ・電話・レコード</text>
+
+  <!-- 3: 場所の響き -->
+  <rect class="hd-afx-card" x="18" y="152" width="214" height="84" rx="10"/>
+  <g transform="translate(44, 180)" stroke="#c084fc" stroke-width="1.6" fill="none">
+    <path d="M -10 8 A 10 10 0 0 1 10 8" stroke-linecap="round"/>
+    <path d="M -6 8 A 6 6 0 0 1 6 8" stroke-linecap="round"/>
+    <circle cx="0" cy="8" r="2.2" fill="#c084fc"/>
+  </g>
+  <text class="hd-afx-head" x="66" y="184" font-size="18">場所の響き</text>
+  <text class="hd-afx-sub" x="30" y="218" font-size="17">ホール・お風呂・水中</text>
+
+  <!-- 4: 音質 -->
+  <rect class="hd-afx-card" x="248" y="152" width="214" height="84" rx="10"/>
+  <g transform="translate(274, 180)" stroke="#34d399" stroke-width="1.8" fill="none" stroke-linecap="round">
+    <line x1="-8" y1="8" x2="-8" y2="-2"/>
+    <line x1="0" y1="8" x2="0" y2="-9"/>
+    <line x1="8" y1="8" x2="8" y2="1"/>
+  </g>
+  <text class="hd-afx-head" x="296" y="184" font-size="18">音質</text>
+  <text class="hd-afx-sub" x="260" y="218" font-size="17">くっきり・重低音</text>
+
+  <!-- 下部ポイント帯 -->
+  <rect x="18" y="250" width="444" height="50" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+  <polygon points="36,267 36,283 48,275" fill="#60a5fa"/>
+  <text x="60" y="281" fill="#eff6ff" font-size="17" font-weight="700">試聴で聞き比べ</text>
+  <text x="218" y="281" fill="#bfdbfe" font-size="17">強さ70%目安・環境音も可</text>
+</svg>

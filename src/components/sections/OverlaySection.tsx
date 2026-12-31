@@ -73,6 +73,7 @@ ResetButton.displayName = 'ResetButton';
 interface NumericControlProps {
   id: string;
   label: string;
+  subjectLabel?: string;
   value: number;
   defaultValue: number;
   min: number;
@@ -85,6 +86,7 @@ interface NumericControlProps {
 const NumericControl = React.memo<NumericControlProps>(({
   id,
   label,
+  subjectLabel = 'ウォーターマーク',
   value,
   defaultValue,
   min,
@@ -119,7 +121,7 @@ const NumericControl = React.memo<NumericControlProps>(({
         onChange={onChange}
         decimals={decimals}
         unit={suffix}
-        ariaLabel={`ウォーターマークの${label}`}
+        ariaLabel={`${subjectLabel}の${label}`}
         inputId={id}
         inputClassName="w-12 sm:w-14 focus:border-blue-500 font-semibold text-white"
         afterValue={
@@ -129,7 +131,7 @@ const NumericControl = React.memo<NumericControlProps>(({
             step={step}
             value={displayValue}
             onChange={onChange}
-            ariaLabel={`ウォーターマークの${label}`}
+            ariaLabel={`${subjectLabel}の${label}`}
             className="h-1 min-w-0 w-full flex-1 appearance-none rounded bg-gray-600 accent-blue-500"
           />
         }
@@ -442,6 +444,7 @@ const OverlaySection = React.memo<OverlaySectionProps>(({
                   <NumericControl
                     id="endroll-duration"
                     label="長さ"
+                    subjectLabel={activeLabel}
                     value={endroll.durationSec}
                     defaultValue={DEFAULT_ENDROLL_OVERLAY.durationSec}
                     min={ENDROLL_DURATION_MIN_SEC}
@@ -631,6 +634,7 @@ const OverlaySection = React.memo<OverlaySectionProps>(({
                 <NumericControl
                   id={`${controlPrefix}-x`}
                   label="横 (右+)"
+                  subjectLabel={activeLabel}
                   value={roundCenterOrigin(fromTopLeftPercent(active.positionX, 'x'))}
                   defaultValue={roundCenterOrigin(fromTopLeftPercent(activeDefaults.positionX, 'x'))}
                   min={CENTER_ORIGIN_MIN}
@@ -642,6 +646,7 @@ const OverlaySection = React.memo<OverlaySectionProps>(({
                 <NumericControl
                   id={`${controlPrefix}-y`}
                   label="縦 (上+)"
+                  subjectLabel={activeLabel}
                   value={roundCenterOrigin(fromTopLeftPercent(active.positionY, 'y'))}
                   defaultValue={roundCenterOrigin(fromTopLeftPercent(activeDefaults.positionY, 'y'))}
                   min={CENTER_ORIGIN_MIN}
@@ -689,10 +694,11 @@ const OverlaySection = React.memo<OverlaySectionProps>(({
                     <p className="text-[9px] text-gray-500">画像サイズを確認しています…</p>
                   )}
                 </div>
-                <NumericControl id={`${controlPrefix}-size`} label="拡大率" value={active.size} defaultValue={activeDefaults.size} min={WATERMARK_SIZE_MIN} max={WATERMARK_SIZE_MAX} step={0.05} suffix="倍" onChange={(size) => updateActive({ size })} />
+                <NumericControl id={`${controlPrefix}-size`} label="拡大率" subjectLabel={activeLabel} value={active.size} defaultValue={activeDefaults.size} min={WATERMARK_SIZE_MIN} max={WATERMARK_SIZE_MAX} step={0.05} suffix="倍" onChange={(size) => updateActive({ size })} />
                 <NumericControl
                   id={`${controlPrefix}-transparency`}
                   label="透過度"
+                  subjectLabel={activeLabel}
                   value={(1 - active.opacity) * 100}
                   defaultValue={0}
                   min={0}
@@ -701,7 +707,7 @@ const OverlaySection = React.memo<OverlaySectionProps>(({
                   suffix="%"
                   onChange={(transparency) => updateActive({ opacity: 1 - transparency / 100 })}
                 />
-                <NumericControl id={`${controlPrefix}-rotation`} label="回転" value={active.rotation} defaultValue={activeDefaults.rotation} min={WATERMARK_ROTATION_MIN} max={WATERMARK_ROTATION_MAX} step={1} suffix="°" onChange={(rotation) => updateActive({ rotation })} />
+                <NumericControl id={`${controlPrefix}-rotation`} label="回転" subjectLabel={activeLabel} value={active.rotation} defaultValue={activeDefaults.rotation} min={WATERMARK_ROTATION_MIN} max={WATERMARK_ROTATION_MAX} step={1} suffix="°" onChange={(rotation) => updateActive({ rotation })} />
               </div>
 
               <div className="space-y-2 rounded-lg border border-gray-700/70 bg-black/20 p-2">
@@ -729,8 +735,8 @@ const OverlaySection = React.memo<OverlaySectionProps>(({
                     </button>
                   ))}
                 </div>
-                <NumericControl id={`${controlPrefix}-mask-size`} label="マスクサイズ" value={active.maskSize} defaultValue={activeDefaults.maskSize} min={WATERMARK_MASK_SIZE_MIN} max={WATERMARK_MASK_SIZE_MAX} step={1} suffix="%" onChange={(maskSize) => updateActive({ maskSize })} />
-                <NumericControl id={`${controlPrefix}-feather`} label="周辺ぼかし" value={active.feather} defaultValue={activeDefaults.feather} min={WATERMARK_FEATHER_MIN} max={WATERMARK_FEATHER_MAX} step={1} suffix="px" onChange={(feather) => updateActive({ feather })} />
+                <NumericControl id={`${controlPrefix}-mask-size`} label="マスクサイズ" subjectLabel={activeLabel} value={active.maskSize} defaultValue={activeDefaults.maskSize} min={WATERMARK_MASK_SIZE_MIN} max={WATERMARK_MASK_SIZE_MAX} step={1} suffix="%" onChange={(maskSize) => updateActive({ maskSize })} />
+                <NumericControl id={`${controlPrefix}-feather`} label="周辺ぼかし" subjectLabel={activeLabel} value={active.feather} defaultValue={activeDefaults.feather} min={WATERMARK_FEATHER_MIN} max={WATERMARK_FEATHER_MAX} step={1} suffix="px" onChange={(feather) => updateActive({ feather })} />
                 <p className="text-[9px] leading-relaxed text-gray-500">
                   マスク範囲を小さくすると、画像の外周より内側で自然にぼかせます。
                 </p>

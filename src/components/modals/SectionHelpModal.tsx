@@ -67,6 +67,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
+import HelpDiagramCard from '../common/HelpDiagramCard';
 import { getStoredApiKey } from './SettingsModal';
 import {
   getSectionHelpContent,
@@ -1707,7 +1708,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             key={`${token}-${index}`}
             className="flex flex-col sm:flex-row sm:items-center gap-1.5 text-[10px] md:text-xs"
           >
-            <span className="text-gray-500 shrink-0">プレビュー位置に反映:</span>
+            <span className="text-gray-500 shrink-0">プレビュー位置を反映:</span>
             <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
               <span className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-gray-700 bg-gray-800 px-2.5 text-yellow-200 whitespace-nowrap shrink-0">
                 <MapPin className="h-3.5 w-3.5 shrink-0" /> ここまで延長
@@ -1908,7 +1909,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
               <span className="text-[10px] text-pink-300 bg-pink-950/40 px-1.5 py-0.5 rounded border border-pink-700/40">
                 女性
               </span>
-              <span className="text-[10px] text-gray-400">親しみやすく落ち着いた声</span>
+              <span className="text-[10px] text-gray-400">軽やかで聞きやすい声</span>
             </div>
           </div>
         );
@@ -2020,7 +2021,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                 <div className="text-[10px] text-gray-400 font-mono">
                   1/2（再生位置: 0:00）
                 </div>
-                <div className="text-xs text-gray-200 truncate font-medium">
+                <div className="text-[11px] sm:text-xs text-gray-200 leading-snug font-medium">
                   「今日はいい天気」の
                   <span className="text-yellow-300 font-bold mx-0.5">始まり</span>
                   で押す
@@ -2120,7 +2121,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
           >
             <div className="flex gap-1">
               <span className="flex-1 rounded-md border border-gray-700 bg-gray-800 py-1 text-center font-medium text-gray-400">
-                完成動画（焼き込み）
+                完成動画
               </span>
               <span className="flex-1 rounded-md border border-blue-500/60 bg-blue-500/20 py-1 text-center font-semibold text-blue-200">
                 キャプションのみ
@@ -2160,7 +2161,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             <div className="relative h-2 w-full overflow-hidden rounded-full bg-gray-800">
               <div className="h-full w-[48%] bg-blue-500 rounded-full" />
             </div>
-            <div className="text-[9px] text-gray-400">ステージ: レンダリング中 (残り約 12 秒)</div>
+            <div className="text-[9px] text-gray-400">ステージ: レンダリング中（経過 12秒）</div>
           </div>
         );
       case 'logo_scope_buttons':
@@ -2227,6 +2228,293 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             </div>
           </div>
         );
+      case 'color_preset_controls':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-2 rounded-lg border border-blue-500/30 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="rounded border border-gray-600 bg-gray-800 px-2 py-0.5 text-gray-200">
+                ナチュラル（元の色）
+              </span>
+              {[
+                { label: 'クール', dot: '#60a5fa', active: false },
+                { label: 'シネマ', dot: '#fb923c', active: true },
+                { label: 'ウォーム', dot: '#fbbf24', active: false },
+                { label: 'モノクロ', dot: '#cbd5e1', active: false },
+              ].map((preset) => (
+                <span
+                  key={preset.label}
+                  className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${
+                    preset.active
+                      ? 'border-blue-400 bg-blue-500/20 text-blue-100 font-semibold'
+                      : 'border-gray-700 bg-gray-800 text-gray-300'
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: preset.dot }} />
+                  {preset.label}
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-gray-800 pt-1.5 text-gray-400">
+              <span>強さ:</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">弱</span>
+              <span className="rounded border border-blue-400 bg-blue-500/20 px-2 py-0.5 font-semibold text-blue-100">標準</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">強</span>
+              <span className="text-[10px] text-gray-400">（0〜150%）</span>
+            </div>
+          </div>
+        );
+      case 'color_match_buttons':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-blue-500/30 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-blue-500/45 bg-blue-950/60 px-2.5 py-1 font-medium text-blue-100 whitespace-nowrap">
+                <ArrowUp className="h-3 w-3 shrink-0" /> 前の素材に合わせる
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg border border-blue-500/45 bg-blue-950/60 px-2.5 py-1 font-medium text-blue-100 whitespace-nowrap">
+                <ArrowDown className="h-3 w-3 shrink-0" /> 次の素材に合わせる
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg border border-gray-600 bg-gray-800 px-2 py-1 text-gray-200 whitespace-nowrap">
+                <RefreshCw className="h-3 w-3 shrink-0" /> 合わせる前に戻す
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1 text-[10px] text-gray-400">
+              <span>5本スライダー:</span>
+              {['明るさ', 'コントラスト', '彩度', '色温度', '色かぶり'].map((name) => (
+                <span key={name} className="rounded border border-gray-700 bg-gray-800/80 px-1.5 py-0.5 text-gray-300">
+                  {name}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      case 'audio_effect_controls':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-2 rounded-lg border border-indigo-500/35 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap gap-1">
+                {['声を変える', '機器ごし', '場所の響き', '音質'].map((tab, i) => (
+                  <span
+                    key={tab}
+                    className={`rounded border px-2 py-0.5 whitespace-nowrap ${
+                      i === 1
+                        ? 'border-indigo-400 bg-indigo-500/20 text-indigo-100 font-semibold'
+                        : 'border-gray-700 bg-gray-800 text-gray-300'
+                    }`}
+                  >
+                    {tab}
+                  </span>
+                ))}
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/50 bg-emerald-600/20 px-2 py-0.5 font-semibold text-emerald-200 whitespace-nowrap">
+                <Play className="h-3 w-3 fill-current" /> 試聴
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-gray-300 border-t border-gray-800 pt-1.5">
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5">効果の強さ: 70%</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5">雑音・環境音: 0〜100%</span>
+            </div>
+          </div>
+        );
+      case 'bgm_removal_controls':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-2 rounded-lg border border-amber-500/35 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="inline-flex rounded-lg border border-gray-700 overflow-hidden">
+                <span className="bg-gray-800 px-2.5 py-0.5 text-gray-400">一定</span>
+                <span className="bg-emerald-600/25 px-2.5 py-0.5 font-semibold text-emerald-200 border-l border-emerald-500/40">
+                  時間で変える
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-md border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-200 whitespace-nowrap">
+                <Plus className="h-3 w-3" /> 再生位置に点を追加
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="rounded border border-amber-500/50 bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                背景音の除去（橙）0〜100%
+              </span>
+              <span className="rounded border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                人の声の除去（緑）0〜100%
+              </span>
+            </div>
+          </div>
+        );
+      case 'split_compare_controls':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-sky-500/35 bg-sky-950/20 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-gray-400">2画面:</span>
+              <span className="rounded border border-sky-400 bg-sky-500/20 px-2 py-0.5 font-semibold text-sky-100">左右</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">上下</span>
+              <span className="text-gray-400 ml-1">境界線:</span>
+              <span className="rounded border border-sky-400 bg-sky-500/20 px-2 py-0.5 font-semibold text-sky-100">まっすぐ</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">ななめ</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-gray-400">長さ:</span>
+              <span className="rounded border border-sky-400 bg-sky-500/20 px-2 py-0.5 font-semibold text-sky-100">短い方に合わせる</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">そろえない</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">フェード（2画面まとめて）</span>
+            </div>
+          </div>
+        );
+      case 'motion_mode_controls':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-blue-500/35 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">動かさない</span>
+              <span className="rounded border border-blue-400 bg-blue-500/20 px-2 py-0.5 font-semibold text-blue-100">動かす</span>
+              <span className="text-gray-500">→</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-200">開始（先頭）</span>
+              <span className="rounded border border-amber-400 bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-100">終了（末尾）</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-200">
+                画面いっぱいに合わせる（切り抜き）
+              </span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-200">
+                100%・中央に戻す
+              </span>
+            </div>
+          </div>
+        );
+      case 'export_fps_controls':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-emerald-500/35 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-gray-400">フレームレート:</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">30fps（標準）</span>
+              <span className="rounded border border-emerald-400 bg-emerald-500/20 px-2 py-0.5 font-semibold text-emerald-100">
+                60fps（なめらか）
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-gray-200">
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded border border-emerald-400 bg-emerald-500/25 text-emerald-200">
+                <Check className="h-2.5 w-2.5" />
+              </span>
+              <span>コマの間を補ってなめらかにする</span>
+            </div>
+          </div>
+        );
+      case 'bulk_audio_maximize_demo':
+        return (
+          <span
+            key={`${token}-${index}`}
+            className="inline-flex items-center rounded-md border border-blue-500/50 bg-blue-600/20 px-2 py-1 text-[10px] md:text-xs font-medium text-blue-100 whitespace-nowrap"
+          >
+            音割れしない最大まで上げる
+          </span>
+        );
+      case 'bulk_audio_effect_checkbox':
+        return (
+          <span
+            key={`${token}-${index}`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/45 bg-indigo-950/40 px-2 py-1 text-[10px] md:text-xs text-indigo-100 whitespace-nowrap"
+          >
+            <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded border border-indigo-400 bg-indigo-500/25">
+              <Check className="h-2.5 w-2.5" />
+            </span>
+            一括音声エフェクト
+          </span>
+        );
+      case 'ai_script_dialogue_demo':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-indigo-500/35 bg-indigo-950/20 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-gray-400">読み手:</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">1人</span>
+              <span className="rounded border border-indigo-400 bg-indigo-500/25 px-2 py-0.5 font-semibold text-indigo-100">
+                2人の掛け合い
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-gray-400">作るAI:</span>
+              <span className="rounded border border-purple-400 bg-purple-500/20 px-2 py-0.5 font-semibold text-purple-100">Helium</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">3.8 Flash</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">3.5 Flash-Lite</span>
+            </div>
+          </div>
+        );
+      case 'ai_reading_demo':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-gray-700/80 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded border border-blue-500/50 bg-blue-950/50 px-2 py-0.5 text-blue-100">
+                読み方を指定 → ［清水寺｜きよみずでら］
+              </span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-200">Aのセリフにする</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-200">Bのセリフにする</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-gray-400">間・息づかい:</span>
+              {['少し間', '長めの間', 'ため息', '笑い'].map((tag) => (
+                <span key={tag} className="rounded border border-purple-500/40 bg-purple-950/35 px-1.5 py-0.5 text-purple-200">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      case 'ai_delivery_combo_demo':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full space-y-1.5 rounded-lg border border-indigo-500/35 bg-gray-900/55 p-2 text-[10px] md:text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-gray-400">雰囲気（複数可）:</span>
+              <span className="rounded border border-blue-400 bg-blue-500/20 px-2 py-0.5 font-semibold text-blue-100">明るく元気</span>
+              <span className="text-gray-500">+</span>
+              <span className="rounded border border-blue-400 bg-blue-500/20 px-2 py-0.5 font-semibold text-blue-100">温かく親しみ</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">自然（標準）</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-gray-400">掛け合い時:</span>
+              <span className="rounded border border-indigo-400 bg-indigo-500/20 px-2 py-0.5 text-indigo-100">Aの声・話し方</span>
+              <span className="rounded border border-pink-400/60 bg-pink-500/15 px-2 py-0.5 text-pink-200">Bの声・話し方</span>
+            </div>
+          </div>
+        );
+      case 'ai_take_compare_demo':
+        return (
+          <div
+            key={`${token}-${index}`}
+            className="basis-full w-full flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-950/20 p-2 text-[10px] md:text-xs"
+          >
+            <span className="text-gray-400">作成パターン数:</span>
+            <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-gray-300">1つ（すぐ追加）</span>
+            <span className="rounded border border-emerald-400 bg-emerald-500/20 px-2 py-0.5 font-semibold text-emerald-100">
+              2つ / 3つ（聞き比べて採用）
+            </span>
+          </div>
+        );
       default:
         return null;
     }
@@ -2278,11 +2566,17 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
         </span>
       );
     }
-    // 5. 追加ボタン
+    // 5. 追加ボタン（キャプションは黄色 + 追加、動画・BGM・ナレーションは緑 ↑ 追加）
+    if (item.visuals?.includes('add_yellow_button')) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded bg-yellow-500/20 border border-yellow-500/50 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-200 shrink-0">
+          <Plus className="w-3 h-3" /> 追加
+        </span>
+      );
+    }
     if (
       item.title.includes('追加ボタン') ||
-      item.visuals?.includes('add_green_button') ||
-      item.visuals?.includes('add_yellow_button')
+      item.visuals?.includes('add_green_button')
     ) {
       return (
         <span className="inline-flex items-center gap-1 rounded bg-emerald-800/80 border border-emerald-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100 shrink-0">
@@ -2291,7 +2585,11 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
       );
     }
     // 6. AI生成
-    if (item.title.includes('AI') || item.visuals?.includes('ai_add_button')) {
+    if (
+      item.visuals?.includes('ai_add_button') ||
+      item.title.includes('AI / 追加ボタン') ||
+      item.title.includes('AIナレーションの基本フロー')
+    ) {
       return (
         <span className="inline-flex items-center gap-1 rounded bg-linear-to-r from-indigo-600 to-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shrink-0">
           <Sparkles className="w-3 h-3" /> AI
@@ -2430,6 +2728,38 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
         </span>
       );
     }
+    // 22. 色合い
+    if (item.title.includes('色合い')) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded bg-blue-950/70 border border-blue-500/40 px-1.5 py-0.5 text-[10px] text-blue-200 shrink-0">
+          <Sparkles className="w-3 h-3" /> 色合い
+        </span>
+      );
+    }
+    // 23. 音声エフェクト
+    if (item.title.includes('音声エフェクト')) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded bg-indigo-950/70 border border-indigo-500/40 px-1.5 py-0.5 text-[10px] text-indigo-200 shrink-0">
+          <AudioLines className="w-3 h-3" /> エフェクト
+        </span>
+      );
+    }
+    // 24. フレームレート
+    if (item.title.includes('フレームレート')) {
+      return (
+        <span className="inline-flex items-center rounded bg-emerald-950/70 border border-emerald-500/40 px-1.5 py-0.5 text-[10px] text-emerald-200 font-mono shrink-0">
+          60fps
+        </span>
+      );
+    }
+    // 25. 現在位置で分割
+    if (item.title.includes('現在位置で分割')) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded bg-indigo-950/70 border border-indigo-500/40 px-1.5 py-0.5 text-[10px] text-indigo-200 shrink-0">
+          <Scissors className="w-3 h-3" /> 分割
+        </span>
+      );
+    }
     return null;
   };
 
@@ -2474,6 +2804,9 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                 </span>
                 <span className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-gray-400 text-[10px]">
                   <RectangleVertical className="w-3 h-3" />
+                </span>
+                <span className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-gray-400 text-[10px]">
+                  <Scan className="w-3 h-3" />
                 </span>
               </div>
               <div className="p-1 rounded-lg border border-gray-700 bg-gray-800/80 text-gray-300">
@@ -2624,14 +2957,16 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                 </span>
               </div>
               <span className="text-xs sm:text-sm font-bold text-emerald-300">
-                タートルビデオの基本カテゴリ
+                はじめに（基本の使い方）
               </span>
               <span className="text-[10px] sm:text-xs text-gray-400 font-normal shrink-0 hidden sm:inline">
                 （クリックで{_isOpen ? '閉じる' : '開く'}）
               </span>
             </div>
-            <div className="flex items-center gap-1 pl-10 sm:pl-0 shrink-0 text-[10px] text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded w-fit">
-              ステップ 1〜5
+            <div className="flex items-center pl-10 sm:pl-0 sm:shrink-0">
+              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded">
+                ステップ 1〜5
+              </span>
             </div>
           </div>
         );
@@ -2687,9 +3022,11 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
             <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-400 pl-10 sm:pl-0 shrink-0">
               <span>タイトル</span>
               <span>・</span>
-              <span>ロゴ表示</span>
+              <span>ロゴ</span>
               <span>・</span>
-              <span>音声 一括設定</span>
+              <span>音声</span>
+              <span>・</span>
+              <span>色合い</span>
             </div>
           </div>
         );
@@ -2742,26 +3079,6 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
           </div>
         );
       }
-      if (category.includes('エクスポート')) {
-        return (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-1 sm:gap-2 pr-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-7 flex items-center justify-center shrink-0">
-                <Download className="w-4 h-4 text-green-400" />
-              </div>
-              <span className="text-xs sm:text-sm font-bold text-gray-100">
-                動画書き出し（エクスポート）
-              </span>
-              <span className="text-[10px] sm:text-xs text-gray-400 font-normal shrink-0 hidden sm:inline">
-                （クリックで{_isOpen ? '閉じる' : '開く'}）
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-green-300 pl-10 sm:pl-0 shrink-0">
-              <span>高速／標準／互換モード</span>
-            </div>
-          </div>
-        );
-      }
       if (currentSection === 'app') {
         return (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-1 sm:gap-2 pr-1">
@@ -2770,18 +3087,18 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                 <FolderOpen className="w-4 h-4 text-emerald-400" />
               </div>
               <span className="text-xs sm:text-sm font-bold text-gray-100">
-                便利機能とトラブルシューティング
+                保存・全体設定
               </span>
               <span className="text-[10px] sm:text-xs text-gray-400 font-normal shrink-0 hidden sm:inline">
                 （クリックで{_isOpen ? '閉じる' : '開く'}）
               </span>
             </div>
             <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-400 pl-10 sm:pl-0 shrink-0">
-              <span>自動保存</span>
+              <span>プロジェクト保存</span>
               <span>・</span>
-              <span>最適化</span>
+              <span>APIキー</span>
               <span>・</span>
-              <span>ライセンス</span>
+              <span>出力品質</span>
             </div>
           </div>
         );
@@ -3004,12 +3321,14 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
           </div>
         )}
         {importantNoteElement}
+        {item.diagram && <HelpDiagramCard diagramId={item.diagram} />}
         {item.bullets && item.bullets.length > 0 && (
           <ul className="space-y-2 text-xs leading-relaxed text-gray-300 md:text-sm">
             {item.bullets.map((bullet, bulletIndex) => {
               const isObj = typeof bullet === 'object' && bullet !== null;
               const text = isObj ? bullet.text : bullet;
               const bulletVisuals = isObj ? bullet.visuals : undefined;
+              const bulletDiagram = isObj ? bullet.diagram : undefined;
 
               return (
                 <li
@@ -3020,6 +3339,11 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                     <span className="text-blue-400 font-bold shrink-0 leading-relaxed">・</span>
                     <span className="flex-1">{renderTextWithLinks(text)}</span>
                   </div>
+                  {bulletDiagram && (
+                    <div className="pl-3 pt-0.5">
+                      <HelpDiagramCard diagramId={bulletDiagram} />
+                    </div>
+                  )}
                   {bulletVisuals && bulletVisuals.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pl-4 pt-0.5">
                       {bulletVisuals.map((visual, vIdx) =>
@@ -3145,7 +3469,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
       <span className="text-xs sm:text-sm font-semibold text-gray-100 leading-snug">
         <span className="sr-only">{rawTitle}</span>
         <span aria-hidden="true" className="flex flex-col sm:flex-row sm:items-baseline">
-          <span className="inline-block whitespace-nowrap sm:whitespace-normal">
+          <span className="inline-block break-words">
             {mainTitle}&#8203;
           </span>
           <span className="block sm:inline sm:ml-1 text-[11px] sm:text-xs text-gray-400 sm:text-gray-300 font-normal leading-tight">
@@ -3190,7 +3514,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
           </div>
           <div className="flex items-center gap-1.5 shrink-0 pl-1 pt-0.5 sm:pt-0">
             {renderHeaderQuickSample(item)}
-            <span className="text-[11px] md:text-xs text-gray-400 whitespace-nowrap">
+            <span className="text-[11px] text-gray-400 whitespace-nowrap sm:hidden">
               {isSubOpen ? '（閉じる）' : '（開く）'}
             </span>
             <ChevronDown
@@ -3310,7 +3634,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
                       {renderCategoryAccordionHeader(group.category, section, isCatOpen)}
                     </div>
                     <div className="flex items-center gap-1 shrink-0 text-gray-400 pl-1 pt-1 sm:pt-0">
-                      <span className="text-[11px] md:text-xs whitespace-nowrap">
+                      <span className="text-[11px] whitespace-nowrap sm:hidden">
                         {isCatOpen ? '（閉じる）' : '（開く）'}
                       </span>
                       <ChevronDown

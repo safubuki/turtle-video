@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 296"
+     role="img"
+     aria-label="トップ画面上部バーのアイコン配置。アプリ名の横に1保存・読み込みのフォルダ、2設定の歯車、3ヘルプのはてな、4一括クリアの消しゴムが並びます。"
+     aria-labelledby="hd-hdr-title hd-hdr-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="anatomy-callout"
+     data-audit-profile="ui-mock"
+     data-copy-register="guide">
+  <title id="hd-hdr-title">上部バーのボタンの役割</title>
+  <desc id="hd-hdr-desc">トップ画面のアプリ名の横に、保存・読み込み、設定（APIキーや画質）、ヘルプ、一括クリアの4つが並びます。</desc>
+  <style>
+    .hd-hdr-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-hdr-bar { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.4; }
+    .hd-hdr-btn { fill: #0f172a; stroke: #475569; stroke-width: 1.2; }
+    .hd-hdr-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-hdr-text { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-hdr-sub { fill: var(--hd-muted, #cbd5e1); }
+    .hd-hdr-lead { stroke: #64748b; stroke-width: 1.2; stroke-dasharray: 4 3; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .hd-hdr-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-hdr-bar { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-hdr-bg" x="4" y="4" width="472" height="288" rx="14"/>
+  <text class="hd-hdr-title" x="240" y="34" text-anchor="middle" font-size="20">上部バーのボタン配置</text>
+
+  <!-- 実画面ヘッダーの略図モック -->
+  <rect class="hd-hdr-bar" x="20" y="56" width="440" height="58" rx="10"/>
+  <!-- アプリ丸アイコン + アプリ名 -->
+  <circle cx="52" cy="85" r="16" fill="#059669" stroke="#6ee7b7" stroke-width="1.2"/>
+  <ellipse cx="52" cy="86" rx="9" ry="7" fill="#a7f3d0"/>
+  <circle cx="62" cy="84" r="3.2" fill="#a7f3d0"/>
+  <text class="hd-hdr-text" x="78" y="91" font-size="18">タートルビデオ</text>
+
+  <!-- 1: フォルダ -->
+  <rect class="hd-hdr-btn" x="230" y="67" width="38" height="36" rx="7"/>
+  <path d="M 240 78 H 247 L 250 81 H 259 V 93 H 240 Z" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="249" cy="60" r="10" fill="#059669"/>
+  <text x="249" y="66" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1</text>
+
+  <!-- 2: 歯車（強調） -->
+  <rect x="282" y="67" width="38" height="36" rx="7" fill="#172554" stroke="#60a5fa" stroke-width="1.8"/>
+  <g transform="translate(301, 85)" stroke="#60a5fa" stroke-width="1.8" fill="none">
+    <circle r="5"/>
+    <path d="M 0 -9 V -7 M 0 7 V 9 M -9 0 H -7 M 7 0 H 9 M -6.4 -6.4 L -5 -5 M 5 5 L 6.4 6.4 M 6.4 -6.4 L 5 -5 M -5 5 L -6.4 6.4" stroke-linecap="round"/>
+  </g>
+  <circle cx="301" cy="60" r="10" fill="#2563eb"/>
+  <text x="301" y="66" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2</text>
+
+  <!-- 3: ヘルプ -->
+  <rect class="hd-hdr-btn" x="334" y="67" width="38" height="36" rx="7"/>
+  <circle cx="353" cy="85" r="9" fill="none" stroke="#93c5fd" stroke-width="1.6"/>
+  <text x="353" y="91" text-anchor="middle" fill="#93c5fd" font-size="17" font-weight="700">?</text>
+  <circle cx="353" cy="60" r="10" fill="#0284c7"/>
+  <text x="353" y="66" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">3</text>
+
+  <!-- 区切り線 -->
+  <line x1="386" y1="73" x2="386" y2="97" stroke="#475569" stroke-width="1.4"/>
+
+  <!-- 4: クリア -->
+  <rect x="400" y="67" width="38" height="36" rx="7" fill="#450a0a" stroke="#f87171" stroke-width="1.4"/>
+  <path d="M 412 90 L 421 79 L 427 85 L 420 93 H 413 Z" fill="none" stroke="#fca5a5" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="419" cy="60" r="10" fill="#dc2626"/>
+  <text x="419" y="66" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">4</text>
+
+  <!-- 引き出し線 -->
+  <path class="hd-hdr-lead" d="M 249 103 V 124 H 42 V 144"/>
+  <path class="hd-hdr-lead" d="M 301 103 V 132 H 264 V 144"/>
+  <path class="hd-hdr-lead" d="M 353 103 V 124 H 42" opacity="0"/>
+
+  <!-- 番号対応カード 2x2 -->
+  <rect class="hd-hdr-bar" x="20" y="140" width="212" height="62" rx="8"/>
+  <circle cx="40" cy="164" r="11" fill="#059669"/>
+  <text x="40" y="170" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1</text>
+  <text class="hd-hdr-text" x="58" y="169" font-size="17">保存・読み込み</text>
+  <text class="hd-hdr-sub" x="32" y="193" font-size="17">自動保存と手動3枠</text>
+
+  <rect x="248" y="140" width="212" height="62" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.6"/>
+  <circle cx="268" cy="164" r="11" fill="#2563eb"/>
+  <text x="268" y="170" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2</text>
+  <text class="hd-hdr-text" x="286" y="169" font-size="17">設定（歯車）</text>
+  <text x="260" y="193" fill="#bfdbfe" font-size="17">APIキー・画質・ログ</text>
+
+  <rect class="hd-hdr-bar" x="20" y="214" width="212" height="62" rx="8"/>
+  <circle cx="40" cy="238" r="11" fill="#0284c7"/>
+  <text x="40" y="244" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">3</text>
+  <text class="hd-hdr-text" x="58" y="243" font-size="17">アプリ全体ヘルプ</text>
+  <text class="hd-hdr-sub" x="32" y="267" font-size="17">全体の使い方と環境</text>
+
+  <rect class="hd-hdr-bar" x="248" y="214" width="212" height="62" rx="8"/>
+  <circle cx="268" cy="238" r="11" fill="#dc2626"/>
+  <text x="268" y="244" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">4</text>
+  <text class="hd-hdr-text" x="286" y="243" font-size="17">一括クリア</text>
+  <text class="hd-hdr-sub" x="260" y="267" font-size="17">編集中の素材を消去</text>
+</svg>

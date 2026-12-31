@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 330"
+     role="img"
+     aria-label="AIナレーション作成の流れ。準備として歯車アイコンからAPIキーをブラウザ内に保存し、Step1でテーマから原稿作成、Step2で部分アクセントや読み方を調整、Step3で声と話し方を選び、Step4で1から3案を音声合成してタイムラインへ追加します。"
+     aria-labelledby="hd-ai-title hd-ai-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="pipeline"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-ai-title">AI ナレーション作成の流れ</title>
+  <desc id="hd-ai-desc">APIキーの準備から原稿作成、アクセント調整、声の選択、音声合成・聞き比べまでの手順を示します。</desc>
+  <style>
+    .hd-ai-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-ai-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-ai-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-ai-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-ai-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-ai-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-ai-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-ai-bg" x="4" y="4" width="472" height="322" rx="14"/>
+  <text class="hd-ai-title" x="240" y="34" text-anchor="middle" font-size="20">AI ナレーション作成の流れ</text>
+
+  <!-- 準備ゲート（APIキー） -->
+  <rect x="20" y="56" width="440" height="44" rx="8" fill="#451a03" fill-opacity="0.65" stroke="#f59e0b" stroke-width="1.5"/>
+  <!-- 鍵アイコン -->
+  <g transform="translate(44, 78)" stroke="#fbbf24" stroke-width="1.8" fill="none">
+    <circle cx="-4" cy="0" r="5"/>
+    <path d="M 1 0 H 11 M 7 0 V 4 M 11 0 V 4" stroke-linecap="round"/>
+  </g>
+  <text x="66" y="84" fill="#fef3c7" font-size="17" font-weight="700">準備：歯車から APIキーを保存</text>
+  <text x="348" y="84" fill="#fde68a" font-size="17">端末内のみ</text>
+
+  <!-- 矢印 準備→Step1 -->
+  <line x1="240" y1="100" x2="240" y2="114" stroke="#64748b" stroke-width="1.8"/>
+  <polygon points="234,110 246,110 240,118" fill="#64748b"/>
+
+  <!-- 2x2 パイプライン（Step1 → Step2 → Step3 → Step4） -->
+  <!-- Step 1 -->
+  <rect class="hd-ai-card" x="20" y="120" width="204" height="84" rx="10"/>
+  <circle cx="42" cy="144" r="12" fill="#7c3aed"/>
+  <text x="42" y="150" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1</text>
+  <text class="hd-ai-head" x="62" y="150" font-size="18">原稿を作成</text>
+  <text class="hd-ai-sub" x="34" y="176" font-size="17">テーマ・長さ指定</text>
+  <text class="hd-ai-sub" x="34" y="196" font-size="17">1人 / 2人掛け合い</text>
+
+  <!-- 矢印 1→2 -->
+  <line x1="226" y1="162" x2="246" y2="162" stroke="#818cf8" stroke-width="2"/>
+  <polygon points="242,156 242,168 252,162" fill="#818cf8"/>
+
+  <!-- Step 2 -->
+  <rect class="hd-ai-card" x="256" y="120" width="204" height="84" rx="10"/>
+  <circle cx="278" cy="144" r="12" fill="#7c3aed"/>
+  <text x="278" y="150" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2</text>
+  <text class="hd-ai-head" x="298" y="150" font-size="18">表現を整える</text>
+  <text class="hd-ai-sub" x="270" y="176" font-size="17">部分アクセント</text>
+  <text class="hd-ai-sub" x="270" y="196" font-size="17">読み方・間の指定</text>
+
+  <!-- 折り返し矢印 2→3 -->
+  <path d="M 358 204 V 214 H 122 V 222" fill="none" stroke="#818cf8" stroke-width="1.8"/>
+  <polygon points="116,218 128,218 122,226" fill="#818cf8"/>
+
+  <!-- Step 3 -->
+  <rect class="hd-ai-card" x="20" y="228" width="204" height="84" rx="10"/>
+  <circle cx="42" cy="252" r="12" fill="#4f46e5"/>
+  <text x="42" y="258" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">3</text>
+  <text class="hd-ai-head" x="62" y="258" font-size="18">声・話し方</text>
+  <text class="hd-ai-sub" x="34" y="284" font-size="17">声と雰囲気を選択</text>
+  <text class="hd-ai-sub" x="34" y="304" font-size="17">速さ・高さを調整</text>
+
+  <!-- 矢印 3→4 -->
+  <line x1="226" y1="270" x2="246" y2="270" stroke="#34d399" stroke-width="2"/>
+  <polygon points="242,264 242,276 252,270" fill="#34d399"/>
+
+  <!-- Step 4（出力・強調） -->
+  <rect x="256" y="228" width="204" height="84" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>
+  <circle cx="278" cy="252" r="12" fill="#059669"/>
+  <text x="278" y="258" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">4</text>
+  <text x="298" y="258" fill="#ecfdf5" font-size="18" font-weight="700">合成・追加</text>
+  <text x="270" y="284" fill="#a7f3d0" font-size="17">1〜3案を聞き比べ</text>
+  <text x="270" y="304" fill="#a7f3d0" font-size="17">キャプション同時可</text>
+</svg>

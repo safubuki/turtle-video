@@ -5676,3 +5676,14 @@ export 終了（成功/失敗/中断）
   - `quantizer` 非採用時・`configure()` フォールバック時は必ず `adaptiveQuantizer = null` とし、`encode()` へ `avc.quantizer` を渡さない。
   - 固定 QP のままにすると 1080p の高周波ノイズ映像で 100 Mbps 超へファイルサイズが暴走するため、必ず適応 QP の上限ガードを維持する。
   - `latencyMode: 'quality'` は引き続き禁止（13-169 / 13-191）。
+
+### 13-336. ヘルプ機能のSVGベクター図解化（24枚）・UI部品見本拡充・モバイル表示修正と全画面日本語表現の整合
+
+- **ファイル**: `src/assets/help-diagrams/*.svg`（24枚・新規）, `src/constants/helpDiagrams.ts`（新規）, `src/components/common/HelpDiagramCard.tsx`（新規）, `src/constants/sectionHelp.ts`, `src/components/modals/SectionHelpModal.tsx`, `src/components/modals/SettingsModal.tsx`, `src/components/modals/SaveLoadModal.tsx`, `src/components/modals/CaptionBulkAddModal.tsx`, `src/app/appFlavorUi.ts`, `src/components/sections/PreviewSection.tsx`, `src/components/sections/OverlaySection.tsx`, `src/components/sections/ClipColorSettingsPanel.tsx`, `src/components/sections/ClipsSection.tsx`, `src/components/common/MobileColorPicker.tsx`, `src/components/common/CaptionTextAlignField.tsx`, `src/components/media/ClipBgmRemovalField.tsx`, `src/components/media/ClipItem.tsx`, `src/components/modals/ExportStatusModal.tsx`, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/utils/geminiErrors.ts`, 関連テスト
+- **対象 flavor**: shared UI（`apple-safari` では非表示機能の項目・図解および「タイトル（オープニングタイトル）」を除外）。
+- **対策**:
+  - ヘルプの文章だけでは伝わりにくい仕組み・流れ・比較を、UI変更に追従しやすい独立 SVG ファイル（`src/assets/help-diagrams/*.svg`、24枚・19種の型・各型最大2枚、スマホ343px幅でも12px以上可読）として導入し、`SectionHelpModal`（項目・箇条書き両対応）・`SettingsModal`・`SaveLoadModal`・`CaptionBulkAddModal` へ組み込んだ。
+  - 長文になりやすかった最新機能（色合い・音声エフェクト・背景音/声の除去・2画面比較・動き・60fps・AI掛け合い/読み方/聞き比べ・一括最大上げ/エフェクト等）を端的な箇条書きへ圧縮し、実画面仕様の UI 部品見本 13 種を追加した。
+  - 実画面との不一致・誤記を修正（保存枠数「2 スロット」→手動3枠＋自動1枠、存在しない「SD(480p)」「＋ 時分割行を挿入」の削除、PC幅での「（クリックで開く）…（開く）」二重表示解消、アプリヘルプカテゴリ見出し誤り、キャプションぼかし説明、モバイルカラーピッカー「色相・明度」、エンドロール `aria-label`、WebM 完了画面の過去形表記、apple-safari のタイトル項目非表示漏れ等）。
+  - モバイル実画面（375px・360px）で検証し、`formatAccordionTitle` の `whitespace-nowrap` による子見出しと `[AI]` バッジの重なり解消、キャプション追加見本バッジ色（緑→黄）修正、`ステップ 1〜5` 枠内余白修正、動画・画像親ヘッダーの3つ目の比率アイコン追加、タイミング打ち見本の途中切れ解消を実施した。
+- **注意**: 新規・変更したヘルプ SVG は `vector_figure_tool.py audit --strict` と `help_system_tool.py validate --svg --min-width 343` の両方で監査し、実画面のボタン名・タブ名と用語を揃えること。`apple-safari` 非対応機能の `item.diagram` / `bullet.diagram` は `sectionHelp.ts` の flavor 分岐で確実に除外し、子アコーディオン主見出しには `whitespace-nowrap` を付けないこと。

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 296"
+     role="img"
+     aria-label="サイズ・位置・動きの仕組み。開始の構図と終了の構図を決めると再生中に滑らかにズームや移動をします。黒帯除去をオンにすると102.5%に拡大して周囲の黒帯を隠します。"
+     aria-labelledby="hd-mot-title hd-mot-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="zoom-panels"
+     data-audit-profile="icon-rich"
+     data-copy-register="guide">
+  <title id="hd-mot-title">開始から終了へ動くズームと移動</title>
+  <desc id="hd-mot-desc">開始（先頭）と終了（末尾）の構図を決めると、再生中になめらかに拡大・移動します。</desc>
+  <style>
+    .hd-mot-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-mot-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-mot-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-mot-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-mot-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-mot-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-mot-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-mot-bg" x="4" y="4" width="472" height="288" rx="14"/>
+  <text class="hd-mot-title" x="240" y="34" text-anchor="middle" font-size="20">開始から終了への動き（ズーム・移動）</text>
+
+  <!-- コマ1: 開始（先頭）全体 -->
+  <rect class="hd-mot-card" x="20" y="58" width="194" height="156" rx="10"/>
+  <text class="hd-mot-head" x="117" y="84" text-anchor="middle" font-size="18">開始（先頭）</text>
+  <!-- 風景全体 + 寄る先の赤枠 -->
+  <g transform="translate(38, 96)">
+    <rect x="0" y="0" width="158" height="84" rx="5" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+    <circle cx="116" cy="24" r="11" fill="#fbbf24"/>
+    <path d="M 4 80 L 44 36 L 78 62 L 116 26 L 154 80 Z" fill="#3b82f6" opacity="0.85"/>
+    <!-- 拡大対象エリア -->
+    <rect x="76" y="8" width="72" height="50" rx="3" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>
+  </g>
+  <text class="hd-mot-sub" x="117" y="204" text-anchor="middle" font-size="17">100%・中央</text>
+
+  <!-- 進行矢印 -->
+  <path d="M 222 134 H 248" stroke="#fbbf24" stroke-width="2.2" fill="none"/>
+  <polygon points="244,127 244,141 258,134" fill="#fbbf24"/>
+
+  <!-- コマ2: 終了（末尾）拡大・移動後 -->
+  <rect x="266" y="58" width="194" height="156" rx="10" fill="#172554" stroke="#fbbf24" stroke-width="1.8"/>
+  <text class="hd-mot-head" x="363" y="84" text-anchor="middle" font-size="18">終了（末尾）</text>
+  <!-- 拡大された太陽と山頂 -->
+  <g transform="translate(284, 96)">
+    <rect x="0" y="0" width="158" height="84" rx="5" fill="#1e3a8a" stroke="#fbbf24" stroke-width="1.8"/>
+    <circle cx="96" cy="28" r="18" fill="#fbbf24"/>
+    <path d="M 4 80 L 82 22 L 154 80 Z" fill="#60a5fa" opacity="0.9"/>
+  </g>
+  <text x="363" y="204" text-anchor="middle" fill="#fde68a" font-size="17">150%・右上へ寄る</text>
+
+  <!-- 下段帯: 動かさない / 黒帯除去 のワンポイント -->
+  <rect class="hd-mot-card" x="20" y="228" width="440" height="50" rx="8"/>
+  <circle cx="44" cy="253" r="11" fill="#059669"/>
+  <path d="M 39 253 L 43 257 L 50 249" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="hd-mot-sub" x="66" y="259" font-size="17">黒帯除去（102.5%）で帯を消去</text>
+</svg>

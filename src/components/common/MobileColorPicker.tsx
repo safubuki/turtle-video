@@ -128,7 +128,7 @@ const MobileColorPicker: React.FC<MobileColorPickerProps> = ({
 
         <div className="mt-5 space-y-4">
           <label className="block space-y-2 text-sm">
-            <span className="flex justify-between"><span>色調</span><span>{Math.round(hsv.h)}°</span></span>
+            <span className="flex justify-between"><span>色相</span><span>{Math.round(hsv.h)}°</span></span>
             <input
               type="range"
               min={0}
@@ -138,7 +138,7 @@ const MobileColorPicker: React.FC<MobileColorPickerProps> = ({
                 ...current,
                 h: Number(event.target.value),
               }))}
-              aria-label={`${label}の色調`}
+              aria-label={`${label}の色相`}
               className="mobile-color-picker-slider w-full"
               style={sliderStyle('linear-gradient(to right, #FF0000 0%, #FFFF00 16.67%, #00FF00 33.33%, #00FFFF 50%, #0000FF 66.67%, #FF00FF 83.33%, #FF0000 100%)')}
             />
@@ -162,7 +162,7 @@ const MobileColorPicker: React.FC<MobileColorPickerProps> = ({
           </label>
 
           <label className="block space-y-2 text-sm">
-            <span className="flex justify-between"><span>値（明るさ）</span><span>{Math.round(hsv.v)}%</span></span>
+            <span className="flex justify-between"><span>明度（明るさ）</span><span>{Math.round(hsv.v)}%</span></span>
             <input
               type="range"
               min={0}
@@ -172,7 +172,7 @@ const MobileColorPicker: React.FC<MobileColorPickerProps> = ({
                 ...current,
                 v: Number(event.target.value),
               }))}
-              aria-label={`${label}の値`}
+              aria-label={`${label}の明度`}
               className="mobile-color-picker-slider w-full"
               style={sliderStyle(`linear-gradient(to right, #000000, ${valueEnd})`)}
             />

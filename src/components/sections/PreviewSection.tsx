@@ -1230,7 +1230,9 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({
                           })}
                         </div>
                         <p className="mt-1.5 text-[10px] leading-snug text-gray-500 md:text-[11px]">
-                          ベース映像を含めず、キャプションと動画タイトルだけを書き出します。
+                          {exportOutputOptions.contentMode === 'caption-layer'
+                            ? 'ベース映像を含めず、キャプションと動画タイトルだけを書き出します。'
+                            : '映像・音声・キャプションをまとめて1本の動画ファイルとして書き出します。'}
                         </p>
                         {!hasCaptionsForSubtitleExport && (
                           <p className="mt-1.5 text-[10px] leading-snug text-amber-300/80 md:text-[11px]">

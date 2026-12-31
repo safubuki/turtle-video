@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 296"
+     role="img"
+     aria-label="隣の素材に自動で色を合わせる仕組み。同じ場面の続きの2本でつなぎ目の1コマ同士を比べ、明るさや色みを自動で近づけます。結果は5本スライダーに入り、押す前にも戻せます。"
+     aria-labelledby="hd-cm-title hd-cm-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="before-after"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-cm-title">隣の素材に自動で色を合わせる</title>
+  <desc id="hd-cm-desc">つなぎ目の1コマ同士を比べて色をそろえます。同じ場面の続き向きで、押す前にも戻せます。</desc>
+  <style>
+    .hd-cm-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-cm-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-cm-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-cm-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-cm-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-cm-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-cm-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-cm-bg" x="4" y="4" width="472" height="288" rx="14"/>
+  <text class="hd-cm-title" x="240" y="34" text-anchor="middle" font-size="20">隣の素材に自動で色を合わせる</text>
+
+  <!-- 左: 合わせる前（つなぎ目の色がずれている） -->
+  <rect class="hd-cm-card" x="18" y="56" width="198" height="160" rx="10"/>
+  <text class="hd-cm-head" x="117" y="82" text-anchor="middle" font-size="18">合わせる前</text>
+  <!-- 前の最後（暖か） vs 自分の最初（青暗い） -->
+  <g transform="translate(30, 96)">
+    <rect x="0" y="0" width="80" height="62" rx="5" fill="#7c2d12" stroke="#fb923c" stroke-width="1.5"/>
+    <circle cx="56" cy="20" r="8" fill="#fbbf24"/>
+    <path d="M 4 58 L 30 30 L 54 46 L 76 58 Z" fill="#ea580c"/>
+    <rect x="94" y="0" width="80" height="62" rx="5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5"/>
+    <circle cx="150" cy="20" r="8" fill="#93c5fd"/>
+    <path d="M 98 58 L 124 30 L 148 46 L 170 58 Z" fill="#2563eb"/>
+    <line x1="87" y1="-4" x2="87" y2="66" stroke="#f87171" stroke-width="1.6" stroke-dasharray="3 3"/>
+  </g>
+  <text x="117" y="198" text-anchor="middle" fill="#fca5a5" font-size="17">境目で色が違う</text>
+
+  <!-- 中央矢印 -->
+  <line x1="222" y1="136" x2="246" y2="136" stroke="#34d399" stroke-width="2.2"/>
+  <polygon points="242,129 242,143 256,136" fill="#34d399"/>
+
+  <!-- 右: 合わせた後（同じ色味にそろう） -->
+  <rect x="264" y="56" width="198" height="160" rx="10" fill="#064e3b" fill-opacity="0.35" stroke="#34d399" stroke-width="1.6"/>
+  <text x="363" y="82" text-anchor="middle" fill="#6ee7b7" font-size="18" font-weight="700">合わせた後</text>
+  <g transform="translate(276, 96)">
+    <rect x="0" y="0" width="80" height="62" rx="5" fill="#7c2d12" stroke="#fb923c" stroke-width="1.5"/>
+    <circle cx="56" cy="20" r="8" fill="#fbbf24"/>
+    <path d="M 4 58 L 30 30 L 54 46 L 76 58 Z" fill="#ea580c"/>
+    <rect x="94" y="0" width="80" height="62" rx="5" fill="#7c2d12" stroke="#34d399" stroke-width="1.6"/>
+    <circle cx="150" cy="20" r="8" fill="#fbbf24"/>
+    <path d="M 98 58 L 124 30 L 148 46 L 170 58 Z" fill="#ea580c"/>
+    <line x1="87" y1="-4" x2="87" y2="66" stroke="#34d399" stroke-width="1.6" stroke-dasharray="3 3"/>
+  </g>
+  <text x="363" y="198" text-anchor="middle" fill="#a7f3d0" font-size="17">境目が自然にそろう</text>
+
+  <!-- 下段ポイント -->
+  <rect class="hd-cm-card" x="18" y="230" width="444" height="48" rx="8"/>
+  <circle cx="42" cy="254" r="10" fill="#2563eb"/>
+  <path d="M 38 254 L 41 257 L 47 250" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="hd-cm-sub" x="62" y="260" font-size="17">同じ場面の続き向き・片方だけで合わせる</text>
+</svg>

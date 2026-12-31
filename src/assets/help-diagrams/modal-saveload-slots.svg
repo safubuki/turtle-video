@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 308"
+     role="img"
+     aria-label="プロジェクト保存のしくみ。編集中のプロジェクトはブラウザ内のIndexedDBに保存されます。自動保存は1枠へ定期的に上書き保存し、手動保存は番号1から3の3枠に名前とサムネイル付きで保存できます。"
+     aria-labelledby="hd-sv-title hd-sv-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="tree-network"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-sv-title">自動保存と手動保存（3 枠）のしくみ</title>
+  <desc id="hd-sv-desc">編集内容は端末のブラウザ内に保存され、自動保存1枠と手動保存3枠を使い分けられます。</desc>
+  <style>
+    .hd-sv-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-sv-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-sv-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-sv-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-sv-sub { fill: var(--hd-muted, #cbd5e1); }
+    .hd-sv-wire { stroke: #64748b; stroke-width: 1.8; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .hd-sv-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-sv-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-sv-bg" x="4" y="4" width="472" height="300" rx="14"/>
+  <text class="hd-sv-title" x="240" y="34" text-anchor="middle" font-size="20">自動保存 と 手動保存（3 枠）</text>
+
+  <!-- 左: 編集中のデータ -->
+  <rect class="hd-sv-card" x="18" y="120" width="114" height="92" rx="10"/>
+  <!-- フォルダアイコン -->
+  <path d="M 55 144 H 70 L 75 150 H 95 V 170 H 55 Z" fill="#172554" stroke="#60a5fa" stroke-width="1.8" stroke-linejoin="round"/>
+  <text class="hd-sv-head" x="75" y="198" text-anchor="middle" font-size="17">編集中</text>
+
+  <!-- 分岐線 -->
+  <path class="hd-sv-wire" d="M 132 166 H 160 V 108 H 184"/>
+  <path class="hd-sv-wire" d="M 132 166 H 160 V 230 H 184"/>
+  <polygon points="180,102 180,114 188,108" fill="#60a5fa"/>
+  <polygon points="180,224 180,236 188,230" fill="#34d399"/>
+
+  <!-- 右上: 自動保存（1枠・定期上書き） -->
+  <rect x="192" y="58" width="270" height="100" rx="10" fill="#172554" fill-opacity="0.7" stroke="#60a5fa" stroke-width="1.6"/>
+  <circle cx="218" cy="86" r="11" fill="#2563eb"/>
+  <path d="M 218 80 V 86 L 222 89" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="238" y="92" fill="#eff6ff" font-size="18" font-weight="700">自動保存（1 枠）</text>
+  <text x="208" y="120" fill="#bfdbfe" font-size="17">1/2/5分ごとに上書き</text>
+  <text x="208" y="144" fill="#93c5fd" font-size="17">容量が増え続けにくい</text>
+
+  <!-- 右下: 手動保存（3枠） -->
+  <rect x="192" y="172" width="270" height="116" rx="10" fill="#064e3b" fill-opacity="0.45" stroke="#34d399" stroke-width="1.6"/>
+  <text x="208" y="200" fill="#ecfdf5" font-size="18" font-weight="700">手動保存（3 枠）</text>
+  <!-- 3スロットバッジ -->
+  <circle cx="222" cy="228" r="11" fill="#059669"/>
+  <text x="222" y="234" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1</text>
+  <circle cx="254" cy="228" r="11" fill="#059669"/>
+  <text x="254" y="234" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2</text>
+  <circle cx="286" cy="228" r="11" fill="#059669"/>
+  <text x="286" y="234" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">3</text>
+  <text x="310" y="234" fill="#d1fae5" font-size="17">名前付き保存</text>
+  <text x="208" y="268" fill="#a7f3d0" font-size="17">ブラウザを閉じても保持</text>
+</svg>

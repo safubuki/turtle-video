@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 308"
+     role="img"
+     aria-label="色合い設定の重ね掛け構造。最下層で各動画の個別色合いや隣の素材への色合わせを行い、その上から色合い一括設定で全体の雰囲気を重ねます。最上層のキャプション・タイトル・ロゴには影響しません。"
+     aria-labelledby="hd-clr-title hd-clr-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="layers-stack"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-clr-title">色合いの重ね掛け（個別 ＋ 一括）</title>
+  <desc id="hd-clr-desc">各素材の個別調整と隣合わせの上から全体の雰囲気を重ね掛けします。キャプションやロゴの色は変わりません。</desc>
+  <style>
+    .hd-clr-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-clr-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-clr-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-clr-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-clr-bg { fill: var(--hd-bg, #0f172a); }
+    }
+  </style>
+
+  <rect class="hd-clr-bg" x="4" y="4" width="472" height="300" rx="14"/>
+  <text class="hd-clr-title" x="240" y="34" text-anchor="middle" font-size="20">色合いの重ね掛け（個別 ＋ 一括）</text>
+
+  <!-- 層を貫くピン線（シートの背後） -->
+  <line x1="138" y1="54" x2="138" y2="274" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3 3"/>
+
+  <!-- 左側：斜めシート3層のスタックイラスト -->
+  <!-- 層3（最下層）：元の映像＋個別色合い -->
+  <polygon points="48,226 168,200 228,236 108,262" fill="#172554" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="138" y="238" text-anchor="middle" fill="#dbeafe" font-size="17" font-weight="700">素材＋個別</text>
+
+  <!-- 層2（中間層）：全体の色合い（雰囲気プリセット） -->
+  <polygon points="48,158 168,132 228,168 108,194" fill="#451a03" stroke="#f59e0b" stroke-width="1.8"/>
+  <text x="138" y="170" text-anchor="middle" fill="#fef3c7" font-size="17" font-weight="700">一括雰囲気</text>
+
+  <!-- 層1（最上層）：キャプション・ロゴ（色補正の対象外） -->
+  <polygon points="48,90 168,64 228,100 108,126" fill="#1e293b" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="138" y="102" text-anchor="middle" fill="#f1f5f9" font-size="17" font-weight="700">文字・ロゴ</text>
+
+  <!-- 右側：各層の役割説明（同じ高さにそろえる） -->
+  <!-- 最上層説明 -->
+  <line x1="210" y1="98" x2="244" y2="98" stroke="#94a3b8" stroke-width="1.2"/>
+  <rect x="248" y="68" width="212" height="58" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+  <text class="hd-clr-head" x="260" y="92" font-size="17">キャプション・ロゴ</text>
+  <text class="hd-clr-sub" x="260" y="116" font-size="17">色補正は掛からない</text>
+
+  <!-- 中間層説明 -->
+  <line x1="210" y1="166" x2="244" y2="166" stroke="#f59e0b" stroke-width="1.4"/>
+  <rect x="248" y="136" width="212" height="58" rx="8" fill="#451a03" fill-opacity="0.55" stroke="#f59e0b" stroke-width="1.6"/>
+  <text x="260" y="160" fill="#fef3c7" font-size="17" font-weight="700">色合い 一括設定</text>
+  <text x="260" y="184" fill="#fde68a" font-size="17">全体の雰囲気を重ね掛け</text>
+
+  <!-- 最下層説明 -->
+  <line x1="210" y1="234" x2="244" y2="234" stroke="#60a5fa" stroke-width="1.4"/>
+  <rect x="248" y="204" width="212" height="58" rx="8" fill="#172554" fill-opacity="0.7" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="260" y="228" fill="#eff6ff" font-size="17" font-weight="700">各カードの個別設定</text>
+  <text x="260" y="252" fill="#bfdbfe" font-size="17">隣素材へ色合わせ＋調整</text>
+</svg>

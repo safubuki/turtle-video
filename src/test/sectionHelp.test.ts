@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getSectionHelpContent } from '../constants/sectionHelp';
+import { HELP_DIAGRAMS } from '../constants/helpDiagrams';
 
 function getHelpDescription(
   section: keyof ReturnType<typeof getSectionHelpContent>,
@@ -50,6 +51,7 @@ describe('sectionHelp support messaging', () => {
     expect(titles).not.toContain('声に合わせてキャプションを付ける（Android/PC版）');
     expect(JSON.stringify(help)).not.toContain('キャプションも付ける');
     expect(titles).not.toContain('タイトル（キャプションとは別管理）');
+    expect(titles).not.toContain('タイトル（オープニングタイトル）');
     expect(titles).not.toContain('サムネイル（プロジェクト全体）');
     expect(help.clips.items.find((item) => item.title === '位置・サイズ調整')?.facts)
       .not.toEqual(expect.arrayContaining([expect.objectContaining({ label: '回転' })]));
@@ -551,5 +553,42 @@ describe('sectionHelp support messaging', () => {
     const text = getHelpDescription('bgm', '追加ボタン');
     expect(text).toContain('音声付きの動画');
     expect(text).toContain('音声だけ');
+  });
+
+  it('全セクションのdiagram参照が有効なSVG定義を指し、apple-safariでは非対応機能の図解を隠す', () => {
+    const standardHelp = getSectionHelpContent({
+      appFlavor: 'standard',
+      supportsShowSaveFilePicker: false,
+    });
+    const collectDiagrams = (help: ReturnType<typeof getSectionHelpContent>) =>
+      Object.values(help)
+        .flatMap((section) => section.items)
+        .flatMap((item) => [
+          ...(item.diagram ? [item.diagram] : []),
+          ...(item.bullets ?? []).flatMap((bullet) =>
+            typeof bullet === 'object' && bullet.diagram ? [bullet.diagram] : []
+          ),
+        ]);
+
+    const usedIds = collectDiagrams(standardHelp);
+
+    expect(new Set(usedIds).size).toBeGreaterThanOrEqual(20);
+    for (const id of usedIds) {
+      expect(HELP_DIAGRAMS[id]).toBeDefined();
+      expect(HELP_DIAGRAMS[id].src).toBeTruthy();
+      expect(HELP_DIAGRAMS[id].alt.length).toBeGreaterThan(5);
+    }
+
+    const safariHelp = getSectionHelpContent({
+      appFlavor: 'apple-safari',
+      supportsShowSaveFilePicker: false,
+    });
+    const safariVolumeItem = safariHelp.clips.items.find((item) => item.title === '音量');
+    expect(safariVolumeItem?.diagram).toBeUndefined();
+    const safariDiagrams = collectDiagrams(safariHelp);
+    expect(safariDiagrams).not.toContain('clips_speed_ramp');
+    expect(safariDiagrams).not.toContain('audio_effects_guide');
+    expect(safariDiagrams).not.toContain('clips_color_match_neighbor');
+    expect(safariDiagrams).not.toContain('narration_split_at_playhead');
   });
 });

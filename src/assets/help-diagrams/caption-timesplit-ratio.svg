@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 302"
+     role="img"
+     aria-label="時分割キャプションの自動配分の仕組み。1枚のカードにまとめた複数行を、日本語1.0、英数字0.8の文字数比で自動配分し、読む長さに合わせて1行ずつ切り替えます。"
+     aria-labelledby="hd-ts-title hd-ts-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="table-analogy"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-ts-title">時分割キャプションの自動配分</title>
+  <desc id="hd-ts-desc">カード全体の表示時間を各行の文字数比（日本語1.0・英数字0.8）で自動配分して順番に表示します。</desc>
+  <style>
+    .hd-ts-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-ts-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-ts-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-ts-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-ts-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-ts-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-ts-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-ts-bg" x="4" y="4" width="472" height="294" rx="14"/>
+  <text class="hd-ts-title" x="240" y="34" text-anchor="middle" font-size="20">時分割の文字数比例配分</text>
+
+  <!-- 1枚カードの全体時間 -->
+  <rect class="hd-ts-card" x="18" y="56" width="444" height="72" rx="10"/>
+  <text class="hd-ts-head" x="32" y="82" font-size="17">1枚のカード（例：合計 6.0 秒）</text>
+  <!-- 比例バー -->
+  <rect x="32" y="92" width="136" height="24" rx="5" fill="#b45309" stroke="#fbbf24" stroke-width="1.4"/>
+  <text x="100" y="110" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1行目 2.0秒</text>
+  <rect x="172" y="92" width="276" height="24" rx="5" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.4"/>
+  <text x="310" y="110" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2行目 4.0秒（長め）</text>
+
+  <!-- 対応表：文字数重み -->
+  <rect class="hd-ts-card" x="18" y="140" width="444" height="142" rx="10"/>
+  <!-- 表ヘッダー -->
+  <rect x="18" y="140" width="444" height="36" rx="10" fill="#334155"/>
+  <text class="hd-ts-head" x="34" y="164" font-size="17">文字の種類</text>
+  <text class="hd-ts-head" x="218" y="164" font-size="17">重み</text>
+  <text class="hd-ts-head" x="316" y="164" font-size="17">配分の動き</text>
+
+  <!-- 行1: 日本語 -->
+  <circle cx="38" cy="202" r="6" fill="#fbbf24"/>
+  <text class="hd-ts-head" x="54" y="208" font-size="17">日本語（1文字）</text>
+  <text x="218" y="208" fill="#fde68a" font-size="18" font-weight="700">1.0</text>
+  <text class="hd-ts-sub" x="316" y="208" font-size="17">標準の読む速さ</text>
+
+  <line x1="28" y1="226" x2="452" y2="226" stroke="#334155" stroke-width="1"/>
+
+  <!-- 行2: 英数字 -->
+  <circle cx="38" cy="254" r="6" fill="#60a5fa"/>
+  <text class="hd-ts-head" x="54" y="260" font-size="17">英数字（1文字）</text>
+  <text x="218" y="260" fill="#93c5fd" font-size="18" font-weight="700">0.8</text>
+  <text class="hd-ts-sub" x="316" y="260" font-size="17">少し速めに配分</text>
+</svg>

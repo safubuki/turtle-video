@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 286"
+     role="img"
+     aria-label="30fpsと60fpsのコマ補間の違い。30fpsは元のコマだけで進みます。60fpsのコマ補間をオンにすると、前後のコマの動きから中間のコマを作って埋め、なめらかな動きにします。"
+     aria-labelledby="hd-fps-title hd-fps-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="storyboard"
+     data-audit-profile="icon-rich"
+     data-copy-register="guide">
+  <title id="hd-fps-title">30fps と 60fps（コマ補間）の違い</title>
+  <desc id="hd-fps-desc">60fpsでコマ補間をオンにすると、元のコマの間に中間のコマを補ってなめらかにします。</desc>
+  <style>
+    .hd-fps-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-fps-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-fps-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-fps-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-fps-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-fps-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-fps-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-fps-bg" x="4" y="4" width="472" height="278" rx="14"/>
+  <text class="hd-fps-title" x="240" y="34" text-anchor="middle" font-size="20">30fps と 60fps（コマ補間）</text>
+
+  <!-- 上段: 30fps（標準） -->
+  <rect class="hd-fps-card" x="18" y="56" width="444" height="96" rx="10"/>
+  <text class="hd-fps-head" x="32" y="82" font-size="18">30fps（標準）</text>
+  <text class="hd-fps-sub" x="190" y="82" font-size="17">元のコマのまま出力</text>
+  <!-- 3コマ（左→中央→右へ動くボール） -->
+  <g transform="translate(32, 96)">
+    <rect x="0" y="0" width="60" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" stroke-width="1.6"/>
+    <circle cx="16" cy="21" r="8" fill="#60a5fa"/>
+
+    <path d="M 88 21 H 150" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+    <rect x="178" y="0" width="60" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" stroke-width="1.6"/>
+    <circle cx="208" cy="21" r="8" fill="#60a5fa"/>
+
+    <path d="M 266 21 H 328" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+    <rect x="356" y="0" width="60" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" stroke-width="1.6"/>
+    <circle cx="400" cy="21" r="8" fill="#60a5fa"/>
+  </g>
+
+  <!-- 下段: 60fps（なめらか・補間コマあり） -->
+  <rect x="18" y="166" width="444" height="102" rx="10" fill="#064e3b" fill-opacity="0.35" stroke="#34d399" stroke-width="1.6"/>
+  <text x="32" y="192" fill="#6ee7b7" font-size="18" font-weight="700">60fps（補間オン）</text>
+  <text x="220" y="192" fill="#d1fae5" font-size="17">間のコマを端末内で生成</text>
+  <!-- 5コマ（元・補間・元・補間・元） -->
+  <g transform="translate(32, 204)">
+    <rect x="0" y="0" width="60" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" stroke-width="1.6"/>
+    <circle cx="16" cy="21" r="8" fill="#60a5fa"/>
+
+    <rect x="89" y="0" width="60" height="42" rx="5" fill="#064e3b" stroke="#34d399" stroke-width="1.6" stroke-dasharray="4 2"/>
+    <circle cx="114" cy="21" r="8" fill="#34d399"/>
+
+    <rect x="178" y="0" width="60" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" stroke-width="1.6"/>
+    <circle cx="208" cy="21" r="8" fill="#60a5fa"/>
+
+    <rect x="267" y="0" width="60" height="42" rx="5" fill="#064e3b" stroke="#34d399" stroke-width="1.6" stroke-dasharray="4 2"/>
+    <circle cx="302" cy="21" r="8" fill="#34d399"/>
+
+    <rect x="356" y="0" width="60" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" stroke-width="1.6"/>
+    <circle cx="400" cy="21" r="8" fill="#60a5fa"/>
+  </g>
+</svg>

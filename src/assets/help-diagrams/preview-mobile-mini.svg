@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 296"
+     role="img"
+     aria-label="スマホのミニプレビューの仕組み。下にスクロールして通常プレビューが画面外に出ると右下に映像ボタンが現れます。押すと小窓が開き、編集位置のまま再生やシークができます。"
+     aria-labelledby="hd-mini-title hd-mini-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="scene"
+     data-audit-profile="icon-rich"
+     data-copy-register="guide">
+  <title id="hd-mini-title">スマホのミニプレビューの使い方</title>
+  <desc id="hd-mini-desc">スクロールして通常プレビューが隠れたとき、右下の映像ボタンから小窓を開いて映像を確認できます。</desc>
+  <style>
+    .hd-mini-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-mini-phone { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #64748b); stroke-width: 1.6; }
+    .hd-mini-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-mini-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-mini-sub { fill: var(--hd-muted, #cbd5e1); }
+    @media (prefers-color-scheme: dark) {
+      .hd-mini-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-mini-phone { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-mini-bg" x="4" y="4" width="472" height="288" rx="14"/>
+  <text class="hd-mini-title" x="240" y="34" text-anchor="middle" font-size="20">スマホのミニプレビュー</text>
+
+  <!-- 左スマホ: 画面外にスクロール＋右下に映像ボタン -->
+  <rect class="hd-mini-phone" x="34" y="56" width="164" height="196" rx="16"/>
+  <!-- 編集カード群 -->
+  <rect x="46" y="72" width="140" height="36" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <rect x="46" y="116" width="140" height="44" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text class="hd-mini-sub" x="116" y="144" text-anchor="middle" font-size="17">編集中</text>
+  <!-- 右下の映像ボタン（強調） -->
+  <circle cx="168" cy="222" r="18" fill="#2563eb" stroke="#93c5fd" stroke-width="1.8"/>
+  <polygon points="163,215 163,229 175,222" fill="#ffffff"/>
+  <text class="hd-mini-head" x="116" y="276" text-anchor="middle" font-size="17">1. 右下ボタンを押す</text>
+
+  <!-- 矢印 -->
+  <line x1="210" y1="154" x2="254" y2="154" stroke="#60a5fa" stroke-width="2.2"/>
+  <polygon points="250,147 250,161 264,154" fill="#60a5fa"/>
+
+  <!-- 右スマホ: ミニプレビュー小窓が上に浮く -->
+  <rect class="hd-mini-phone" x="278" y="56" width="164" height="196" rx="16"/>
+  <!-- 浮いているミニプレビュー小窓 -->
+  <rect x="288" y="68" width="144" height="82" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+  <circle cx="322" cy="92" r="8" fill="#fbbf24"/>
+  <path d="M 294 128 L 324 96 L 354 116 L 386 88 L 426 128 Z" fill="#3b82f6" opacity="0.85"/>
+  <!-- 再生・3秒送りバー -->
+  <line x1="298" y1="138" x2="422" y2="138" stroke="#93c5fd" stroke-width="2"/>
+  <circle cx="348" cy="138" r="4" fill="#ffffff"/>
+  <!-- 下ではそのまま編集継続 -->
+  <rect x="290" y="162" width="140" height="44" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text class="hd-mini-sub" x="360" y="190" text-anchor="middle" font-size="17">編集位置のまま</text>
+  <text x="360" y="276" text-anchor="middle" fill="#93c5fd" font-size="17" font-weight="700">2. 小窓で再生確認</text>
+</svg>

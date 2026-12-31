@@ -374,7 +374,7 @@ const ExportStatusModal: React.FC<ExportStatusModalProps> = ({
                     <p className="mt-0.5 leading-snug">
                       {isCaptionLayer
                         ? '透過キャプションは WebM で保存されます（MP4 / H.264 は非対応）。'
-                        : 'お使いのブラウザはMP4出力に非対応のため、互換性の高いWebM形式で保存しました。'}
+                        : 'お使いのブラウザはMP4出力に非対応のため、互換性の高いWebM形式で作成しました。'}
                     </p>
                   </div>
                 </div>

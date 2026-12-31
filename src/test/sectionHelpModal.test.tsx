@@ -56,7 +56,7 @@ describe('SectionHelpModal', () => {
       />
     );
 
-    expect(screen.getByText('横16:9／縦9:16')).toBeInTheDocument();
+    expect(screen.getByText('横16:9／縦9:16／素材に合わせる')).toBeInTheDocument();
     expect(screen.getByText('画像を選択')).toBeInTheDocument();
     expect(screen.getByText('ディゾルブ 1秒')).toBeInTheDocument();
     expect(screen.getByText('90°回転')).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe('SectionHelpModal', () => {
     );
     expect(screen.getByText('0:12.34')).toBeInTheDocument();
     expect(screen.getByText('ディゾルブ区間')).toBeInTheDocument();
-    expect(screen.getByText('完成動画（焼き込み）')).toBeInTheDocument();
+    expect(screen.getByText('完成動画')).toBeInTheDocument();
     expect(screen.getByText('字幕 SRT / VTT')).toBeInTheDocument();
     expect(
       screen.getByText('動画ファイルを生成中... (48%)')
@@ -254,7 +254,7 @@ describe('SectionHelpModal', () => {
 
     // 2. 全体設定を開くと、タイトル・ロゴ・音声一括設定の3つがアコーディオン無しで直接表示される
     const overallSettingsBtn = screen.getByRole('button', {
-      name: /全体設定（タイトル・ロゴ・音声一括）/,
+      name: /全体設定（タイトル・ロゴ・音声・色合い一括）/,
     });
     expect(overallSettingsBtn).toHaveAttribute('aria-expanded', 'false');
 
@@ -477,6 +477,86 @@ describe('SectionHelpModal', () => {
     expect(screen.getByText('交互')).toBeInTheDocument();
     expect(screen.getByText('連続')).toBeInTheDocument();
     expect(screen.getByText('読みやすい位置へ自動調整')).toBeInTheDocument();
+  });
+
+  it('各セクションの主要ヘルプ項目にSVGベクター図解が描画され、apple-safariでは非対応機能の図解を出さない', () => {
+    const { rerender } = render(
+      <SectionHelpModal
+        appFlavor="standard"
+        supportsShowSaveFilePicker={false}
+        isOpen
+        section="app"
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('はじめに（基本の使い方）')).toBeInTheDocument();
+    expect(screen.getByText('保存・全体設定')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-app_workflow_steps')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-app_header_map')).toBeInTheDocument();
+
+    rerender(
+      <SectionHelpModal
+        appFlavor="standard"
+        supportsShowSaveFilePicker={false}
+        isOpen
+        section="clips"
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('help-diagram-clips_aspect_ratios')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-clips_transitions_split')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-clips_sound_removal_curve')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-clips_speed_ramp')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-audio_effects_guide')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-clips_color_match_neighbor')).toBeInTheDocument();
+    expect(screen.getByText('シネマ')).toBeInTheDocument();
+    expect(screen.getByText('前の素材に合わせる')).toBeInTheDocument();
+    expect(screen.getByText('背景音の除去（橙）0〜100%')).toBeInTheDocument();
+    expect(screen.getByText('短い方に合わせる')).toBeInTheDocument();
+    expect(screen.getByText('音割れしない最大まで上げる')).toBeInTheDocument();
+
+    rerender(
+      <SectionHelpModal
+        appFlavor="standard"
+        supportsShowSaveFilePicker={false}
+        isOpen
+        section="narration"
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('help-diagram-narration_dialogue_reading')).toBeInTheDocument();
+    expect(screen.getByTestId('help-diagram-narration_split_at_playhead')).toBeInTheDocument();
+    expect(screen.getByText('読み方を指定 → ［清水寺｜きよみずでら］')).toBeInTheDocument();
+    expect(screen.getByText('2つ / 3つ（聞き比べて採用）')).toBeInTheDocument();
+
+    rerender(
+      <SectionHelpModal
+        appFlavor="standard"
+        supportsShowSaveFilePicker={false}
+        isOpen
+        section="preview"
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('help-diagram-preview_mobile_mini')).toBeInTheDocument();
+    expect(screen.getByText('コマの間を補ってなめらかにする')).toBeInTheDocument();
+
+    rerender(
+      <SectionHelpModal
+        appFlavor="apple-safari"
+        supportsShowSaveFilePicker={false}
+        isOpen
+        section="clips"
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('help-diagram-clips_motion_keyframe')).toBeInTheDocument();
+    expect(screen.queryByTestId('help-diagram-clips_sound_removal_curve')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('help-diagram-clips_speed_ramp')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('help-diagram-audio_effects_guide')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('help-diagram-clips_color_match_neighbor')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('help-diagram-clips_aspect_ratios')).not.toBeInTheDocument();
   });
 });
 

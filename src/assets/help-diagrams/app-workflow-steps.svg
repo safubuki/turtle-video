@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 480 340"
+     role="img"
+     aria-label="動画を作る5つの手順。1 動画・画像を並べる、2 BGMを添える、3 ナレーションを入れる、4 キャプションを付ける、5 プレビュー確認して動画ファイルを作成する。"
+     aria-labelledby="hd-wf-title hd-wf-desc"
+     font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+     data-figure-type="sequence"
+     data-audit-profile="diagram"
+     data-copy-register="guide">
+  <title id="hd-wf-title">動画ができるまでの 5 ステップ</title>
+  <desc id="hd-wf-desc">1動画・画像、2BGM、3ナレーション、4キャプション、5プレビューと書き出しの順に編集を進めます。</desc>
+  <style>
+    .hd-wf-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
+    .hd-wf-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
+    .hd-wf-title { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-wf-head { fill: var(--hd-text, #f8fafc); font-weight: 700; }
+    .hd-wf-sub { fill: var(--hd-muted, #cbd5e1); }
+    .hd-wf-conn { stroke: var(--hd-line, #64748b); stroke-width: 1.8; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .hd-wf-bg { fill: var(--hd-bg, #0f172a); }
+      .hd-wf-card { fill: var(--hd-surface, #1e293b); }
+    }
+  </style>
+
+  <rect class="hd-wf-bg" x="4" y="4" width="472" height="332" rx="14"/>
+  <text class="hd-wf-title" x="240" y="34" text-anchor="middle" font-size="20">動画ができるまでの 5 ステップ</text>
+
+  <!-- Step 1 -->
+  <circle cx="38" cy="82" r="14" fill="#1d4ed8"/>
+  <text x="38" y="88" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">1</text>
+  <rect class="hd-wf-card" x="62" y="60" width="398" height="44" rx="8"/>
+  <!-- フィルムアイコン -->
+  <g transform="translate(86, 82)" stroke="#60a5fa" stroke-width="1.6" fill="none">
+    <rect x="-12" y="-10" width="24" height="20" rx="2" fill="#172554"/>
+    <path d="M -5 -4 L 5 0 L -5 4 Z" fill="#60a5fa" stroke="none"/>
+  </g>
+  <text class="hd-wf-head" x="112" y="88" font-size="18">動画・画像</text>
+  <text class="hd-wf-sub" x="234" y="88" font-size="17">追加して順番・尺を整える</text>
+
+  <!-- 矢印 1→2 -->
+  <line class="hd-wf-conn" x1="38" y1="98" x2="38" y2="112"/>
+  <polygon points="33,108 43,108 38,116" fill="#64748b"/>
+
+  <!-- Step 2 -->
+  <circle cx="38" cy="134" r="14" fill="#7e22ce"/>
+  <text x="38" y="140" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">2</text>
+  <rect class="hd-wf-card" x="62" y="112" width="398" height="44" rx="8"/>
+  <!-- 音符アイコン -->
+  <g transform="translate(86, 134)">
+    <path d="M -4 6 V -8 L 10 -11 V 3" fill="none" stroke="#c084fc" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="-7" cy="6" r="3.5" fill="#c084fc"/>
+    <circle cx="7" cy="3" r="3.5" fill="#c084fc"/>
+  </g>
+  <text class="hd-wf-head" x="112" y="140" font-size="18">BGM</text>
+  <text class="hd-wf-sub" x="234" y="140" font-size="17">曲を重ねて音量を調整</text>
+
+  <!-- 矢印 2→3 -->
+  <line class="hd-wf-conn" x1="38" y1="150" x2="38" y2="164"/>
+  <polygon points="33,160 43,160 38,168" fill="#64748b"/>
+
+  <!-- Step 3 -->
+  <circle cx="38" cy="186" r="14" fill="#4338ca"/>
+  <text x="38" y="192" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">3</text>
+  <rect class="hd-wf-card" x="62" y="164" width="398" height="44" rx="8"/>
+  <!-- マイクアイコン -->
+  <g transform="translate(86, 186)" stroke="#818cf8" stroke-width="1.6" fill="none">
+    <rect x="-5" y="-11" width="10" height="14" rx="5" fill="#312e81"/>
+    <path d="M -9 -1 A 9 9 0 0 0 9 -1 M 0 8 V 12 M -5 12 H 5" stroke-linecap="round"/>
+  </g>
+  <text class="hd-wf-head" x="112" y="192" font-size="18">ナレーション</text>
+  <text class="hd-wf-sub" x="234" y="192" font-size="17">AI生成や音声を追加</text>
+
+  <!-- 矢印 3→4 -->
+  <line class="hd-wf-conn" x1="38" y1="202" x2="38" y2="216"/>
+  <polygon points="33,212 43,212 38,220" fill="#64748b"/>
+
+  <!-- Step 4 -->
+  <circle cx="38" cy="238" r="14" fill="#b45309"/>
+  <text x="38" y="244" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">4</text>
+  <rect class="hd-wf-card" x="62" y="216" width="398" height="44" rx="8"/>
+  <!-- 字幕アイコン -->
+  <g transform="translate(86, 238)" stroke="#fbbf24" stroke-width="1.6" fill="none">
+    <rect x="-12" y="-9" width="24" height="18" rx="3" fill="#451a03"/>
+    <line x1="-8" y1="1" x2="8" y2="1" stroke-linecap="round"/>
+    <line x1="-5" y1="5" x2="5" y2="5" stroke-linecap="round"/>
+  </g>
+  <text class="hd-wf-head" x="112" y="244" font-size="18">キャプション</text>
+  <text class="hd-wf-sub" x="234" y="244" font-size="17">字幕とタイミングを整える</text>
+
+  <!-- 矢印 4→5 -->
+  <line class="hd-wf-conn" x1="38" y1="254" x2="38" y2="268"/>
+  <polygon points="33,264 43,264 38,272" fill="#64748b"/>
+
+  <!-- Step 5（仕上げ・強調） -->
+  <circle cx="38" cy="292" r="14" fill="#059669"/>
+  <text x="38" y="298" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">5</text>
+  <rect x="62" y="268" width="398" height="48" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>
+  <!-- 書き出しアイコン -->
+  <g transform="translate(86, 292)" stroke="#34d399" stroke-width="1.8" fill="none">
+    <path d="M 0 -9 V 4 M -5 -1 L 0 4 L 5 -1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -9 5 V 9 H 9 V 5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="112" y="298" fill="#ecfdf5" font-size="18" font-weight="700">プレビュー</text>
+  <text x="234" y="298" fill="#a7f3d0" font-size="17">確認して MP4 を作成</text>
+</svg>

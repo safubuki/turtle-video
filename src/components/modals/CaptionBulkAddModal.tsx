@@ -14,6 +14,7 @@ import { X, ListPlus, Minus, Plus, CircleHelp, Copy, Check, Clock, CornerDownRig
 import type { Caption } from '../../types';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
 import StableLabel from '../common/StableLabel';
+import HelpDiagramCard from '../common/HelpDiagramCard';
 import {
   BULK_CAPTION_DEFAULT_GAP_SEC,
   BULK_CAPTION_DURATION_MAX_SEC,
@@ -385,7 +386,8 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
             <button
               onClick={() => setShowFormatHelp((prev) => !prev)}
               className="p-0.5 rounded text-blue-300 hover:text-blue-200 shrink-0"
-              title="時間指定フォーマットの説明"
+              title="時間指定と AI 連携の使い方"
+              aria-label="時間指定と AI 連携の使い方"
             >
               <CircleHelp className="w-3.5 h-3.5" />
             </button>
@@ -433,28 +435,22 @@ const CaptionBulkAddModal: React.FC<CaptionBulkAddModalProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="text-yellow-300 font-semibold">行ごとの時間指定（任意）</div>
-              <div>
-                行頭（または行末）に <code className="bg-gray-700 px-1 rounded">[開始-終了]</code> を付けると、その時間で配置されます:
-              </div>
+              <HelpDiagramCard diagramId="modal_caption_bulk_modes" />
+              <div className="text-yellow-300 font-semibold">行ごとの時間指定・時分割（任意）</div>
               <code className="block bg-gray-950 rounded px-2 py-1 text-emerald-300">
                 [00:03.0-00:07.5] 明日はいい日になるさ
               </code>
-              <div>
-                時間は「分:秒」または「秒」。時間なしの行は前の行に続けて自動配置。
-                本文中の記号（@ や [ ]）は自由に使えます。行末に付けることもできます。
-              </div>
-              <div>
-                混在モードでは、行頭に <code className="bg-gray-700 px-1 rounded">+ </code> を付けた行が
-                直前カードの続きになり、1 行ずつ順番に表示されます。「時分割行を追加」では、
-                カーソル位置で文章を分けて後半を時分割行へ移せます。
-              </div>
+              <ul className="list-disc pl-4 space-y-1">
+                <li>
+                  行頭（または行末）に <code className="bg-gray-700 px-1 rounded">[開始-終了]</code> を付けるとその時間で配置（分:秒 または 秒）。省略した行は自動配置。
+                </li>
+                <li>
+                  混在モードで <code className="bg-gray-700 px-1 rounded">+ </code> 付きの行は直前カード内の時分割表示になります。「時分割行を追加」でカーソル位置から分割可能。
+                </li>
+              </ul>
               <div className="pt-1 border-t border-gray-700/60 space-y-1">
-                <div className="text-yellow-300 font-semibold">AI に音声解析させてキャプションを作る</div>
-                <div>
-                  動画/音声を扱える AI にファイルと下のプロンプトを渡すと、この形式でキャプションが返ってくるので、
-                  そのまま上の入力欄へ貼り付けられます。
-                </div>
+                <div className="text-yellow-300 font-semibold">外部 AI で時間付きキャプションを作る</div>
+                <p>動画/音声と下のプロンプトを AI へ渡し、返ってきた結果をそのまま貼り付けられます。</p>
                 <textarea
                   readOnly
                   value={AI_CAPTION_ANALYSIS_PROMPT}

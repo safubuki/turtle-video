@@ -963,7 +963,7 @@ const ClipItem: React.FC<ClipItemProps> = ({
                 value={v.fadeInDuration}
                 onChange={onUpdateFadeInDuration}
                 disabled={isDisabled || !v.fadeIn}
-                ariaLabel="動画のフェードイン時間"
+                ariaLabel={v.type === 'image' ? '画像のフェードイン時間' : '動画のフェードイン時間'}
                 accentClassName="accent-blue-500"
               />
             </div>
@@ -986,7 +986,7 @@ const ClipItem: React.FC<ClipItemProps> = ({
                 value={v.fadeOutDuration}
                 onChange={onUpdateFadeOutDuration}
                 disabled={isDisabled || !v.fadeOut}
-                ariaLabel="動画のフェードアウト時間"
+                ariaLabel={v.type === 'image' ? '画像のフェードアウト時間' : '動画のフェードアウト時間'}
                 accentClassName="accent-blue-500"
               />
             </div>
