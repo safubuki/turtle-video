@@ -15,7 +15,7 @@ import { useAudioStore } from '../stores/audioStore';
 import { useUIStore } from '../stores/uiStore';
 import type { AudioEffectSettings, MediaItem, NarrationClip } from '../types';
 import { startAudioEffectAudition } from '../utils/audioEffectAudition';
-import { createAudioEffectSettings, DEFAULT_BULK_AUDIO_EFFECT } from '../utils/audioEffects';
+import { AUDIO_EFFECT_GROUPS, createAudioEffectSettings, DEFAULT_BULK_AUDIO_EFFECT } from '../utils/audioEffects';
 
 vi.mock('../components/common/ClipThumbnail', () => ({ default: () => <div /> }));
 vi.mock('../components/common/MiniPreview', () => ({ default: () => <div /> }));
@@ -46,10 +46,14 @@ vi.mock('../utils/audioEffectAudition', async (importOriginal) => ({
 
 const getAccordion = () => screen.getByRole('button', { name: /^音声エフェクト/ });
 const openChooser = () => fireEvent.click(getAccordion());
+const getTab = (group: string) => (
+  within(screen.getByRole('group', { name: '音声エフェクトの分類' })).getByRole('button', { name: new RegExp(`^${group}: `) })
+);
+const openGroup = (group: string) => fireEvent.click(getTab(group));
 /** 開いた選択欄で、分類 → タイルの順に押す */
 const chooseEffect = (group: string, label: string) => {
-  fireEvent.click(within(screen.getByRole('group', { name: '音声エフェクトの分類' })).getByRole('button', { name: group }));
-  fireEvent.click(screen.getByRole('button', { name: label }));
+  openGroup(group);
+  fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name: label }));
 };
 
 describe('音声エフェクトの選択欄', () => {
@@ -68,69 +72,106 @@ describe('音声エフェクトの選択欄', () => {
     expect(screen.queryByRole('group', { name: '音声エフェクトの分類' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '動画を試聴' })).not.toBeInTheDocument();
     openChooser();
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     chooseEffect('機器ごし', '電話');
     expect(onChange).toHaveBeenCalledWith(phone);
+  });
+
+  it('分類ごとに 1 つずつ重ねられ、タブに今選んでいるものが出る', () => {
+    const combo = createAudioEffectSettings('voiceHigh', 'stadium');
+    const { onChange, update } = renderField({ effect: combo });
+    expect(getAccordion()).toHaveTextContent('高い声＋スタジアム');
+    openChooser();
+    expect(AUDIO_EFFECT_GROUPS.map((group) => getTab(group.label).getAttribute('aria-label')))
+      .toEqual(['声を変える: 高い声', '機器ごし: なし', '場所の響き: スタジアム', '音質: なし']);
+    chooseEffect('機器ごし', '拡声器（メガホン）');
+    const three = createAudioEffectSettings('voiceHigh', 'megaphone', 'stadium');
+    expect(onChange).toHaveBeenLastCalledWith(three);
+    // 同じ分類の中では入れ替わる
+    update({ effect: three });
+    chooseEffect('声を変える', 'アニメ声（女性キャラ）');
+    expect(onChange).toHaveBeenLastCalledWith(createAudioEffectSettings('voiceAnimeGirl', 'megaphone', 'stadium'));
+  });
+
+  it('分類ごとの「なし」で 1 つだけ外せ、最後の 1 つを外すと未設定に戻る。リセットはまとめて外す', () => {
+    const { onChange, update } = renderField({ effect: createAudioEffectSettings('voiceHigh', 'stadium') });
+    openChooser();
+    chooseEffect('声を変える', '声を変える: なし');
+    expect(onChange).toHaveBeenLastCalledWith(stadium);
+    update({ effect: stadium });
+    chooseEffect('場所の響き', '場所の響き: なし');
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    fireEvent.click(screen.getByRole('button', { name: '動画の音声エフェクトをリセット' }));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('開くと使っている分類から見せ、選んだタイルに印を付ける。どの分類でもタイルの場所の数は同じ', () => {
+    renderField({ effect: stadium });
+    openChooser();
+    const tiles = within(screen.getByRole('group', { name: '場所の響き' }));
+    expect(tiles.getByRole('button', { name: 'スタジアム' })).toHaveAttribute('aria-pressed', 'true');
+    expect(tiles.getByRole('button', { name: 'お風呂' })).toHaveAttribute('aria-pressed', 'false');
+    for (const { label } of AUDIO_EFFECT_GROUPS) {
+      openGroup(label);
+      expect(screen.getByRole('group', { name: label }).children).toHaveLength(9);
+    }
+  });
+
+  it('強さと環境音は、開いている分類のものだけを変える。使えないときも場所は残す', () => {
+    const { onChange, update } = renderField({ effect: createAudioEffectSettings('phone', 'hall') });
+    openChooser();
+    fireEvent.change(screen.getByRole('slider', { name: '動画の回線の雑音の大きさ' }), { target: { value: '80' } });
+    const [phoneLayer, hallLayer] = createAudioEffectSettings('phone', 'hall').layers;
+    expect(onChange).toHaveBeenLastCalledWith({ layers: [{ ...phoneLayer, noise: 0.8 }, hallLayer] });
+    openGroup('場所の響き');
+    fireEvent.change(screen.getByRole('slider', { name: '動画の音声エフェクトの強さ' }), { target: { value: '30' } });
+    expect(onChange).toHaveBeenLastCalledWith({ layers: [phoneLayer, { ...hallLayer, strength: 0.3 }] });
+    expect(screen.getByRole('slider', { name: '動画の環境音の大きさ' })).toBeDisabled();
+    update({ effect: undefined });
+    expect(screen.getAllByRole('slider')).toHaveLength(2);
+    screen.getAllByRole('slider').forEach((slider) => expect(slider).toBeDisabled());
+  });
+
+  it('種類を替えて聞き比べるとき、合わせた強さは引き継ぐ', () => {
+    const { onChange } = renderField({ effect: { layers: [{ preset: 'phone', strength: 0.4, noise: 0.1 }] } });
+    openChooser();
+    chooseEffect('機器ごし', '昔のラジオ');
+    expect(onChange).toHaveBeenCalledWith({ layers: [{ preset: 'radio', strength: 0.4, noise: 0.1 }] });
   });
 
   it('閉じていても、使っている種類の名前だけを見出しに出す（強さなどは開いたときだけ）', () => {
     const { update } = renderField({ effect: phone });
     expect(getAccordion()).toHaveTextContent('電話');
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    update({ effect: createAudioEffectSettings('voiceChild', 'transceiver', 'underwater', 'warm') });
+    expect(getAccordion()).toHaveTextContent('子どもの声＋ほか3');
     update({ effect: undefined, bulkEffect: stadium });
     expect(getAccordion()).toHaveTextContent('一括: スタジアム');
-    update({ effect: createAudioEffectSettings('none'), bulkEffect: stadium });
+    update({ effect: createAudioEffectSettings(), bulkEffect: stadium });
     expect(getAccordion()).toHaveTextContent('なし');
     update({ effect: undefined, bulkEffect: null });
     expect(getAccordion()).toHaveTextContent('（開いて設定）');
   });
 
-  it('開くと、今の種類のある分類から見せ、選んだタイルに印を付ける', () => {
-    renderField({ effect: stadium });
-    openChooser();
-    const tiles = within(screen.getByRole('group', { name: '場所の響き' }));
-    expect(tiles.getAllByRole('button')).toHaveLength(6);
-    expect(tiles.getByRole('button', { name: 'スタジアム' })).toHaveAttribute('aria-pressed', 'true');
-    expect(tiles.getByRole('button', { name: 'お風呂' })).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  it('環境音のあるエフェクトだけ、環境音の大きさを出す', () => {
-    const { onChange, update } = renderField({ effect: phone });
-    openChooser();
-    fireEvent.change(screen.getByRole('slider', { name: '動画の回線の雑音の大きさ' }), { target: { value: '80' } });
-    expect(onChange).toHaveBeenLastCalledWith({ ...phone, noise: 0.8 });
-    fireEvent.change(screen.getByRole('slider', { name: '動画の音声エフェクトの強さ' }), { target: { value: '30' } });
-    expect(onChange).toHaveBeenLastCalledWith({ ...phone, strength: 0.3 });
-    update({ effect: createAudioEffectSettings('hall') });
-    expect(screen.getAllByRole('slider')).toHaveLength(1);
-  });
-
-  it('種類を替えて聞き比べるとき、合わせた強さは引き継ぐ', () => {
-    const { onChange } = renderField({ effect: { ...phone, strength: 0.4, noise: 0.1 } });
-    openChooser();
-    chooseEffect('機器ごし', '昔のラジオ');
-    expect(onChange).toHaveBeenCalledWith({ preset: 'radio', strength: 0.4, noise: 0.1 });
-    fireEvent.click(screen.getByRole('button', { name: 'なし（元の音）' }));
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it('一括設定が効いているときは「一括に合わせる」と、このカードだけ外す「なし」を選べる', () => {
+  it('一括設定に従っているカードで選び直すと、一括の内容を引き継いだ個別設定になる', () => {
     const { onChange, update } = renderField({ bulkEffect: stadium });
     openChooser();
-    expect(screen.getByText('スタジアム（一括設定）')).toBeInTheDocument();
-    // 一括の強さはカードでは変えられない
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '一括に合わせる（スタジアム）' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'なし（元の音）' }));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ preset: 'none' }));
+    expect(screen.getByRole('button', { name: '一括に合わせる' })).toHaveAttribute('aria-pressed', 'true');
+    chooseEffect('声を変える', '高い声（女性風）');
+    expect(onChange).toHaveBeenLastCalledWith(createAudioEffectSettings('voiceHigh', 'stadium'));
+    // 一括のエフェクトを外すと「なし」になり、一括には戻らない
+    chooseEffect('場所の響き', '場所の響き: なし');
+    expect(onChange).toHaveBeenLastCalledWith({ layers: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'このカードはなし' }));
+    expect(onChange).toHaveBeenLastCalledWith({ layers: [] });
     update({ effect: phone });
-    fireEvent.click(screen.getByRole('button', { name: '一括に合わせる（スタジアム）' }));
+    fireEvent.click(screen.getByRole('button', { name: '一括に合わせる' }));
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
   it('個別に「なし」にしたカードは、リセットで一括設定に戻せる', () => {
-    const { onChange } = renderField({ effect: createAudioEffectSettings('none'), bulkEffect: stadium });
+    const { onChange } = renderField({ effect: createAudioEffectSettings(), bulkEffect: stadium });
     openChooser();
+    expect(screen.getByRole('button', { name: 'このカードはなし' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: '動画の音声エフェクトをリセット' }));
     expect(onChange).toHaveBeenCalledWith(undefined);
   });
@@ -212,7 +253,7 @@ describe('動画カード', () => {
     fireEvent.click(header);
     openChooser();
     chooseEffect('場所の響き', '水中');
-    expect(onUpdateAudioEffect).toHaveBeenCalledWith({ ...phone, preset: 'underwater' });
+    expect(onUpdateAudioEffect).toHaveBeenCalledWith(createAudioEffectSettings('phone', 'underwater'));
   });
 
   it('対応していない環境（iPhone / iPad 版）では、欄も名前も出さない', () => {
@@ -246,7 +287,7 @@ describe('BGM・ナレーションのカード', () => {
     );
     openChooser();
     chooseEffect('機器ごし', '古いレコード');
-    expect(useAudioStore.getState().bgmClips[0].audioEffect?.preset).toBe('record');
+    expect(useAudioStore.getState().bgmClips[0].audioEffect).toEqual(createAudioEffectSettings('record'));
     expect(onBeforeContinuousEdit).toHaveBeenCalled();
     expect(onBeforeEdit).not.toHaveBeenCalled();
   });
@@ -269,7 +310,7 @@ describe('BGM・ナレーションのカード', () => {
     expect(getAccordion()).toHaveTextContent('一括: スタジアム');
     openChooser();
     chooseEffect('機器ごし', '電話');
-    expect(onUpdateAudioEffect).toHaveBeenCalledWith('narration_1', phone);
+    expect(onUpdateAudioEffect).toHaveBeenCalledWith('narration_1', createAudioEffectSettings('phone', 'stadium'));
   });
 });
 

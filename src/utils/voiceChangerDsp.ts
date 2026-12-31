@@ -10,7 +10,9 @@
  *   2. 1 つ前の周期と波形が一番よく重なる位置へ目印を置く（山の位置だけで決めると、目印が揺れて声がざらつく）
  *   3. 目印の前後 1 周期ぶんの波形（粒）を、並べる間隔で「高さ」、粒の伸び縮みで「太さ」を変えて重ねる。
  *      隣り合う 2 つの粒を混ぜて使い、同じ粒のくり返し（機械的なうなり）と雑音を減らす
- *   4. 子音・息・無音は周期が無いので、不規則な間隔の短い粒でつなぐ（等間隔だと「ジー」という音が付く）
+ *   4. 話す人の声の中心の高さを追いかけ、そこからの上がり下がり（抑揚）を広げたり無くしたりする
+ *      （アニメ声は大げさに、ロボットは一定に）。目標の高さと口の大きさを決めた声は、元が男性でも女性でも同じ声に近づく
+ *   5. 子音・息・無音は周期が無いので、不規則な間隔の短い粒でつなぐ（等間隔だと「ジー」という音が付く）
  *
  * 声 1 人分を想定した方式なので、音楽や大勢の声では荒れる。
  * DOM / Web Audio に触れない。AudioWorklet（プレビュー）と、書き出しの一括処理の両方から使う。
@@ -39,10 +41,36 @@ const UNVOICED_FORMANT_AMOUNT = 0.5;
 /** 入力してから出力するまでの遅れ。粒の後ろ半分と周期の分析に必要な先読み */
 const LATENCY_SEC = 0.075;
 
-export const VOICE_CHANGER_PITCH_RANGE = { min: 0.4, max: 2.7 } as const;
-export const VOICE_CHANGER_FORMANT_RANGE = { min: 0.6, max: 1.9 } as const;
-/** ロボットの声の高さ（一本調子） */
-export const VOICE_CHANGER_MONOTONE_HZ = 120;
+/** 元の声に対する、できあがりの高さと太さの範囲（倍率） */
+const PITCH_RATIO_RANGE = { min: 0.2, max: 3.6 } as const;
+const FORMANT_RATIO_RANGE = { min: 0.6, max: 1.9 } as const;
+/** 声の中心の高さを追いかける長さ。短いと、抑揚そのものを追いかけて平らにしてしまう */
+const CENTER_AVERAGE_SEC = 4;
+/** 抑揚として扱う高さは、前後この数ずつを平均する（1 周期ごとの細かい揺れまで広げると、声が震える） */
+const CONTOUR_SIDE_HOPS = 4;
+/** 広げる抑揚の頭打ち（自然対数。0.7 で約 1 オクターブ）。周期の読み違いを大きく広げないため */
+const CONTOUR_LIMIT = 0.7;
+/** 男声の代表的な高さと、女声（約 2 倍の高さ）で口やのどが何倍細いか。元の声の高さから、口の大きさを見積もる */
+const REFERENCE_HZ = 115;
+const TRACT_SCALE_PER_OCTAVE = 1.16;
+
+export interface VoiceChangerParams {
+  /** 声の高さの倍率（2 で 1 オクターブ上） */
+  pitch: number;
+  /** 声の太さの倍率（1 より大きいと細く・若く、小さいと太く・大柄に聞こえる） */
+  formant: number;
+  /** 抑揚の倍率（1 は元のまま、2 で上がり下がりが 2 倍、0 は一定の高さ） */
+  intonation: number;
+  /** 目標の声の高さ（Hz）と、口・のどの細さ（男声を 1 とした倍率）。0 なら目標なし */
+  targetHz: number;
+  targetTract: number;
+  /** 目標へどれだけ近づけるか（0〜1。1 を超えると行き過ぎる） */
+  approach: number;
+}
+
+export const NEUTRAL_VOICE_PARAMS: VoiceChangerParams = {
+  pitch: 1, formant: 1, intonation: 1, targetHz: 0, targetTract: 0, approach: 0,
+};
 
 interface PitchMark {
   /** 粒の中心（入力の通し番号・小数あり） */
@@ -93,6 +121,11 @@ export class VoiceChangerDsp {
   private periodCount = 0;
   private readonly votes: number[] = [];
 
+  /** 話す人の声の中心の高さ（自然対数の Hz）と、平均に使った数 */
+  private centerLog = 0;
+  private centerCount = 0;
+  private readonly centerSpan: number;
+
   private marks: PitchMark[] = [];
   private nextGrainAt = 0;
   private unvoicedAt = 0;
@@ -124,27 +157,39 @@ export class VoiceChangerDsp {
     this.pitchWindow = Math.round(PITCH_WINDOW_SEC * decimatedRate);
     this.nsdf = new Float32Array(this.maxLag + 2);
     this.hop = Math.round(PITCH_HOP_SEC * sampleRate);
+    this.centerSpan = Math.round(CENTER_AVERAGE_SEC / PITCH_HOP_SEC);
     this.unvoicedSpacing = UNVOICED_SPACING_SEC * sampleRate;
     this.unvoicedLeft = this.unvoicedSpacing;
   }
 
-  /**
-   * 入力と同じ数だけ出力する。出力は latencySamples だけ遅れる。
-   * @param pitch 声の高さの倍率（2 で 1 オクターブ上）
-   * @param formant 声の太さの倍率（1 より大きいと細く・若く、小さいと太く・大柄に聞こえる）
-   * @param monotone 抑揚を無くす割合（0 は元の抑揚、1 は一定の高さ＝ロボットの声）
-   */
+  /** 調べた声の中心の高さ（Hz）。声がまだ見つかっていなければ 0 */
+  get centerHz(): number {
+    return this.centerCount > 0 ? Math.exp(this.centerLog) : 0;
+  }
+
+  /** 声の中心の高さが先に分かっているとき（書き出し）に渡す。出だしから狙いの高さになる */
+  setCenterHz(hz: number): void {
+    if (!(hz > 0)) return;
+    this.centerLog = Math.log(hz);
+    this.centerCount = this.centerSpan;
+  }
+
+  /** 音は作らず、声の中心の高さだけを調べる */
+  listen(inputs: readonly Float32Array[], frames: number): void {
+    const step = 256;
+    for (let offset = 0; offset < frames; offset += step) {
+      this.push(inputs, offset, Math.min(step, frames - offset));
+      this.analyze();
+    }
+  }
+
+  /** 入力と同じ数だけ出力する。出力は latencySamples だけ遅れる */
   process(
     inputs: readonly Float32Array[],
     outputs: readonly Float32Array[],
     frames: number,
-    pitch: number,
-    formant: number,
-    monotone = 0,
+    params: VoiceChangerParams,
   ): void {
-    const safePitch = clamp(pitch, VOICE_CHANGER_PITCH_RANGE.min, VOICE_CHANGER_PITCH_RANGE.max);
-    const safeFormant = clamp(formant, VOICE_CHANGER_FORMANT_RANGE.min, VOICE_CHANGER_FORMANT_RANGE.max);
-    const safeMonotone = clamp(monotone, 0, 1);
     // 先読みの計算が崩れないよう、短く区切って進める
     const step = 256;
     for (let offset = 0; offset < frames; offset += step) {
@@ -152,10 +197,53 @@ export class VoiceChangerDsp {
       this.push(inputs, offset, count);
       this.analyze();
       this.placeMarks();
-      this.synthesizeVoiced(safePitch, safeFormant, safeMonotone);
-      this.synthesizeUnvoiced(safeFormant ** UNVOICED_FORMANT_AMOUNT);
+      const formant = this.resolveFormant(params);
+      this.synthesizeVoiced(params, formant);
+      this.synthesizeUnvoiced(formant ** UNVOICED_FORMANT_AMOUNT);
       this.pull(outputs, offset, count);
     }
+  }
+
+  private resolveFormant({ formant, targetTract, approach }: VoiceChangerParams): number {
+    let result = Number.isFinite(formant) ? formant : 1;
+    if (targetTract > 0 && this.centerCount > 0) {
+      const octaves = clamp(Math.log2(this.centerHz / REFERENCE_HZ), -0.2, 1.3);
+      result *= (targetTract / TRACT_SCALE_PER_OCTAVE ** octaves) ** approach;
+    }
+    return clamp(result, FORMANT_RATIO_RANGE.min, FORMANT_RATIO_RANGE.max);
+  }
+
+  /** 元の高さ（Hz）を、できあがりの高さへ */
+  private resolveOutputHz(sourceHz: number, at: number, { pitch, intonation, targetHz, approach }: VoiceChangerParams): number {
+    let result = sourceHz;
+    if ((targetHz > 0 || intonation !== 1) && this.centerCount > 0) {
+      const center = targetHz > 0
+        ? this.centerLog + (Math.log(targetHz) - this.centerLog) * approach
+        : this.centerLog;
+      const contour = this.contourAt(at) || Math.log(sourceHz);
+      const bend = CONTOUR_LIMIT * Math.tanh((contour - this.centerLog) / CONTOUR_LIMIT) * Math.max(0, intonation);
+      // 1 周期ごとの細かい揺れは声の自然さなので、広げずに残す（一本調子に近づけるときだけ減らす）
+      const flutter = (Math.log(sourceHz) - contour) * clamp(intonation, 0, 1);
+      result = Math.exp(center + bend + flutter);
+    }
+    result *= Number.isFinite(pitch) ? pitch : 1;
+    return clamp(result, sourceHz * PITCH_RATIO_RANGE.min, sourceHz * PITCH_RATIO_RANGE.max);
+  }
+
+  /** 前後をならした声の高さ（自然対数の Hz）。声でなければ 0 */
+  private contourAt(position: number): number {
+    const size = this.periods.length;
+    const center = Math.round(position / this.hop);
+    let sum = 0;
+    let count = 0;
+    for (let hop = center - CONTOUR_SIDE_HOPS; hop <= center + CONTOUR_SIDE_HOPS; hop += 1) {
+      if (hop < 0 || hop >= this.periodCount || hop <= this.periodCount - size) continue;
+      const period = this.periods[hop % size];
+      if (period <= 0) continue;
+      sum += Math.log(this.sampleRate / period);
+      count += 1;
+    }
+    return count > 0 ? sum / count : 0;
   }
 
   private push(inputs: readonly Float32Array[], offset: number, count: number): void {
@@ -213,7 +301,16 @@ export class VoiceChangerDsp {
       this.votes.sort((a, b) => a - b);
       this.periods[center % size] = isVoiced ? this.votes[this.votes.length >> 1] : 0;
       this.periodCount = center + 1;
+      if (isVoiced) this.trackCenter(Math.log(this.sampleRate / this.periods[center % size]));
     }
+  }
+
+  /** 最初はそれまでの平均、長くなったら直近の重みを増やした平均 */
+  private trackCenter(value: number): void {
+    // 周期の読み違い（1 オクターブ飛び）は混ぜない
+    if (this.centerCount > 40 && Math.abs(value - this.centerLog) > 0.6) return;
+    this.centerCount = Math.min(this.centerSpan, this.centerCount + 1);
+    this.centerLog += (value - this.centerLog) / this.centerCount;
   }
 
   private detectPeriod(first: number): number {
@@ -389,7 +486,7 @@ export class VoiceChangerDsp {
     return y1 + 0.5 * t * (y2 - y0 + t * (2 * y0 - 5 * y1 + 4 * y2 - y3 + t * (3 * (y1 - y2) + y3 - y0)));
   }
 
-  private synthesizeVoiced(pitch: number, formant: number, monotone: number): void {
+  private synthesizeVoiced(params: VoiceChangerParams, formant: number): void {
     const { mask } = this;
     const oldest = this.written - mask + 2;
     for (;;) {
@@ -406,11 +503,8 @@ export class VoiceChangerDsp {
       // 隣り合う粒を混ぜる。声の端では、声のほうの粒だけを使う
       const mix = !before.voiced ? 1 : !after.voiced ? 0 : position;
       const period = before.period + (after.period - before.period) * mix;
-      const outputHz = (this.sampleRate / period) * pitch;
-      const targetHz = monotone > 0
-        ? outputHz ** (1 - monotone) * VOICE_CHANGER_MONOTONE_HZ ** monotone
-        : outputHz;
-      const spacing = this.sampleRate / targetHz;
+      const sourceAt = before.at + (after.at - before.at) * position;
+      const spacing = this.sampleRate / this.resolveOutputHz(this.sampleRate / period, sourceAt, params);
       const halfWidth = period / formant;
       // 重なりが増えても減っても、音の大きさがあまり変わらないようにする
       const level = Math.sqrt(spacing / halfWidth);

@@ -6,7 +6,7 @@
  * @description プレビュー用: ボイスチェンジャーの音声処理を AudioWorklet で動かす。計算は voiceChangerDsp.ts。
  */
 import { VOICE_CHANGER_PROCESSOR_NAME } from './voiceChanger';
-import { VoiceChangerDsp } from './voiceChangerDsp';
+import { NEUTRAL_VOICE_PARAMS, VoiceChangerDsp, type VoiceChangerParams } from './voiceChangerDsp';
 
 // AudioWorkletGlobalScope の型は標準の DOM 型定義に無いため、使う分だけ宣言する
 declare const sampleRate: number;
@@ -19,12 +19,13 @@ const CHANNELS = 2;
 
 class VoiceChangerProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return [['pitch', 1], ['formant', 1], ['monotone', 0]].map(
+    return Object.entries(NEUTRAL_VOICE_PARAMS).map(
       ([name, defaultValue]) => ({ name, defaultValue, automationRate: 'k-rate' }),
     );
   }
 
   private readonly dsp = new VoiceChangerDsp(sampleRate, CHANNELS);
+  private readonly params: VoiceChangerParams = { ...NEUTRAL_VOICE_PARAMS };
   private isActive = true;
 
   constructor() {
@@ -35,9 +36,13 @@ class VoiceChangerProcessor extends AudioWorkletProcessor {
   process(
     [input]: Float32Array[][],
     [output]: Float32Array[][],
-    { pitch, formant, monotone }: Record<'pitch' | 'formant' | 'monotone', Float32Array>,
+    parameters: Record<keyof VoiceChangerParams, Float32Array>,
   ): boolean {
-    this.dsp.process(input, output, output[0].length, pitch[0], formant[0], monotone[0]);
+    for (const name in this.params) {
+      const key = name as keyof VoiceChangerParams;
+      this.params[key] = parameters[key][0];
+    }
+    this.dsp.process(input, output, output[0].length, this.params);
     return this.isActive;
   }
 }

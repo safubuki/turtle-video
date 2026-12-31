@@ -14,7 +14,12 @@
  * - 環境音（雑音・泡の音）は要素が再生している間だけ鳴らす（停止中に雑音だけ残さない）。
  */
 import type { AudioEffectSettings } from '../types';
-import { createAudioEffectGraph, prepareAudioEffect, type AudioEffectGraph } from './audioEffectGraph';
+import {
+  createAudioEffectGraph,
+  getAudioEffectGraphKey,
+  prepareAudioEffect,
+  type AudioEffectGraph,
+} from './audioEffectGraph';
 import { getAudioEffectTailSec, isAudibleAudioEffect } from './audioEffects';
 
 interface LiveChain {
@@ -141,21 +146,22 @@ export function syncLiveAudioEffect(params: {
     return;
   }
 
-  // ボイスチェンジャーの読み込み中は、今の音のまま待つ（次のフレームでまた呼ばれる）
-  if (chain?.settings.preset !== settings.preset && !prepareAudioEffect(ctx, settings.preset)) return;
-
-  if (chain && (chain.settings.preset !== settings.preset || chain.gain !== gain)) {
-    removeChain(chain);
-    chain = null;
+  if (!chain || chain.settings !== settings || chain.gain !== gain) {
+    const isSameKind = chain !== null
+      && getAudioEffectGraphKey(chain.settings) === getAudioEffectGraphKey(settings);
+    // ボイスチェンジャーの読み込み中は、今の音のまま待つ（次のフレームでまた呼ばれる）
+    if (!isSameKind && !prepareAudioEffect(ctx, settings)) return;
+    if (chain && (!isSameKind || chain.gain !== gain)) {
+      removeChain(chain);
+      chain = null;
+    }
   }
   if (!chain) {
     chain = createChain(ctx, source, gain, element, settings);
     if (!chain) return;
     chains.set(source, chain);
   } else if (chain.settings !== settings) {
-    if (chain.settings.strength !== settings.strength || chain.settings.noise !== settings.noise) {
-      chain.graph.update(settings);
-    }
+    chain.graph.update(settings);
     chain.settings = settings;
   }
 

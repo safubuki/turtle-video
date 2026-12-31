@@ -3,7 +3,7 @@
  * @description 音声エフェクトの設定値（保存データの読み取り・個別と一括の優先順位・響きの残し方）とストア操作。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AudioEffectSettings, MediaItem, NarrationClip } from '../types';
+import type { AudioEffectLayer, AudioEffectPresetId, AudioEffectSettings, MediaItem, NarrationClip } from '../types';
 import {
   AUDIO_EFFECT_GROUPS,
   AUDIO_EFFECT_PRESETS,
@@ -11,17 +11,22 @@ import {
   canVideoClipRingOut,
   createAudioEffectSettings,
   DEFAULT_BULK_AUDIO_EFFECT,
+  describeAudioEffect,
+  findAudioEffectLayer,
   getAudioEffectTailSec,
   normalizeAudioEffectSettings,
   normalizeBulkAudioEffect,
+  replaceAudioEffectLayer,
   resolveAudioEffect,
   resolveAudioEffectTailGain,
 } from '../utils/audioEffects';
 import { useAudioStore } from '../stores/audioStore';
 import { useMediaStore } from '../stores/mediaStore';
 
-const radio: AudioEffectSettings = { preset: 'radio', strength: 0.7, noise: 0.4 };
-const stadium: AudioEffectSettings = { preset: 'stadium', strength: 0.7, noise: 0.4 };
+const layer = (preset: AudioEffectPresetId, strength = 0.7, noise = 0.4): AudioEffectLayer => ({ preset, strength, noise });
+const radio: AudioEffectSettings = { layers: [layer('radio')] };
+const stadium: AudioEffectSettings = { layers: [layer('stadium')] };
+const NONE: AudioEffectSettings = { layers: [] };
 
 function createVideo(overrides: Partial<MediaItem> = {}): MediaItem {
   return {
@@ -47,48 +52,86 @@ describe('音声エフェクトの一覧', () => {
     expect(AUDIO_EFFECT_PRESETS.every((preset) => groups.has(preset.group))).toBe(true);
   });
 
-  it('選ぶ画面のタイル（3 列 × 2 段）に収まる数と、名前の長さにする', () => {
+  it('選ぶ画面のタイル（「なし」と合わせて 3 列 × 3 段）に収まる数と、名前の長さにする', () => {
     for (const group of AUDIO_EFFECT_GROUPS) {
       const count = AUDIO_EFFECT_PRESETS.filter((preset) => preset.group === group.id).length;
       expect(count).toBeGreaterThan(0);
-      expect(count).toBeLessThanOrEqual(6);
+      expect(count).toBeLessThanOrEqual(8);
     }
     expect(AUDIO_EFFECT_PRESETS.filter((preset) => preset.shortLabel.length > 6)).toEqual([]);
   });
 });
 
+describe('重ね方', () => {
+  it('選んだ順に関係なく、声 → 機器 → 場所 → 音質の順に並べる。同じ分類は 1 つだけ', () => {
+    const presets = (settings: AudioEffectSettings) => settings.layers.map((item) => item.preset);
+    expect(presets(createAudioEffectSettings('bass', 'stadium', 'voiceHigh', 'megaphone')))
+      .toEqual(['voiceHigh', 'megaphone', 'stadium', 'bass']);
+    expect(presets(createAudioEffectSettings('radio', 'phone'))).toEqual(['radio']);
+  });
+
+  it('1 つの分類だけを入れ替え・取り外しでき、ほかの分類の強さは変わらない', () => {
+    const combo: AudioEffectSettings = { layers: [layer('voiceHigh', 0.3), layer('stadium', 0.5, 0.1)] };
+    const added = replaceAudioEffectLayer(combo, 'device', layer('megaphone', 0.9));
+    expect(added.layers).toEqual([layer('voiceHigh', 0.3), layer('megaphone', 0.9), layer('stadium', 0.5, 0.1)]);
+    expect(replaceAudioEffectLayer(added, 'device', layer('phone')).layers[1]).toEqual(layer('phone'));
+    expect(replaceAudioEffectLayer(added, 'voice', null).layers.map((item) => item.preset)).toEqual(['megaphone', 'stadium']);
+    expect(replaceAudioEffectLayer(null, 'voice', null)).toEqual(NONE);
+    expect(findAudioEffectLayer(added, 'space')).toEqual(layer('stadium', 0.5, 0.1));
+    expect(findAudioEffectLayer(added, 'tone')).toBeNull();
+  });
+
+  it('名前は組み合わせを並べ、長いときは縮める', () => {
+    const combo = createAudioEffectSettings('voiceHigh', 'megaphone', 'stadium');
+    expect(describeAudioEffect(combo)).toBe('高い声＋拡声器＋スタジアム');
+    expect(describeAudioEffect(combo, 8)).toBe('高い声＋ほか2');
+    expect(describeAudioEffect(NONE)).toBeNull();
+    expect(describeAudioEffect(undefined)).toBeNull();
+  });
+});
+
 describe('保存データの読み取り', () => {
-  it('知らないエフェクト・壊れた値は未設定にし、強さは範囲に収める', () => {
+  it('1 種類だけを直接持つ以前の形式も読める', () => {
+    expect(normalizeAudioEffectSettings({ preset: 'phone', strength: 0.5, noise: 0.2 })).toEqual({ layers: [layer('phone', 0.5, 0.2)] });
+    expect(normalizeAudioEffectSettings({ preset: 'none', strength: 0.5, noise: 0.5 })).toEqual(NONE);
+    expect(normalizeBulkAudioEffect({ enabled: true, effect: { preset: 'none', strength: 1, noise: 1 } })).toEqual({ enabled: true });
+  });
+
+  it('知らないエフェクト・壊れた値は除き、1 つも残らなければ未設定にする。強さは範囲に収める', () => {
     expect(normalizeAudioEffectSettings(undefined)).toBeUndefined();
     expect(normalizeAudioEffectSettings('radio')).toBeUndefined();
+    expect(normalizeAudioEffectSettings({})).toBeUndefined();
     expect(normalizeAudioEffectSettings({ preset: 'future-effect', strength: 1, noise: 1 })).toBeUndefined();
-    expect(normalizeAudioEffectSettings({ preset: 'phone', strength: 9, noise: -3 })).toEqual({ preset: 'phone', strength: 1, noise: 0 });
-    expect(normalizeAudioEffectSettings({ preset: 'phone' })).toEqual(createAudioEffectSettings('phone'));
-    expect(normalizeAudioEffectSettings({ preset: 'none', strength: 0.5, noise: 0.5 })?.preset).toBe('none');
+    expect(normalizeAudioEffectSettings({ layers: [{ preset: 'future-effect' }, null] })).toBeUndefined();
+    expect(normalizeAudioEffectSettings({ layers: [{ preset: 'future-effect' }, { preset: 'phone', strength: 9, noise: -3 }] }))
+      .toEqual({ layers: [layer('phone', 1, 0)] });
+    expect(normalizeAudioEffectSettings({ layers: [{ preset: 'phone' }] })).toEqual(createAudioEffectSettings('phone'));
+    expect(normalizeAudioEffectSettings(NONE)).toEqual(NONE);
   });
 
   it('一括設定は OFF でも選んだ種類を覚え、「なし」は未選択として扱う', () => {
     expect(normalizeBulkAudioEffect(null)).toEqual({ enabled: false });
     expect(normalizeBulkAudioEffect({ enabled: false, effect: radio })).toEqual({ enabled: false, effect: radio });
-    expect(normalizeBulkAudioEffect({ enabled: true, effect: { ...radio, preset: 'none' } })).toEqual({ enabled: true });
+    expect(normalizeBulkAudioEffect({ enabled: true, effect: NONE })).toEqual({ enabled: true });
   });
 });
 
 describe('どのエフェクトが掛かるか', () => {
-  it('個別 → 一括の順に決め、個別の「なし」は一括を打ち消す', () => {
+  it('個別 → 一括の順に決め、個別の「なし」は一括を打ち消す（混ぜない）', () => {
     const bulk = { enabled: true, effect: stadium };
     expect(resolveAudioEffect(undefined, bulk)).toBe(stadium);
     expect(resolveAudioEffect(radio, bulk)).toBe(radio);
-    expect(resolveAudioEffect({ ...radio, preset: 'none' }, bulk)).toBeNull();
+    expect(resolveAudioEffect(NONE, bulk)).toBeNull();
     expect(resolveAudioEffect(undefined, { ...bulk, enabled: false })).toBeNull();
     expect(resolveAudioEffect(undefined, { enabled: true })).toBeNull();
   });
 
-  it('強さ 0% は元の音。ただし環境音のあるエフェクトは、雑音だけを足せる', () => {
-    expect(resolveAudioEffect(createAudioEffectSettings('hall'), null)).not.toBeNull();
-    expect(resolveAudioEffect({ ...createAudioEffectSettings('hall'), strength: 0 }, null)).toBeNull();
-    expect(resolveAudioEffect({ ...radio, strength: 0, noise: 0 }, null)).toBeNull();
-    expect(resolveAudioEffect({ ...radio, strength: 0 }, null)).not.toBeNull();
+  it('強さ 0% は元の音。ただし環境音のあるエフェクトは、環境音だけを足せる', () => {
+    expect(resolveAudioEffect({ layers: [layer('hall')] }, null)).not.toBeNull();
+    expect(resolveAudioEffect({ layers: [layer('hall', 0)] }, null)).toBeNull();
+    expect(resolveAudioEffect({ layers: [layer('radio', 0, 0)] }, null)).toBeNull();
+    expect(resolveAudioEffect({ layers: [layer('radio', 0)] }, null)).not.toBeNull();
+    expect(resolveAudioEffect({ layers: [layer('radio', 0, 0), layer('hall')] }, null)).not.toBeNull();
   });
 });
 
@@ -101,8 +144,14 @@ describe('音が終わったあとの響き', () => {
     expect(resolveAudioEffectTailGain(stadium, tail)).toBe(0);
     expect(resolveAudioEffectTailGain(stadium, -0.1)).toBe(0);
     expect(resolveAudioEffectTailGain(radio, 0)).toBe(0);
-    expect(resolveAudioEffectTailGain({ ...stadium, strength: 0 }, 0)).toBe(0);
+    expect(resolveAudioEffectTailGain({ layers: [layer('stadium', 0)] }, 0)).toBe(0);
     expect(resolveAudioEffectTailGain(null, 0)).toBe(0);
+  });
+
+  it('重ねると余韻も延びるが、3 秒までにする', () => {
+    const tailOf = (...presets: AudioEffectPresetId[]) => getAudioEffectTailSec(createAudioEffectSettings(...presets));
+    expect(tailOf('megaphone', 'bath')).toBeCloseTo(tailOf('megaphone') + tailOf('bath'), 6);
+    expect(tailOf('megaphone', 'cave')).toBe(3);
   });
 
   it('フェードアウト・ディゾルブ・2 画面表示・画像では、響きを次のカードへ残さない', () => {
@@ -126,7 +175,8 @@ describe('音が終わったあとの響き', () => {
 
 describe('変更検知のキー', () => {
   it('種類・強さ・環境音のどれが変わっても変わり、未設定は空', () => {
-    const keys = [undefined, radio, { ...radio, strength: 0.5 }, { ...radio, noise: 0 }, stadium].map(buildAudioEffectKey);
+    const combo = createAudioEffectSettings('radio', 'stadium');
+    const keys = [undefined, NONE, radio, { layers: [layer('radio', 0.5)] }, { layers: [layer('radio', 0.7, 0)] }, stadium, combo].map(buildAudioEffectKey);
     expect(keys[0]).toBe('');
     expect(new Set(keys).size).toBe(keys.length);
   });

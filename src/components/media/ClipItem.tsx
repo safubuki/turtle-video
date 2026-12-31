@@ -92,7 +92,7 @@ import ClipCompositionPanel from './ClipCompositionPanel';
 import ClipBgmRemovalField from './ClipBgmRemovalField';
 import AudioEffectField from '../common/AudioEffectField';
 import { resolveAuditionRange } from '../../utils/audioEffectAudition';
-import { findAudioEffectPreset, isAudibleAudioEffect } from '../../utils/audioEffects';
+import { describeAudioEffect, isAudibleAudioEffect } from '../../utils/audioEffects';
 import type { VoiceIsolationStatus } from '../../utils/voiceIsolationService';
 import type { VoiceIsolationLevels } from '../../utils/voiceIsolationMix';
 import ClipColorPanel, { type ColorSnapshot } from './ClipColorPanel';
@@ -399,8 +399,8 @@ const ClipItem: React.FC<ClipItemProps> = ({
   const activeAudioEffect = v.audioEffect ?? bulkAudioEffect;
   /** 音量の欄を閉じていても、掛けているエフェクトが分かるようにする */
   const audioEffectName = onUpdateAudioEffect && isAudibleAudioEffect(activeAudioEffect)
-    ? findAudioEffectPreset(activeAudioEffect.preset)?.shortLabel
-    : undefined;
+    ? describeAudioEffect(activeAudioEffect, 14)
+    : null;
   const isDisabled = isClipsLocked || v.isLocked;
   const playbackSpeed = normalizeVideoPlaybackSpeed(v.playbackSpeed);
   const speedBadgeLabelStyle = normalizeSpeedBadgeLabelStyle(v.speedBadgeLabelStyle);

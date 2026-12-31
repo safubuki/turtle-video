@@ -9,7 +9,7 @@
  * エフェクトの差し込みはプレビューと同じ `syncLiveAudioEffect`。同時に鳴らすのはアプリ全体で 1 つだけ。
  */
 import type { AudioEffectSettings } from '../types';
-import { prepareAudioEffect } from './audioEffectGraph';
+import { getAudioEffectGraphKey, prepareAudioEffect } from './audioEffectGraph';
 import { releaseLiveAudioEffect, syncLiveAudioEffect } from './audioEffectLiveChain';
 import { getAudioEffectTailSec, isAudibleAudioEffect } from './audioEffects';
 
@@ -103,7 +103,7 @@ export function startAudioEffectAudition(params: {
     syncLiveAudioEffect({ ctx, source: node, gain, element, settings });
     if (playAt > 0) {
       if (Date.now() < playAt) return;
-      const isReady = !isAudibleAudioEffect(settings) || prepareAudioEffect(ctx, settings.preset);
+      const isReady = !isAudibleAudioEffect(settings) || prepareAudioEffect(ctx, settings);
       if (!isReady && Date.now() < prepareDeadline) return;
       playAt = 0;
       element.currentTime = from;
@@ -129,7 +129,8 @@ export function startAudioEffectAudition(params: {
   const audition: AudioEffectAudition = {
     update: (next) => {
       if (isStopped || next === settings) return;
-      const isSameKind = next?.preset === settings?.preset;
+      const toKey = (value: AudioEffectSettings | null) => (value ? getAudioEffectGraphKey(value) : '');
+      const isSameKind = toKey(next) === toKey(settings);
       settings = next;
       if (!isSameKind) {
         element.pause();

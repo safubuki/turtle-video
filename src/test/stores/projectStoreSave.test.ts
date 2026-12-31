@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AudioTrack, CaptionSettings, MediaItem, NarrationClip } from '../../types';
+import type { AudioEffectSettings, AudioTrack, CaptionSettings, MediaItem, NarrationClip } from '../../types';
 import type { ProjectPersistenceHealthSnapshot } from '../../stores/projectPersistenceHealth';
 
 const mocks = vi.hoisted(() => ({
@@ -325,14 +325,16 @@ describe('projectStore save behavior', () => {
   });
 
   it('音声エフェクト（個別・一括）を保存して復元し、使っていないものは保存しない。知らない種類は元の音で読む', async () => {
-    const effect = { preset: 'radio', strength: 0.5, noise: 0.2 } as const;
+    const effect: AudioEffectSettings = {
+      layers: [{ preset: 'voiceHigh', strength: 0.6, noise: 0.4 }, { preset: 'radio', strength: 0.5, noise: 0.2 }],
+    };
     const items = [
       { ...createMediaItem('talk.mp4'), audioEffect: effect },
       createMediaItem('plain.mp4'),
       { ...createMediaItem('photo.png', 'image'), audioEffect: effect },
     ];
     const narrations = [{ ...createNarrationClip('n1'), audioEffect: effect }, createNarrationClip('n2')];
-    const bgmClips = [{ ...createNarrationClip('bgmclip_1'), audioEffect: { ...effect, preset: 'none' as const } }];
+    const bgmClips = [{ ...createNarrationClip('bgmclip_1'), audioEffect: { layers: [] } }];
     useMediaStore.setState({ bulkVideoAudioEffect: { enabled: true, effect } });
     useAudioStore.setState({
       bulkBgmAudioEffect: { enabled: false },
@@ -352,20 +354,26 @@ describe('projectStore save behavior', () => {
         const loaded = await useProjectStore.getState().loadProjectFromSlot(mode);
         expect(loaded!.mediaItems.map((m) => m.audioEffect)).toEqual([effect, undefined, undefined]);
         expect(loaded!.narrations.map((n) => n.audioEffect)).toEqual([effect, undefined]);
-        expect(loaded!.bgmClips[0].audioEffect?.preset).toBe('none');
+        expect(loaded!.bgmClips[0].audioEffect).toEqual({ layers: [] });
         expect(loaded!.bulkVideoAudioEffect).toEqual({ enabled: true, effect });
         expect(loaded!.bulkBgmAudioEffect).toEqual({ enabled: false });
         expect(loaded!.bulkNarrationAudioEffect).toEqual({ enabled: false, effect });
 
-        const unknown = { ...effect, preset: 'future-effect' };
+        const unknown = { layers: [{ preset: 'future-effect', strength: 1, noise: 1 }] };
+        // 1 種類だけを直接持つ、以前の形式
+        const legacy = { preset: 'phone', strength: 0.4, noise: 0.1 };
         mocks.loadProject.mockResolvedValueOnce({
           ...saved,
           mediaItems: saved.mediaItems.map((m, i) => (i === 0 ? { ...m, audioEffect: unknown } : m)),
+          narrations: saved.narrations.map((n, i) => (i === 0 ? { ...n, audioEffect: legacy } : n)),
           bulkVideoAudioEffect: { enabled: true, effect: unknown },
+          bulkNarrationAudioEffect: { enabled: true, effect: legacy },
         } as ProjectData);
         const repaired = await useProjectStore.getState().loadProjectFromSlot(mode);
         expect(repaired!.mediaItems[0].audioEffect).toBeUndefined();
         expect(repaired!.bulkVideoAudioEffect).toEqual({ enabled: true });
+        expect(repaired!.narrations[0].audioEffect).toEqual({ layers: [legacy] });
+        expect(repaired!.bulkNarrationAudioEffect).toEqual({ enabled: true, effect: { layers: [legacy] } });
       }
     } finally {
       useMediaStore.setState({ bulkVideoAudioEffect: { enabled: false } });

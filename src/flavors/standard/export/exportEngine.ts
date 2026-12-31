@@ -71,7 +71,7 @@ import {
 } from '../../../utils/audioTimeStretch';
 import { isBgmRemovalActive } from '../../../utils/voiceIsolationMix';
 import { getMixedVoiceAudio } from '../../../utils/voiceIsolationService';
-import { canVideoClipRingOut } from '../../../utils/audioEffects';
+import { canVideoClipRingOut, describeAudioEffect } from '../../../utils/audioEffects';
 import { resolveMediaItemAudioEffect, resolvePipelineClipAudioEffect } from '../audioEffectSelection';
 import { applyExportVoiceChanger, connectExportAudioSource } from './exportAudioEffects';
 import {
@@ -1010,7 +1010,7 @@ async function offlineRenderAudio(
           usedSpeedAlignedPcm,
           scheduleDuration: Math.round(schedule.durationSec * 100) / 100,
           volume: vol,
-          audioEffect: audioEffect?.preset ?? null,
+          audioEffect: describeAudioEffect(audioEffect),
           bufferDuration: Math.round(audioBuffer.duration * 100) / 100,
           bufferSampleRate: audioBuffer.sampleRate,
           scheduledSources,

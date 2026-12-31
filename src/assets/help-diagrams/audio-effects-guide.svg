@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg"
      viewBox="0 0 480 318"
      role="img"
-     aria-label="音声エフェクトの4分類と調整のコツ。声を変える、機器ごし、場所の響き、音質の4分類から選び、試聴しながら聞き比べられます。効果の強さは70%が目安で、雑音や環境音を別スライダーで足せます。"
+     aria-label="音声エフェクトの4分類と調整のコツ。声を変える、機器ごし、場所の響き、音質の4分類から1つずつ選んで重ねられ、試聴しながら聞き比べられます。効果の強さは70%が目安で、雑音や環境音を別スライダーで足せます。"
      aria-labelledby="hd-afx-title hd-afx-desc"
      font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
      data-figure-type="catalog-grid"
      data-audit-profile="icon-rich"
      data-copy-register="guide">
-  <title id="hd-afx-title">音声エフェクト 4 分類と調整のコツ</title>
-  <desc id="hd-afx-desc">声を変える・機器ごし・場所の響き・音質の4分類から選び、試聴しながら強さ70%目安で調整します。</desc>
+  <title id="hd-afx-title">音声エフェクトは 4 つの分類を重ねられる</title>
+  <desc id="hd-afx-desc">声を変える・機器ごし・場所の響き・音質の4分類から1つずつ選んで重ね、試聴しながら強さ70%目安で調整します。</desc>
   <style>
     .hd-afx-bg { fill: var(--hd-bg, #0f172a); stroke: var(--hd-border, #334155); stroke-width: 1.2; }
     .hd-afx-card { fill: var(--hd-surface, #1e293b); stroke: var(--hd-line, #475569); stroke-width: 1.2; }
@@ -22,7 +22,7 @@
   </style>
 
   <rect class="hd-afx-bg" x="4" y="4" width="472" height="310" rx="14"/>
-  <text class="hd-afx-title" x="240" y="34" text-anchor="middle" font-size="20">音声エフェクト 4 つの分類</text>
+  <text class="hd-afx-title" x="240" y="34" text-anchor="middle" font-size="20">1 つずつ選んで重ねられる</text>
 
   <!-- 2x2 分類カード -->
   <!-- 1: 声を変える -->
@@ -32,7 +32,7 @@
     <path d="M -9 10 C -9 1, 9 1, 9 10" stroke-linecap="round"/>
   </g>
   <text class="hd-afx-head" x="66" y="88" font-size="18">声を変える</text>
-  <text class="hd-afx-sub" x="30" y="122" font-size="17">高低・子ども・ロボット</text>
+  <text class="hd-afx-sub" x="30" y="122" font-size="17">高低・アニメ・ロボット</text>
 
   <!-- 2: 機器ごし -->
   <rect class="hd-afx-card" x="248" y="56" width="214" height="84" rx="10"/>
@@ -64,6 +64,13 @@
   </g>
   <text class="hd-afx-head" x="296" y="184" font-size="18">音質</text>
   <text class="hd-afx-sub" x="260" y="218" font-size="17">くっきり・重低音</text>
+
+  <!-- 重ねられることを示す＋ -->
+  <g stroke="#93c5fd" stroke-width="2.4" stroke-linecap="round">
+    <path d="M 235.5 98 H 244.5 M 240 93.5 V 102.5"/>
+    <path d="M 235.5 194 H 244.5 M 240 189.5 V 198.5"/>
+    <path d="M 235.5 146 H 244.5 M 240 141.5 V 150.5"/>
+  </g>
 
   <!-- 下部ポイント帯 -->
   <rect x="18" y="250" width="444" height="50" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>

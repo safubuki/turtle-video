@@ -10,25 +10,22 @@ import { useEffect } from 'react';
 import type { AudioEffectSettings } from '../../../types';
 import { useAudioStore } from '../../../stores/audioStore';
 import { useMediaStore } from '../../../stores/mediaStore';
-import { prepareAudioEffect } from '../../../utils/audioEffectGraph';
-import { isAudibleAudioEffect } from '../../../utils/audioEffects';
-import { isVoiceChangerPreset } from '../../../utils/voiceChanger';
+import { prepareVoiceChanger } from '../../../utils/audioEffectGraph';
+import { findAudioEffectLayer } from '../../../utils/audioEffects';
 import { resolveMediaItemAudioEffect, resolvePipelineClipAudioEffect } from '../audioEffectSelection';
 
-/** 使っているボイスチェンジャーの種類（無ければ null）。処理は種類によらず 1 つなので、どれか 1 つ分かればよい */
-const toVoicePreset = (settings: AudioEffectSettings | null) => (
-  isAudibleAudioEffect(settings) && isVoiceChangerPreset(settings.preset) ? settings.preset : null
-);
+/** 声を変える設定か。処理（AudioWorklet）は種類によらず 1 つなので、どれか 1 枚でも使っていれば読み込む */
+const usesVoiceChanger = (settings: AudioEffectSettings | null) => findAudioEffectLayer(settings, 'voice') !== null;
 
 export function useVoiceChangerPreload(getAudioContext: () => AudioContext): void {
-  const videoPreset = useMediaStore((s) => (
-    s.mediaItems.map((item) => toVoicePreset(resolveMediaItemAudioEffect(item))).find(Boolean) ?? null
+  const isUsedByVideo = useMediaStore((s) => (
+    s.mediaItems.some((item) => usesVoiceChanger(resolveMediaItemAudioEffect(item)))
   ));
-  const clipPreset = useAudioStore((s) => (
-    [...s.narrations, ...s.bgmClips].map((clip) => toVoicePreset(resolvePipelineClipAudioEffect(clip))).find(Boolean) ?? null
+  const isUsedByClip = useAudioStore((s) => (
+    [...s.narrations, ...s.bgmClips].some((clip) => usesVoiceChanger(resolvePipelineClipAudioEffect(clip)))
   ));
-  const preset = videoPreset ?? clipPreset;
+  const isUsed = isUsedByVideo || isUsedByClip;
   useEffect(() => {
-    if (preset) prepareAudioEffect(getAudioContext(), preset);
-  }, [getAudioContext, preset]);
+    if (isUsed) prepareVoiceChanger(getAudioContext());
+  }, [getAudioContext, isUsed]);
 }

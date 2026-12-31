@@ -232,11 +232,10 @@ export interface MediaColorMatch {
 }
 
 /**
- * 音声エフェクトの種類。`none` は「一括設定が ON でも、このカードには掛けない」という明示の指定。
+ * 音声エフェクトの種類。
  * 名前・説明は `src/utils/audioEffects.ts`、音の作り方は `src/utils/audioEffectGraph.ts`。
  */
 export type AudioEffectPresetId =
-  | 'none'
   | 'radio'
   | 'phone'
   | 'transceiver'
@@ -255,15 +254,25 @@ export type AudioEffectPresetId =
   | 'voiceLow'
   | 'voiceHigh'
   | 'voiceChild'
+  | 'voiceAnimeGirl'
+  | 'voiceAnimeBoy'
   | 'voiceHelium'
   | 'voiceHidden';
 
-export interface AudioEffectSettings {
+export interface AudioEffectLayer {
   preset: AudioEffectPresetId;
   /** 効果の強さ（0〜1） */
   strength: number;
   /** 重ねる環境音（雑音・泡の音など）の大きさ（0〜1）。環境音の無いエフェクトでは使わない */
   noise: number;
+}
+
+/**
+ * カード 1 枚ぶんのエフェクト。分類（声・機器・場所・音質）ごとに 1 つまで重ねられ、並びは音の通る順。
+ * 空の配列は「一括設定が ON でも、このカードには掛けない」という明示の指定（未設定は undefined）。
+ */
+export interface AudioEffectSettings {
+  layers: readonly AudioEffectLayer[];
 }
 
 /** 動画 / BGM / ナレーションの種類ごとの一括エフェクト。カードで個別に選んだものを優先する */

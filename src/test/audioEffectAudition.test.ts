@@ -9,7 +9,10 @@ import { releaseLiveAudioEffect, syncLiveAudioEffect } from '../utils/audioEffec
 import { createAudioEffectSettings } from '../utils/audioEffects';
 
 vi.mock('../utils/audioEffectLiveChain', () => ({ syncLiveAudioEffect: vi.fn(), releaseLiveAudioEffect: vi.fn() }));
-vi.mock('../utils/audioEffectGraph', () => ({ prepareAudioEffect: vi.fn(() => true) }));
+vi.mock('../utils/audioEffectGraph', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../utils/audioEffectGraph')>(),
+  prepareAudioEffect: vi.fn(() => true),
+}));
 
 class FakeAudio {
   static last: FakeAudio;
@@ -76,11 +79,11 @@ describe('音声エフェクトの試聴', () => {
   it('種類を替えると同じ所から鳴らし直し、強さだけなら鳴らしたまま変える', () => {
     const { audition, element } = start();
     element.currentTime = 5;
-    const stronger = { ...phone, strength: 1 };
+    const stronger = { layers: phone.layers.map((layer) => ({ ...layer, strength: 1 })) };
     audition.update(stronger);
     expect(element.played).toEqual([3]);
     expect(syncLiveAudioEffect).toHaveBeenLastCalledWith(expect.objectContaining({ settings: stronger }));
-    audition.update(createAudioEffectSettings('radio'));
+    audition.update(createAudioEffectSettings('phone', 'stadium'));
     expect(element.played).toEqual([3, 3]);
     audition.stop();
   });

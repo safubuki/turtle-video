@@ -1768,7 +1768,7 @@ describe('standard preview engine', () => {
     });
 
     it('響く音声エフェクトを使うときだけ、区間が終わったあとも響きの音量を残して下げていく', () => {
-      const audioEffect = { preset: 'stadium', strength: 0.7, noise: 0 } as const;
+      const audioEffect = { layers: [{ preset: 'stadium', strength: 0.7, noise: 0 }] } as const;
       // 自動調整は末尾の BGM を動画の終わりまで延ばすため切っておく。区間は 4〜5.9 秒で、終わって 0.6 秒後を見る
       useAudioStore.setState({ bgmAutoAdjustToTimeline: false });
       const volumeAt = (clip: Partial<NarrationClip>, time = 6.5) => {
@@ -1784,7 +1784,7 @@ describe('standard preview engine', () => {
       expect(volumeAt({ audioEffect })).toBeCloseTo(2 * (1 - 0.6 / 2.6), 6);
       expect(volumeAt({ audioEffect }, 9)).toBe(0);
       expect(volumeAt({ audioEffect, fadeOut: true })).toBe(0);
-      expect(volumeAt({ audioEffect: { ...audioEffect, preset: 'phone' } })).toBe(0);
+      expect(volumeAt({ audioEffect: { layers: [{ ...audioEffect.layers[0], preset: 'phone' }] } })).toBe(0);
       useAudioStore.setState({ bgmAutoAdjustToTimeline: true });
     });
 

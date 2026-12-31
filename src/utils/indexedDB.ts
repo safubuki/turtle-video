@@ -63,9 +63,17 @@ export function isManualSaveSlot(slot: SaveSlot): slot is ManualSaveSlot {
   return slot !== 'auto';
 }
 
+interface SerializedAudioEffectLayer {
+  preset: string;
+  strength: number;
+  noise: number;
+}
+/** 音声エフェクト。2026-12-31 までのデータは、layers が無く 1 種類だけを直接持つ（読み込み時に変換する） */
+export type SerializedAudioEffect = { layers: readonly SerializedAudioEffectLayer[] } | SerializedAudioEffectLayer;
+
 export interface SerializedBulkAudioEffect {
   enabled: boolean;
-  effect?: { preset: string; strength: number; noise: number };
+  effect?: SerializedAudioEffect;
 }
 
 // 保存されるメディアアイテムのシリアライズ形式
@@ -150,7 +158,7 @@ export interface SerializedMediaItem {
   /** 「背景音の除去」「人の声の除去」を時間で変える点（素材の秒と残す割合。任意・旧データは無し＝一定） */
   bgmKeepCurve?: { sec: number; keepRatio: number; voiceKeepRatio?: number }[];
   /** 音声エフェクト（任意・旧データは無し＝一括設定に従う） */
-  audioEffect?: { preset: string; strength: number; noise: number };
+  audioEffect?: SerializedAudioEffect;
   /** バッジ文言 ja | en（任意・旧データは ja） */
   speedBadgeLabelStyle?: 'ja' | 'en';
   /** バッジ位置 X%（任意） */
@@ -213,7 +221,7 @@ export interface SerializedNarrationClip {
   /** 音量揃えゲイン（任意・旧データは 1） */
   audioNormalizeGain?: number;
   /** 音声エフェクト（任意・旧データは無し＝一括設定に従う） */
-  audioEffect?: { preset: string; strength: number; noise: number };
+  audioEffect?: SerializedAudioEffect;
 }
 
 // 保存されるキャプションの形式

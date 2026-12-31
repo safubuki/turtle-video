@@ -11,13 +11,16 @@
  *   入力 → エフェクト → 音量合わせ（makeup）→ リミッター → 出力
  *            環境音（雑音・ざわめき・水滴）──↗
  * とする。環境音も後段の音量・フェードに従うので、ミュートやフェードで一緒に消える。
+ * 複数を重ねるときは、この 1 組を「声 → 機器 → 場所 → 音質」の順に直列でつなぐ。前の段の雑音も次の段を通るので、
+ * スタジアムで鳴るラジオなら、ラジオの雑音も一緒に響く。
  *
  * - 響き（インパルス応答）と環境音は計算で作る（audioEffectWaves.ts）。種を固定してあり、毎回同じ音になる。
- * - makeup は、強さを変えても体感の音量がほぼ変わらないよう実測で決めた補正表（下の LOUDNESS_MAKEUP_DB）。
+ * - makeup は、強さや重ね方を変えても体感の音量がほぼ変わらないよう、実測で決めた補正（audioEffectLoudness.ts）。
  * - Biquad の lowpass / highpass の Q は dB 指定（Web Audio の仕様）。
  */
-import type { AudioEffectSettings } from '../types';
-import { findAudioEffectPreset, type ActiveAudioEffectPresetId } from './audioEffects';
+import type { AudioEffectLayer, AudioEffectPresetId, AudioEffectSettings } from '../types';
+import { findAudioEffectPreset, isAudibleAudioEffectLayer } from './audioEffects';
+import { resolveMakeupDb } from './audioEffectLoudness';
 import {
   buildNoiseData,
   buildReverbChannel,
@@ -26,14 +29,18 @@ import {
   type NoiseId,
   type ReverbId,
 } from './audioEffectWaves';
-import { isVoiceChangerPreset, resolveVoiceChangerRatios, VOICE_CHANGER_PROCESSOR_NAME } from './voiceChanger';
-import { VOICE_CHANGER_MONOTONE_HZ } from './voiceChangerDsp';
+import {
+  isVoiceChangerPreset,
+  resolveVoiceChangerParams,
+  VOICE_CHANGER_MONOTONE_HZ,
+  VOICE_CHANGER_PROCESSOR_NAME,
+} from './voiceChanger';
 import voiceChangerWorkletUrl from './voiceChanger.worklet.ts?worker&url';
 
 export interface AudioEffectGraph {
   readonly input: AudioNode;
   readonly output: AudioNode;
-  /** 強さ・環境音の量を変える（同じ種類のまま）。再生中でも途切れないよう短くなめらかに動かす */
+  /** 強さ・環境音の量を変える（重ねている種類は同じまま）。再生中でも途切れないよう短くなめらかに動かす */
   update: (settings: AudioEffectSettings) => void;
   /** 環境音を鳴らし始める／止める。環境音の無いエフェクトでは何もしない */
   startNoise: (when?: number) => void;
@@ -49,46 +56,12 @@ const DRIVE_RANGE = 10;
 const LIMITER_RANGE = 4;
 const LIMITER_KNEE = 0.8;
 
-/**
- * 体感音量（K 特性の実効値）を元の音にそろえる補正（dB）。強さ 0 / 0.25 / 0.5 / 0.75 / 1 の値で、間は直線でつなぐ。
- * 読み上げの女声・それを低くした声（男声の代わり）・計算で作った音楽を、各エフェクトに通した実測の平均から決めた。
- */
-const LOUDNESS_MAKEUP_DB: Record<ActiveAudioEffectPresetId, readonly [number, number, number, number, number]> = {
-  radio: [0, -2.2, -4.3, -6.4, -8.4],
-  phone: [0, 0.6, 2.1, 5.7, 6.5],
-  transceiver: [0, 0.3, 0.7, 0.2, -2],
-  megaphone: [0, 1, 4, 4.7, 2.2],
-  record: [0, -0.5, -0.7, -0.9, -1.5],
-  stadium: [0, -2.1, -7.9, -11.7, -13.7],
-  hall: [0, -0.2, -1.4, -3.1, -4.8],
-  bath: [0, -0.4, -3, -6.1, -8.8],
-  cave: [0, -1.2, -4, -6.7, -8.9],
-  underwater: [0, -1.3, -2.9, -4.6, -6.3],
-  nextRoom: [0, 1, 2.6, 4, 3.4],
-  clear: [0, 0.2, -1, -1.3, -0.1],
-  warm: [0, -0.9, -1.9, -3, -4.1],
-  bass: [0, -0.6, -1.2, -2, -3],
-  robot: [0, 0.7, -0.2, -3.4, -5],
-  voiceLow: [0, 0.4, 0.4, 0.2, 0],
-  voiceHigh: [0, 0.4, 0.9, 1.4, 1.8],
-  voiceChild: [0, 0.5, 1.1, 1.5, 2],
-  voiceHelium: [0, 0.8, 1, 0.9, 0.7],
-  voiceHidden: [0, 0, 0, -0.1, -0.2],
-};
-
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 /** 周波数は聴こえ方に合わせて対数で補間する */
 const lerpHz = (from: number, to: number, t: number) => from * (to / from) ** t;
 /** 帯域の狭まり方。初期値の 70% で本物の機器に近い帯域（9 割がた）まで届かせ、残りは誇張に使う */
 const easeOut = (t: number) => 1 - (1 - t) ** 2;
 const dbToGain = (db: number) => 10 ** (db / 20);
-
-function resolveMakeupGain(preset: ActiveAudioEffectPresetId, strength: number): number {
-  const table = LOUDNESS_MAKEUP_DB[preset];
-  const position = Math.max(0, Math.min(1, strength)) * (table.length - 1);
-  const index = Math.min(table.length - 2, Math.floor(position));
-  return dbToGain(lerp(table[index], table[index + 1], position - index));
-}
 
 // ---------------------------------------------------------------------------
 // ひずみのカーブ（響きと環境音の波形は audioEffectWaves.ts）
@@ -150,10 +123,18 @@ const voiceChangerStates = new WeakMap<BaseAudioContext, 'loading' | 'ready' | '
 
 /**
  * このエフェクトのグラフをすぐ作れるか。ボイスチェンジャーは読み込みが要るので、まだなら始めて false を返す
- * （毎フレーム呼んでよい）。使えない環境では false のまま（プレビューは元の音で鳴る）。
+ * （毎フレーム呼んでよい）。使えない環境では、声のエフェクトだけなら false のまま（プレビューは元の音で鳴る）。
  */
-export function prepareAudioEffect(ctx: BaseAudioContext, preset: ActiveAudioEffectPresetId): boolean {
-  if (!isVoiceChangerPreset(preset)) return true;
+export function prepareAudioEffect(ctx: BaseAudioContext, settings: AudioEffectSettings): boolean {
+  const layers = settings.layers.filter(isAudibleAudioEffectLayer);
+  const others = layers.filter((layer) => !isVoiceChangerPreset(layer.preset));
+  if (others.length === layers.length || prepareVoiceChanger(ctx)) return true;
+  // 声の処理を使えない環境でも、重ねた機器や場所の音は掛ける（声だけ元のまま）
+  return others.length > 0 && voiceChangerStates.get(ctx) === 'failed';
+}
+
+/** ボイスチェンジャーの処理を読み込む。使えるようになっていれば true */
+export function prepareVoiceChanger(ctx: BaseAudioContext): boolean {
   const state = voiceChangerStates.get(ctx);
   if (state) return state === 'ready';
   if (!ctx.audioWorklet) {
@@ -343,8 +324,8 @@ class GraphKit {
   }
 
   /** 声の高さと太さを変える（ボイスチェンジャー） */
-  voice(preset: ActiveAudioEffectPresetId): Stage & { apply: (strength: number) => void } {
-    if (this.isVoicePreprocessed) {
+  voice(preset: AudioEffectPresetId): Stage & { apply: (strength: number) => void } {
+    if (this.isVoicePreprocessed || voiceChangerStates.get(this.ctx) !== 'ready') {
       const through = this.gain();
       return { entry: through, exit: through, apply: () => {} };
     }
@@ -360,11 +341,9 @@ class GraphKit {
       entry: node,
       exit: node,
       apply: (strength) => {
-        const ratios = resolveVoiceChangerRatios(preset, strength);
-        if (!ratios) return;
-        this.set(node.parameters.get('pitch')!, ratios.pitch);
-        this.set(node.parameters.get('formant')!, ratios.formant);
-        this.set(node.parameters.get('monotone')!, ratios.monotone);
+        const params = resolveVoiceChangerParams(preset, strength);
+        if (!params) return;
+        for (const [name, value] of Object.entries(params)) this.set(node.parameters.get(name)!, value);
       },
     };
   }
@@ -438,7 +417,7 @@ const single = (node: AudioNode): Stage => ({ entry: node, exit: node });
 /** 声を変えたあと、太い声・細い声らしく聞こえるように低音と高音を少し整える */
 function buildVoicePreset(
   kit: GraphKit,
-  preset: ActiveAudioEffectPresetId,
+  preset: AudioEffectPresetId,
   tone: { lowDb: number; highDb: number },
 ): PresetGraph {
   const voice = kit.voice(preset);
@@ -454,10 +433,57 @@ function buildVoicePreset(
   };
 }
 
-const PRESET_BUILDERS: Record<ActiveAudioEffectPresetId, (kit: GraphKit) => PresetGraph> = {
+const PRESET_BUILDERS: Record<AudioEffectPresetId, (kit: GraphKit) => PresetGraph> = {
   voiceLow: (kit) => buildVoicePreset(kit, 'voiceLow', { lowDb: 2, highDb: 1.5 }),
   voiceHigh: (kit) => buildVoicePreset(kit, 'voiceHigh', { lowDb: -3, highDb: 1 }),
-  voiceChild: (kit) => buildVoicePreset(kit, 'voiceChild', { lowDb: -5, highDb: 0 }),
+  voiceChild: (kit) => buildVoicePreset(kit, 'voiceChild', { lowDb: -5, highDb: -2 }),
+  voiceAnimeGirl: (kit) => {
+    // のどを締めた張りのある響き（3kHz 前後）と、きらっとした高音。胸の低い響きは抜く
+    const voice = kit.voice('voiceAnimeGirl');
+    const chest = kit.filter('lowshelf', 330);
+    const cute = kit.filter('peaking', 1500, 1);
+    const ring = kit.filter('peaking', 3300, 1.1);
+    const air = kit.filter('highshelf', 7000);
+    const leveler = kit.compressor();
+    leveler.knee.value = 12;
+    leveler.attack.value = 0.005;
+    leveler.release.value = 0.12;
+    return {
+      ...joinStages(voice, single(chest), single(cute), single(ring), single(air), single(leveler)),
+      apply: (s) => {
+        voice.apply(s);
+        kit.set(chest.gain, -9 * s);
+        kit.set(cute.gain, 3 * s);
+        kit.set(ring.gain, 9 * s);
+        kit.set(air.gain, 6 * s);
+        kit.set(leveler.threshold, lerp(0, -26, s));
+        kit.set(leveler.ratio, lerp(1, 3, s));
+      },
+    };
+  },
+
+  voiceAnimeBoy: (kit) => {
+    // 鼻にかかった声: 1kHz 付近が張り出し、その下の 500Hz 付近がへこむ。熱のこもった軽いつぶれを足す
+    const voice = kit.voice('voiceAnimeBoy');
+    const chest = kit.filter('lowshelf', 200);
+    const hollow = kit.filter('peaking', 520, 1.6);
+    const nose = kit.filter('peaking', 1050, 2);
+    const ring = kit.filter('peaking', 2700, 1.5);
+    const heat = kit.drive(getTubeCurve());
+    const settle = kit.filter('highpass', 20, -3);
+    return {
+      ...joinStages(voice, single(chest), single(hollow), single(nose), heat, single(settle), single(ring)),
+      apply: (s) => {
+        voice.apply(s);
+        kit.set(chest.gain, -4 * s);
+        kit.set(hollow.gain, -8 * s);
+        kit.set(nose.gain, 9 * s);
+        kit.set(ring.gain, 8 * s);
+        heat.apply(lerp(1, 2.2, s));
+        kit.set(settle.frequency, lerpHz(20, 80, s));
+      },
+    };
+  },
   voiceHelium: (kit) => buildVoicePreset(kit, 'voiceHelium', { lowDb: -6, highDb: 0 }),
   voiceHidden: (kit) => buildVoicePreset(kit, 'voiceHidden', { lowDb: 1, highDb: -9 }),
 
@@ -844,17 +870,14 @@ const PRESET_BUILDERS: Record<ActiveAudioEffectPresetId, (kit: GraphKit) => Pres
   },
 };
 
-/**
- * エフェクトのグラフを作る。`input` へ音源をつなぎ、`output` を音量の GainNode へつなぐ。
- * 種類（preset）を変えるときは作り直す。強さ・環境音の量は `update` で変えられる。
- * ボイスチェンジャーは、先に `prepareAudioEffect` で読み込んでおく（音源に処理済みなら不要）。
- */
-export function createAudioEffectGraph(
+/** エフェクト 1 種類ぶんのグラフ */
+function createLayerGraph(
   ctx: BaseAudioContext,
-  settings: AudioEffectSettings & { preset: ActiveAudioEffectPresetId },
-  { isVoicePreprocessed = false }: { isVoicePreprocessed?: boolean } = {},
-): AudioEffectGraph {
-  const presetId = settings.preset;
+  layer: AudioEffectLayer,
+  previousLayer: AudioEffectLayer | null,
+  isVoicePreprocessed: boolean,
+) {
+  const presetId = layer.preset;
   const kit = new GraphKit(ctx, isVoicePreprocessed);
   const preset = PRESET_BUILDERS[presetId](kit);
   const makeup = kit.gain();
@@ -869,13 +892,13 @@ export function createAudioEffectGraph(
     noiseLevel.connect(noise.into ?? noise.stage?.entry ?? limiter.entry);
   }
 
-  const apply = (next: AudioEffectSettings) => {
+  const apply = (next: AudioEffectLayer, previous: AudioEffectLayer | null) => {
     preset.apply(next.strength);
-    kit.set(makeup.gain, resolveMakeupGain(presetId, next.strength));
+    kit.set(makeup.gain, dbToGain(resolveMakeupDb(next, previous)));
     // 小さい側を細かく選べるよう 2 乗のカーブにする
     if (noise && noiseLevel) kit.set(noiseLevel.gain, next.noise ** 2 * noise.maxGain);
   };
-  apply(settings);
+  apply(layer, previousLayer);
   kit.finishBuilding();
 
   let playingNoise: { source: AudioBufferSourceNode; edge: GainNode } | null = null;
@@ -918,5 +941,37 @@ export function createAudioEffectGraph(
       stopNoise();
       kit.dispose();
     },
+  };
+}
+
+/** グラフを作り直さずに `update` で済むか（重ねている種類が同じか）を見分けるキー */
+export function getAudioEffectGraphKey(settings: AudioEffectSettings): string {
+  return settings.layers.filter(isAudibleAudioEffectLayer).map((layer) => layer.preset).join('+');
+}
+
+/**
+ * エフェクトのグラフを作る。`input` へ音源をつなぎ、`output` を音量の GainNode へつなぐ。
+ * 重ねる種類（`getAudioEffectGraphKey`）が変わるときは作り直す。強さ・環境音の量は `update` で変えられる。
+ * ボイスチェンジャーは、先に `prepareAudioEffect` で読み込んでおく（音源に処理済みなら不要）。
+ */
+export function createAudioEffectGraph(
+  ctx: BaseAudioContext,
+  settings: AudioEffectSettings,
+  { isVoicePreprocessed = false }: { isVoicePreprocessed?: boolean } = {},
+): AudioEffectGraph {
+  const audibleLayers = (value: AudioEffectSettings) => value.layers.filter(isAudibleAudioEffectLayer);
+  const graphs = audibleLayers(settings).map((layer, index, layers) => (
+    createLayerGraph(ctx, layer, layers[index - 1] ?? null, isVoicePreprocessed)
+  ));
+  for (let i = 1; i < graphs.length; i += 1) graphs[i - 1].output.connect(graphs[i].input);
+  return {
+    input: graphs[0].input,
+    output: graphs[graphs.length - 1].output,
+    update: (next) => audibleLayers(next).forEach((layer, index, layers) => (
+      graphs[index].update(layer, layers[index - 1] ?? null)
+    )),
+    startNoise: (when) => graphs.forEach((graph) => graph.startNoise(when)),
+    stopNoise: (when) => graphs.forEach((graph) => graph.stopNoise(when)),
+    dispose: () => graphs.forEach((graph) => graph.dispose()),
   };
 }

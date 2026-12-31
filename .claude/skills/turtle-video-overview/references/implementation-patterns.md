@@ -6167,3 +6167,23 @@ export 終了（成功/失敗/中断）
   - 試聴は元の素材の音を使う。「背景音の除去」・再生速度・フェードは反映しない。
   - `getAuditionSource` は押したときに呼ぶ関数で渡す（再生位置が動くたびに描画し直さない）。
 - **確認（2026-12-31・Windows の Edge headless、開発版と本番ビルド）**: 試聴中に選び替えると同じ所から鳴り直し、声の高さが変わる（元 147Hz → ロボット 120Hz、低い声 93Hz、高い声 240Hz）。止めると AudioContext が閉じ、プレビューを再生すると試聴は無効になる。390px 幅と 1280px 幅で、はみ出しなし。Android 実機は未確認。
+
+### 13-371. 音声エフェクトを分類ごとに重ねる・アニメ声（抑揚を広げる）
+
+- **ファイル**: `src/types/index.ts`（`AudioEffectLayer` / `AudioEffectSettings`）, `src/utils/audioEffects.ts`, `src/utils/audioEffectGraph.ts`, `src/utils/audioEffectLoudness.ts`（新規。音量合わせの表）, `src/utils/audioEffectLiveChain.ts`, `src/utils/voiceChangerDsp.ts`, `src/utils/voiceChanger.ts`, `src/components/common/AudioEffectField.tsx`, 書き出し・先読み・試聴・保存, テスト `audioEffects` / `audioEffectGraph` / `audioEffect.ui` / `voiceChanger` / `projectStoreSave`
+- **対象 flavor**: standard のみ（13-365 と同じ）。
+- **データ**: `{ layers: [{ preset, strength, noise }] }`。空の配列は「このカードには掛けない」（以前の `none`）、`undefined` は未設定（一括に従う）。並べ替えと「1 分類 1 つ」は `sortLayers` が保証するので、`layers` を直接組み立てず `createAudioEffectSettings` / `replaceAudioEffectLayer` を使う。以前の形式は `normalizeAudioEffectSettings` が変換する。
+- **音**: 1 種類ぶんのグラフ（`createLayerGraph`）を直列でつなぐだけ。作り直しの要否は `getAudioEffectGraphKey`（音が変わる段の種類の並び）で見る。
+- **音量**: 種類ごとの表だけだと、重ねたときに -13〜+7dB ずれた（無線機＋隣の部屋など。前の段で削った音域を次の段が当てにしているため）。隣り合う組の差を実測して `PAIR_MAKEUP_DB` に持つ。種類の音を変えたら、`LOUDNESS_MAKEUP_DB` → `PAIR_MAKEUP_DB` の順に測り直す。
+- **アニメ声**: 高さを上げるだけでは「高い声」「子どもの声」と区別が付かない。話す人の声の中心の高さを追いかけ（4 秒の平均）、そこからの上下を 1.6〜1.8 倍に広げる。中心の高さと口の細さは目標値へ寄せるので、男声でも女声でも同じ声に近づく。
+- **注意**:
+  - 抑揚は前後 ±4 hop（20ms）でならしてから広げる。1 周期ごとの揺れまで広げると声が震える。周期の読み違いを広げないよう、約 1 オクターブで頭打ちにする。
+  - 書き出しは、先に中心の高さを調べて `setCenterHz` で渡す（出だしから狙いの高さになる）。プレビューは再生しながら追いかけるので、最初の 1 音だけ少し違うことがある。
+  - Worklet のパラメーターは `NEUTRAL_VOICE_PARAMS` のキーから作る。増やすときはここへ足せば両方に届く。
+  - 高さの倍率の下限（`PITCH_RATIO_RANGE.min`）を 0.35 にすると、高い声をロボットの 120Hz まで下げきれず、一本調子が崩れた。0.2 にしてある。
+  - 声の処理を使えない環境では、声の段だけを素通しにして、機器や場所は掛ける。
+- **確認（2026-12-31・Windows の Edge headless、日本語の読み上げ 男声 1・女声 2）**:
+  - アニメ女性は元の声によらず 364〜372Hz、抑揚の幅は 7.6〜8.4 半音 → 11.5〜13.3 半音。処理の重さはリアルタイムの約 4%。
+  - 148 通りの組み合わせで、体感音量のずれが 3dB を超えるのは 7 通り（すべて 3 つ重ね。最大 -7.9dB）。
+  - 3 つ重ね（高い声＋拡声器＋スタジアム）と 2 つ重ね（アニメ女性＋ラジオ）で、書き出しとプレビューのグラフの帯域比の差は 0.2dB 以内、映像とのずれは 15ms 以内。
+  - 未確認: 人の耳での聞こえ方、Android 実機（重ねたときの負荷を含む）、実際に録音した声、2 人以上が話す素材。

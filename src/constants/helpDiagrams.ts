@@ -143,8 +143,8 @@ export const HELP_DIAGRAMS: Record<HelpDiagramId, HelpDiagramDefinition> = {
   },
   audio_effects_guide: {
     src: audioEffectsGuideSvg,
-    alt: '図解：音声エフェクトの4分類（声を変える・機器ごし・場所の響き・音質）と試聴・強さ70%目安・環境音の調整',
-    caption: '音声エフェクト 4 分類と調整のコツ',
+    alt: '図解：音声エフェクトの4分類（声を変える・機器ごし・場所の響き・音質）は1つずつ選んで重ねられる。試聴・強さ70%目安・環境音の調整',
+    caption: '音声エフェクトは 4 つの分類を重ねられる',
   },
   clips_color_match_neighbor: {
     src: clipsColorMatchNeighborSvg,

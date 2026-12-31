@@ -6,7 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioEffectSettings } from '../types';
 import { AUDIO_EFFECT_PRESETS, createAudioEffectSettings, getAudioEffectTailSec } from '../utils/audioEffects';
-import { createAudioEffectGraph } from '../utils/audioEffectGraph';
+import { NEUTRAL_VOICE_PARAMS } from '../utils/voiceChangerDsp';
+import { createAudioEffectGraph, getAudioEffectGraphKey } from '../utils/audioEffectGraph';
+import { resolveMakeupDb } from '../utils/audioEffectLoudness';
 import { buildNoiseData, buildReverbChannel, type ReverbId } from '../utils/audioEffectWaves';
 import { releaseLiveAudioEffect, syncLiveAudioEffect } from '../utils/audioEffectLiveChain';
 import { connectExportAudioSource } from '../flavors/standard/export/exportAudioEffects';
@@ -70,7 +72,7 @@ class FakeContext {
 /** 偽の AudioWorkletNode（作られたノードを ctx に記録する） */
 class FakeWorkletNode extends FakeNode {
   readonly port = { postMessage: vi.fn() };
-  readonly parameters = new Map(['pitch', 'formant', 'monotone'].map((name) => [name, {
+  readonly parameters = new Map(Object.keys(NEUTRAL_VOICE_PARAMS).map((name) => [name, {
     value: 1, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn(),
   }]));
   constructor(ctx: FakeContext) {
@@ -94,8 +96,7 @@ function reaches(from: unknown, to: unknown, seen = new Set<unknown>()): boolean
 describe('エフェクトのグラフ', () => {
   it.each(AUDIO_EFFECT_PRESETS.map((preset) => preset.id))('%s: 入力から出力まで音が通り、片付けるとノードが止まる', (id) => {
     const ctx = new FakeContext();
-    const settings = createAudioEffectSettings(id) as AudioEffectSettings & { preset: typeof id };
-    const graph = createAudioEffectGraph(asContext(ctx), settings);
+    const graph = createAudioEffectGraph(asContext(ctx), createAudioEffectSettings(id));
     expect(reaches(graph.input, graph.output)).toBe(true);
 
     const hasNoise = Boolean(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === id)?.noiseLabel);
@@ -111,6 +112,41 @@ describe('エフェクトのグラフ', () => {
       expect((node as unknown as FakeWorkletNode).port.postMessage).toHaveBeenCalledTimes(1);
     });
     expect(reaches(graph.input, graph.output)).toBe(false);
+  });
+});
+
+describe('重ねたとき', () => {
+  it('声 → 機器 → 場所の順に 1 本でつながり、機器の雑音も場所の響きを通る', () => {
+    const ctx = new FakeContext();
+    const graph = createAudioEffectGraph(asContext(ctx), createAudioEffectSettings('stadium', 'radio', 'voiceHigh'));
+    graph.startNoise(0);
+    const [reverb] = ctx.of('convolver');
+    const [radioNoise, crowd] = ctx.of('source');
+    expect(reaches(graph.input, reverb)).toBe(true);
+    expect(reaches(radioNoise, reverb)).toBe(true);
+    // 観客のざわめきは、場所の側で鳴る（響きをもう一度は通さない）
+    expect(reaches(crowd, reverb)).toBe(false);
+    expect(reaches(crowd, graph.output)).toBe(true);
+    graph.dispose();
+    expect(reaches(graph.input, graph.output)).toBe(false);
+    expect(ctx.of('source').every((node) => node.stopped.length === 1)).toBe(true);
+  });
+
+  it('音が変わらない段（強さ 0 で環境音なし）は作らない', () => {
+    const [phoneLayer] = createAudioEffectSettings('phone').layers;
+    const settings = { layers: [phoneLayer, { preset: 'hall', strength: 0, noise: 0.4 }] } as const;
+    expect(getAudioEffectGraphKey(settings)).toBe('phone');
+    const ctx = new FakeContext();
+    createAudioEffectGraph(asContext(ctx), settings);
+    expect(ctx.of('convolver')).toHaveLength(0);
+  });
+
+  it('音量の補正は、前の段との組み合わせでも変わる', () => {
+    const [transceiver, wall] = createAudioEffectSettings('transceiver', 'nextRoom').layers;
+    const alone = resolveMakeupDb(wall, null);
+    expect(resolveMakeupDb(wall, transceiver)).toBeGreaterThan(alone + 3);
+    expect(resolveMakeupDb(wall, { ...transceiver, strength: 0 })).toBeCloseTo(alone, 6);
+    expect(resolveMakeupDb({ ...wall, strength: 0 }, transceiver)).toBeCloseTo(0, 6);
   });
 });
 
@@ -197,7 +233,7 @@ describe('プレビューへの差し込み', () => {
   it('エフェクトを使わない音源は、配線もノードも変えない', () => {
     const { ctx, source, gain, sync } = setup(false);
     sync(null);
-    sync(createAudioEffectSettings('none'));
+    sync(createAudioEffectSettings());
     expect([...source.outputs]).toEqual([gain]);
     expect(ctx.nodes).toHaveLength(0);
   });
@@ -273,6 +309,16 @@ describe('プレビューへの差し込み', () => {
     expect(ctx.of('worklet')).toHaveLength(1);
   });
 
+  it('ボイスチェンジャーを使えない環境でも、重ねた機器や場所の音は掛ける', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { ctx, sync, isDirect } = setup(false);
+    sync(createAudioEffectSettings('voiceHigh', 'stadium'));
+    expect(isDirect()).toBe(false);
+    expect(ctx.of('worklet')).toHaveLength(0);
+    expect(ctx.of('convolver')).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it('ボイスチェンジャーを使えない環境でも、元の音で再生を続ける', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sync, isDirect } = setup(false);
@@ -288,7 +334,7 @@ describe('プレビューへの差し込み', () => {
     const settings = createAudioEffectSettings('hall');
     sync(settings);
     const count = ctx.nodes.length;
-    sync({ ...settings, strength: 0.3 });
+    sync({ layers: settings.layers.map((layer) => ({ ...layer, strength: 0.3 })) });
     expect(ctx.nodes).toHaveLength(count);
     sync(createAudioEffectSettings('bath'));
     expect(ctx.nodes.length).toBeGreaterThan(count);

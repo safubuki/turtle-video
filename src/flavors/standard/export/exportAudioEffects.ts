@@ -7,8 +7,8 @@
  */
 import type { AudioEffectSettings } from '../../../types';
 import { createAudioEffectGraph } from '../../../utils/audioEffectGraph';
-import { getAudioEffectTailSec, isAudibleAudioEffect } from '../../../utils/audioEffects';
-import { changeVoiceInBuffer, resolveVoiceChangerRatios } from '../../../utils/voiceChanger';
+import { findAudioEffectLayer, getAudioEffectTailSec, isAudibleAudioEffect } from '../../../utils/audioEffects';
+import { changeVoiceInBuffer, resolveVoiceChangerParams } from '../../../utils/voiceChanger';
 
 /** 響きを残さないときも、切れ目がプツッと鳴らない長さで閉じる */
 const RELEASE_SEC = 0.03;
@@ -25,11 +25,10 @@ export async function applyExportVoiceChanger(
   range: { startSec: number; durationSec: number },
   signal: AbortSignal,
 ): Promise<AudioBuffer> {
-  const ratios = isAudibleAudioEffect(settings)
-    ? resolveVoiceChangerRatios(settings.preset, settings.strength)
-    : null;
-  if (!ratios) return buffer;
-  return changeVoiceInBuffer(buffer, ratios, range, {
+  const voice = findAudioEffectLayer(settings, 'voice');
+  const params = voice && voice.strength > 0 ? resolveVoiceChangerParams(voice.preset, voice.strength) : null;
+  if (!params) return buffer;
+  return changeVoiceInBuffer(buffer, params, range, {
     createBuffer: (channels, length, sampleRate) => ctx.createBuffer(channels, length, sampleRate),
     signal,
   });

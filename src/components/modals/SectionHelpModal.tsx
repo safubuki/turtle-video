@@ -2301,16 +2301,17 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex flex-wrap gap-1">
-                {['声を変える', '機器ごし', '場所の響き', '音質'].map((tab, i) => (
+                {[['声を変える', '高い声'], ['機器ごし', '拡声器'], ['場所の響き', 'スタジアム'], ['音質', 'なし']].map(([tab, picked], i) => (
                   <span
                     key={tab}
-                    className={`rounded border px-2 py-0.5 whitespace-nowrap ${
+                    className={`inline-flex flex-col items-center rounded border px-2 py-0.5 whitespace-nowrap leading-tight ${
                       i === 1
-                        ? 'border-indigo-400 bg-indigo-500/20 text-indigo-100 font-semibold'
+                        ? 'border-gray-500 bg-gray-600 text-white font-semibold'
                         : 'border-gray-700 bg-gray-800 text-gray-300'
                     }`}
                   >
                     {tab}
+                    <span className={picked === 'なし' ? 'text-gray-500' : 'font-semibold text-sky-300'}>{picked}</span>
                   </span>
                 ))}
               </div>
@@ -2319,7 +2320,7 @@ const SectionHelpModal: React.FC<SectionHelpModalProps> = ({
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-gray-300 border-t border-gray-800 pt-1.5">
-              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5">効果の強さ: 70%</span>
+              <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5">「拡声器」の強さ: 70%</span>
               <span className="rounded border border-gray-700 bg-gray-800 px-2 py-0.5">雑音・環境音: 0〜100%</span>
             </div>
           </div>

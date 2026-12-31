@@ -8,19 +8,21 @@
  * 音を作る処理は `audioEffectGraph.ts`（Web Audio の標準ノードだけ。AI・通信・外部ライブラリは使わない）。
  * ここには DOM / Web Audio に触れない純粋な処理だけを置く。
  *
+ * 重ね方: 4 つの分類から 1 つずつ選べる（高い声＋拡声器＋スタジアム など）。同じ分類からは 1 つだけ。
+ * 音は AUDIO_EFFECT_GROUPS の順に通す（人が話す → 機器を通る → 場所に響く → 仕上げ）。
+ *
  * どのエフェクトが掛かるか（キャプションの個別設定と同じ考え方）:
- * - カードで選んだもの（`audioEffect`）が最優先。`none` は「一括設定が ON でも、このカードには掛けない」。
+ * - カードで選んだもの（`audioEffect`）が最優先。空の `layers` は「一括設定が ON でも、このカードには掛けない」。
  * - カードが未設定（undefined）なら一括設定に従う。一括設定が OFF・未選択なら何も掛けない。
  */
-import type { AudioEffectPresetId, AudioEffectSettings, BulkAudioEffect, MediaItem } from '../types';
+import type { AudioEffectLayer, AudioEffectPresetId, AudioEffectSettings, BulkAudioEffect, MediaItem } from '../types';
 import { resolveSplitCompareRoles } from './splitCompare';
 import { getTimelineOverlapToNext } from './transitionTimeline';
 
-export type ActiveAudioEffectPresetId = Exclude<AudioEffectPresetId, 'none'>;
 export type AudioEffectGroupId = 'voice' | 'device' | 'space' | 'tone';
 
 export interface AudioEffectPreset {
-  id: ActiveAudioEffectPresetId;
+  id: AudioEffectPresetId;
   group: AudioEffectGroupId;
   label: string;
   /** タイルや、閉じた見出しの右に出す短い名前（6 文字まで） */
@@ -32,7 +34,7 @@ export interface AudioEffectPreset {
   tailSec: number;
 }
 
-/** 選ぶ画面の分類。1 つの分類は 6 種類まで（タイル 3 列 × 2 段に収める） */
+/** 選ぶ画面の分類と、音の通る順。1 つの分類は 8 種類まで（「なし」と合わせてタイル 3 列 × 3 段に収める） */
 export const AUDIO_EFFECT_GROUPS: readonly { id: AudioEffectGroupId; label: string }[] = [
   { id: 'voice', label: '声を変える' },
   { id: 'device', label: '機器ごし' },
@@ -62,7 +64,23 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: '子どもの声',
     shortLabel: '子どもの声',
-    description: 'ぐっと高く細くした、小さな子どもやアニメのキャラクターのような声です。',
+    description: '口やのどの小さい、あどけない子どものような声です。元の声が男性でも女性でも使えます。',
+    tailSec: 0,
+  },
+  {
+    id: 'voiceAnimeGirl',
+    group: 'voice',
+    label: 'アニメ声（女性キャラ）',
+    shortLabel: 'アニメ女性',
+    description: '抑揚が大きく、明るく張りのある、アニメの女の子のような声です。元の声が男性でも女性でも使えます。',
+    tailSec: 0,
+  },
+  {
+    id: 'voiceAnimeBoy',
+    group: 'voice',
+    label: 'アニメ声（男性キャラ）',
+    shortLabel: 'アニメ男性',
+    description: '抑揚が大きく、少し鼻にかかった、コミカルな男性キャラクターのような声です。',
     tailSec: 0,
   },
   {
@@ -76,8 +94,8 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
   {
     id: 'voiceHidden',
     group: 'voice',
-    label: '別人の声（インタビュー風）',
-    shortLabel: '別人の声',
+    label: 'インタビュー声（匿名風）',
+    shortLabel: 'インタビュー',
     description: '高さも響きも一緒に下げた、テレビの匿名インタビューのような太い声です。',
     tailSec: 0,
   },
@@ -231,23 +249,68 @@ export function findAudioEffectPreset(id: string | null | undefined): AudioEffec
   return id ? PRESET_BY_ID.get(id) ?? null : null;
 }
 
-export function createAudioEffectSettings(preset: AudioEffectPresetId): AudioEffectSettings {
+export function createAudioEffectLayer(preset: AudioEffectPresetId): AudioEffectLayer {
   return { preset, strength: AUDIO_EFFECT_STRENGTH_DEFAULT, noise: AUDIO_EFFECT_NOISE_DEFAULT };
 }
 
-/**
- * 保存データなど外から来た値を整える。知らないエフェクト（新しい版で作ったデータなど）は
- * 未設定として扱い、元の音で鳴らす。
- */
-export function normalizeAudioEffectSettings(value: unknown): AudioEffectSettings | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const candidate = value as Partial<AudioEffectSettings>;
-  if (candidate.preset !== 'none' && !findAudioEffectPreset(candidate.preset)) return undefined;
+/** 初期の強さで重ねた設定。引数が無ければ「このカードには掛けない」 */
+export function createAudioEffectSettings(...presets: AudioEffectPresetId[]): AudioEffectSettings {
+  return sortLayers(presets.map(createAudioEffectLayer));
+}
+
+const getGroupOrder = (preset: AudioEffectPresetId) => (
+  AUDIO_EFFECT_GROUPS.findIndex((group) => group.id === findAudioEffectPreset(preset)?.group)
+);
+
+/** 分類ごとに 1 つへ絞り（先にあるものを残す）、音の通る順に並べる */
+function sortLayers(layers: readonly AudioEffectLayer[]): AudioEffectSettings {
+  const byOrder = new Map<number, AudioEffectLayer>();
+  for (const layer of layers) {
+    const order = getGroupOrder(layer.preset);
+    if (!byOrder.has(order)) byOrder.set(order, layer);
+  }
+  return { layers: [...byOrder.entries()].sort(([a], [b]) => a - b).map(([, layer]) => layer) };
+}
+
+export function findAudioEffectLayer(
+  settings: AudioEffectSettings | null | undefined,
+  group: AudioEffectGroupId,
+): AudioEffectLayer | null {
+  return settings?.layers.find((layer) => findAudioEffectPreset(layer.preset)?.group === group) ?? null;
+}
+
+/** 1 つの分類だけを入れ替えた設定（layer が null ならその分類を外す） */
+export function replaceAudioEffectLayer(
+  settings: AudioEffectSettings | null | undefined,
+  group: AudioEffectGroupId,
+  layer: AudioEffectLayer | null,
+): AudioEffectSettings {
+  const others = (settings?.layers ?? []).filter((item) => findAudioEffectPreset(item.preset)?.group !== group);
+  return sortLayers(layer ? [...others, layer] : others);
+}
+
+function normalizeLayer(value: unknown): AudioEffectLayer | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as Partial<AudioEffectLayer>;
+  if (!findAudioEffectPreset(candidate.preset)) return null;
   return {
     preset: candidate.preset as AudioEffectPresetId,
     strength: clampRatio(candidate.strength, AUDIO_EFFECT_STRENGTH_DEFAULT),
     noise: clampRatio(candidate.noise, AUDIO_EFFECT_NOISE_DEFAULT),
   };
+}
+
+/**
+ * 保存データなど外から来た値を整える。1 種類だけを直接持つ以前の形式（`{ preset, strength, noise }`）も読む。
+ * 知らないエフェクト（新しい版で作ったデータなど）は除き、1 つも残らなければ未設定として元の音で鳴らす。
+ */
+export function normalizeAudioEffectSettings(value: unknown): AudioEffectSettings | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const candidate = value as { layers?: unknown; preset?: unknown };
+  if (!Array.isArray(candidate.layers) && candidate.preset === 'none') return { layers: [] };
+  const source: unknown[] = Array.isArray(candidate.layers) ? candidate.layers : [value];
+  const layers = source.map(normalizeLayer).filter((layer) => layer !== null);
+  return layers.length > 0 || source.length === 0 ? sortLayers(layers) : undefined;
 }
 
 export function normalizeBulkAudioEffect(value: unknown): BulkAudioEffect {
@@ -256,7 +319,7 @@ export function normalizeBulkAudioEffect(value: unknown): BulkAudioEffect {
   const effect = normalizeAudioEffectSettings(candidate.effect);
   return {
     enabled: Boolean(candidate.enabled),
-    ...(effect && effect.preset !== 'none' ? { effect } : {}),
+    ...(effect && effect.layers.length > 0 ? { effect } : {}),
   };
 }
 
@@ -264,13 +327,26 @@ export function isDefaultBulkAudioEffect(bulk: BulkAudioEffect): boolean {
   return !bulk.enabled && !bulk.effect;
 }
 
-/** 音が変わる設定か（`none`・強さ 0 で環境音も無いものは、何も掛けない） */
+/** 音が変わる設定か（強さ 0 で環境音も無いものは、何も掛けない） */
+export function isAudibleAudioEffectLayer(layer: AudioEffectLayer): boolean {
+  return layer.strength > 0 || (layer.noise > 0 && Boolean(findAudioEffectPreset(layer.preset)?.noiseLabel));
+}
+
 export function isAudibleAudioEffect(
   settings: AudioEffectSettings | null | undefined,
-): settings is AudioEffectSettings & { preset: ActiveAudioEffectPresetId } {
-  const preset = findAudioEffectPreset(settings?.preset);
-  if (!settings || !preset) return false;
-  return settings.strength > 0 || (Boolean(preset.noiseLabel) && settings.noise > 0);
+): settings is AudioEffectSettings {
+  return Boolean(settings?.layers.some(isAudibleAudioEffectLayer));
+}
+
+/** 重ねているエフェクトの名前（「高い声＋拡声器＋スタジアム」）。maxLength を超えるなら「高い声＋ほか2」とする */
+export function describeAudioEffect(
+  settings: AudioEffectSettings | null | undefined,
+  maxLength = Infinity,
+): string | null {
+  const names = (settings?.layers ?? []).map((layer) => findAudioEffectPreset(layer.preset)?.shortLabel ?? '');
+  if (names.length === 0) return null;
+  const joined = names.join('＋');
+  return joined.length <= maxLength ? joined : `${names[0]}＋ほか${names.length - 1}`;
 }
 
 /** 一括設定で今掛けているエフェクト（OFF・未選択なら null） */
@@ -290,9 +366,16 @@ export function resolveAudioEffect(
   return resolveBulkAudioEffect(bulk);
 }
 
+/** 重ねても、余韻はこの長さまでにする（次の場面へ長くかぶらないように） */
+const MAX_TAIL_SEC = 3;
+
+/** 音が終わったあとの余韻。機器の余韻が場所に響いて続くので、重ねた分を足す */
 export function getAudioEffectTailSec(settings: AudioEffectSettings | null | undefined): number {
-  if (!settings || settings.strength <= 0) return 0;
-  return findAudioEffectPreset(settings.preset)?.tailSec ?? 0;
+  const total = (settings?.layers ?? []).reduce(
+    (sum, layer) => sum + (layer.strength > 0 ? findAudioEffectPreset(layer.preset)?.tailSec ?? 0 : 0),
+    0,
+  );
+  return Math.min(MAX_TAIL_SEC, total);
 }
 
 /**
@@ -324,7 +407,8 @@ export function canVideoClipRingOut(items: readonly MediaItem[], index: number):
 
 /** 変更検知（自動保存・プレビューキャッシュ）用のキー。未設定は空文字 */
 export function buildAudioEffectKey(settings: AudioEffectSettings | null | undefined): string {
-  return settings ? `${settings.preset}@${settings.strength}/${settings.noise}` : '';
+  if (!settings) return '';
+  return settings.layers.map((layer) => `${layer.preset}@${layer.strength}/${layer.noise}`).join('+') || 'none';
 }
 
 export function buildBulkAudioEffectKey(bulk: BulkAudioEffect): string {
