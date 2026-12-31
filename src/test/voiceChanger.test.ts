@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAudioEffectSettings } from '../utils/audioEffects';
 import { changeVoiceInBuffer, isVoiceChangerPreset, resolveVoiceChangerRatios } from '../utils/voiceChanger';
-import { VoiceChangerDsp } from '../utils/voiceChangerDsp';
+import { VOICE_CHANGER_MONOTONE_HZ, VoiceChangerDsp } from '../utils/voiceChangerDsp';
 import { applyExportVoiceChanger } from '../flavors/standard/export/exportAudioEffects';
 
 const SAMPLE_RATE = 24000;
@@ -70,14 +70,14 @@ function strongestHarmonic(data: Float32Array, f0: number): number {
   return bestHz;
 }
 
-function run(data: Float32Array, pitch: number, formant: number): Float32Array {
+function run(data: Float32Array, pitch: number, formant: number, monotone = 0): Float32Array {
   const dsp = new VoiceChangerDsp(SAMPLE_RATE, 1);
   const input = new Float32Array(data.length + dsp.latencySamples);
   input.set(data);
   const output = new Float32Array(input.length);
   for (let i = 0; i < input.length; i += 128) {
     const count = Math.min(128, input.length - i);
-    dsp.process([input.subarray(i, i + count)], [output.subarray(i, i + count)], count, pitch, formant);
+    dsp.process([input.subarray(i, i + count)], [output.subarray(i, i + count)], count, pitch, formant, monotone);
   }
   return output.slice(dsp.latencySamples);
 }
@@ -108,6 +108,33 @@ describe('声の処理', () => {
     expect(Math.abs(strongestHarmonic(thinner, 120) - 1680)).toBeLessThanOrEqual(180);
   });
 
+  it('一本調子にすると、元の声の高さに関係なく同じ高さになる（ロボット）', () => {
+    for (const f0 of [100, 150, 220]) {
+      expect(detectF0(run(createVoice(f0, 1200), 1, 1, 1)) / VOICE_CHANGER_MONOTONE_HZ).toBeCloseTo(1, 1);
+    }
+  });
+
+  it('息の音に、一定の間隔のうなりを付けない（サ行が「ジー」と濁るのを防ぐ）', () => {
+    let seed = 7;
+    let previous = 0;
+    // 高い音だけの雑音（サ行に近い音）
+    const hiss = Float32Array.from({ length: SAMPLE_RATE }, () => {
+      seed = (seed * 16807) % 2147483647;
+      const white = (seed / 1073741824 - 1) * 0.2;
+      const value = white - previous;
+      previous = white;
+      return value;
+    });
+    const envelopePeak = (data: Float32Array) => {
+      const envelope = data.map(Math.abs);
+      const mean = envelope.reduce((sum, value) => sum + value, 0) / envelope.length;
+      let peak = 0;
+      for (let hz = 120; hz <= 260; hz += 4) peak = Math.max(peak, magnitude(envelope, hz) / mean);
+      return peak;
+    };
+    expect(envelopePeak(run(hiss, 0.7, 0.8))).toBeLessThan(envelopePeak(hiss) + 0.03);
+  });
+
   it('無音は無音のまま、雑音や急な大きい音でも壊れた値を出さない', () => {
     expect(run(new Float32Array(SAMPLE_RATE / 2), 1.5, 1.2).every((value) => value === 0)).toBe(true);
     let seed = 1;
@@ -123,7 +150,7 @@ describe('声の処理', () => {
 
 describe('種類と強さ', () => {
   it('強さ 0 は元の声、強いほど元の声から離れる', () => {
-    expect(resolveVoiceChangerRatios('voiceLow', 0)).toEqual({ pitch: 1, formant: 1 });
+    expect(resolveVoiceChangerRatios('voiceLow', 0)).toEqual({ pitch: 1, formant: 1, monotone: 0 });
     const half = resolveVoiceChangerRatios('voiceLow', 0.5)!;
     const full = resolveVoiceChangerRatios('voiceLow', 1)!;
     expect(full.pitch).toBeLessThan(half.pitch);
@@ -136,8 +163,22 @@ describe('種類と強さ', () => {
 
   it('声を変えない種類では使わない', () => {
     expect(resolveVoiceChangerRatios('radio', 1)).toBeNull();
-    expect(isVoiceChangerPreset('robot')).toBe(false);
+    expect(isVoiceChangerPreset('stadium')).toBe(false);
     expect(isVoiceChangerPreset('voiceChild')).toBe(true);
+  });
+
+  it('初期の強さ 70% で、実際の男女差（高さ約 1.6〜1.7 倍・太さ約 15%）になる', () => {
+    const low = resolveVoiceChangerRatios('voiceLow', 0.7)!;
+    const high = resolveVoiceChangerRatios('voiceHigh', 0.7)!;
+    expect(high.pitch).toBeCloseTo(1.63, 1);
+    expect(high.formant).toBeCloseTo(1.17, 2);
+    expect(low.pitch).toBeCloseTo(1 / 1.63, 1);
+    expect(low.formant).toBeCloseTo(0.86, 2);
+  });
+
+  it('ロボットは、初期の強さで完全に一本調子になる', () => {
+    expect(resolveVoiceChangerRatios('robot', 0)).toEqual({ pitch: 1, formant: 1, monotone: 0 });
+    expect(resolveVoiceChangerRatios('robot', 0.7)?.monotone).toBe(1);
   });
 });
 
@@ -150,7 +191,7 @@ describe('書き出し用の一括処理', () => {
     source.getChannelData(1).set(voice, SAMPLE_RATE * 0.6);
     const original = source.getChannelData(0).slice();
 
-    const result = await changeVoiceInBuffer(source, { pitch: 1.5, formant: 1.2 }, { startSec: 0.5, durationSec: 0.8 }, { createBuffer });
+    const result = await changeVoiceInBuffer(source, { pitch: 1.5, formant: 1.2, monotone: 0 }, { startSec: 0.5, durationSec: 0.8 }, { createBuffer });
     const data = result.getChannelData(0);
     expect(result.length).toBe(source.length);
     const onset = data.findIndex((value) => Math.abs(value) > 0.02);

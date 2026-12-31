@@ -23,20 +23,21 @@ export interface AudioEffectPreset {
   id: ActiveAudioEffectPresetId;
   group: AudioEffectGroupId;
   label: string;
-  /** 閉じた見出しの右などに出す短い名前 */
+  /** タイルや、閉じた見出しの右に出す短い名前（6 文字まで） */
   shortLabel: string;
   description: string;
-  /** 重ねられる環境音の名前（「雑音」「泡の音」など）。無いエフェクトは undefined */
+  /** 重ねられる環境音の名前（「雑音」「水滴の音」など）。無いエフェクトは undefined */
   noiseLabel?: string;
   /** 音が終わったあとも響きを残す秒数。響かないエフェクトは 0 */
   tailSec: number;
 }
 
+/** 選ぶ画面の分類。1 つの分類は 6 種類まで（タイル 3 列 × 2 段に収める） */
 export const AUDIO_EFFECT_GROUPS: readonly { id: AudioEffectGroupId; label: string }[] = [
-  { id: 'voice', label: '声を変える（ボイスチェンジャー）' },
-  { id: 'device', label: '機器ごしの音' },
+  { id: 'voice', label: '声を変える' },
+  { id: 'device', label: '機器ごし' },
   { id: 'space', label: '場所の響き' },
-  { id: 'tone', label: '音質を整える' },
+  { id: 'tone', label: '音質' },
 ];
 
 export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
@@ -45,7 +46,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: '低い声（男性風）',
     shortLabel: '低い声',
-    description: '声を低く太くします。女性の声は男性風に、男性の声はさらに重い声になります。',
+    description: '低く太い声にします。女性の声は男性風に、男性の声はさらに重い声になります。',
     tailSec: 0,
   },
   {
@@ -53,7 +54,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: '高い声（女性風）',
     shortLabel: '高い声',
-    description: '声を高く細くします。男性の声は女性風に、女性の声はさらに高い声になります。',
+    description: '高く細い声にします。男性の声は女性風に、女性の声はさらに高い声になります。',
     tailSec: 0,
   },
   {
@@ -61,7 +62,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: '子どもの声',
     shortLabel: '子どもの声',
-    description: '声をぐっと高く細くした、小さな子どもやアニメのキャラクターのような声です。',
+    description: 'ぐっと高く細くした、小さな子どもやアニメのキャラクターのような声です。',
     tailSec: 0,
   },
   {
@@ -69,7 +70,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: 'ヘリウムの声',
     shortLabel: 'ヘリウム',
-    description: '話す高さはあまり変えずに響きだけを細くした、ヘリウムガスを吸ったような声です。',
+    description: '話す高さはほぼそのままで響きだけが細くなる、ヘリウムガスを吸ったような声です。',
     tailSec: 0,
   },
   {
@@ -77,7 +78,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: '別人の声（インタビュー風）',
     shortLabel: '別人の声',
-    description: '低くこもらせた、テレビの匿名インタビューのような声です。',
+    description: '高さも響きも一緒に下げた、テレビの匿名インタビューのような太い声です。',
     tailSec: 0,
   },
   {
@@ -85,15 +86,15 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'voice',
     label: 'ロボット',
     shortLabel: 'ロボット',
-    description: '金属っぽく震える、機械がしゃべっているような声です。',
-    tailSec: 0.1,
+    description: '抑揚のない一定の高さで話す、金属の筒を通したような機械の声です。',
+    tailSec: 0.2,
   },
   {
     id: 'radio',
     group: 'device',
     label: '昔のラジオ',
     shortLabel: 'ラジオ',
-    description: '高い音と低い音が削れ、ザーッという雑音が混じる古いラジオの音です。',
+    description: '木箱のラジオらしい丸い声です。雑音や電源のうなり、かすかな混信が混じります。',
     noiseLabel: '雑音',
     tailSec: 0,
   },
@@ -102,7 +103,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'device',
     label: '電話',
     shortLabel: '電話',
-    description: '声の真ん中の高さだけが残る、アナログ電話の受話器ごしの音です。',
+    description: '受話器ごしの、細くて近い声です。低い音と高い音がばっさり切れます。',
     noiseLabel: '回線の雑音',
     tailSec: 0,
   },
@@ -111,9 +112,9 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'device',
     label: '無線機（トランシーバー）',
     shortLabel: '無線機',
-    description: '電話よりさらに狭く、音がつぶれてザラザラした無線の音です。',
+    description: '音がつぶれた無線の声です。話し終えるたびに「ザッ」という音が入ります。',
     noiseLabel: '雑音',
-    tailSec: 0,
+    tailSec: 0.6,
   },
   {
     id: 'megaphone',
@@ -128,7 +129,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'device',
     label: '古いレコード',
     shortLabel: 'レコード',
-    description: '音がわずかに揺れ、プチプチという針の音が混じります。BGM にも合います。',
+    description: '蓄音機で聞く古い盤の音です。ラッパの響きと、1周ごとの「シャー、プツッ」が付きます。',
     noiseLabel: '針の音',
     tailSec: 0,
   },
@@ -137,7 +138,8 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'space',
     label: 'スタジアム',
     shortLabel: 'スタジアム',
-    description: '広い会場の場内放送のように、遅れて何度も跳ね返って響きます。',
+    description: '場内放送の太い声が、離れたスピーカーから次々に届きます。観客のざわめきも付きます。',
+    noiseLabel: '観客のざわめき',
     tailSec: 2.6,
   },
   {
@@ -145,7 +147,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'space',
     label: 'コンサートホール',
     shortLabel: 'ホール',
-    description: '大きなホールのように、なめらかで長い響きが付きます。',
+    description: '木の大ホールのような、なめらかで豊かな響きです。音楽にも合います。',
     tailSec: 2,
   },
   {
@@ -153,7 +155,8 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'space',
     label: 'お風呂',
     shortLabel: 'お風呂',
-    description: 'タイル張りの浴室のように、明るい響きがすぐ返ってきます。',
+    description: 'タイルに囲まれた狭い浴室の響きです。声がこもって鳴り、お湯の音も付きます。',
+    noiseLabel: 'お湯の音',
     tailSec: 1,
   },
   {
@@ -161,7 +164,8 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'space',
     label: '洞窟・トンネル',
     shortLabel: '洞窟',
-    description: '暗くこもった響きと、やまびこのような反響が長く残ります。',
+    description: '暗くて長い響きに、奥からのやまびこが返ります。水滴の音も付きます。',
+    noiseLabel: '水滴の音',
     tailSec: 3,
   },
   {
@@ -169,16 +173,16 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'space',
     label: '水中',
     shortLabel: '水中',
-    description: '高い音が消えてこもり、ゆらゆら揺れる水の中の音です。',
+    description: '高い音が消え、ゆらゆら揺れながら遠のく水の中の音です。泡の音も付きます。',
     noiseLabel: '泡の音',
-    tailSec: 0.5,
+    tailSec: 0,
   },
   {
     id: 'nextRoom',
     group: 'space',
     label: '隣の部屋（壁ごし）',
     shortLabel: '壁ごし',
-    description: '壁の向こうから聞こえてくるような、低くこもった音です。',
+    description: '壁の向こうの話し声のように、低い音だけが漏れて聞こえます。',
     tailSec: 0.4,
   },
   {
@@ -194,7 +198,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'tone',
     label: 'あたたかい',
     shortLabel: 'あたたかい',
-    description: '耳に刺さる高い音を抑え、低めの音をふくらませたやわらかい音です。',
+    description: '胸の響きをふくらませ、きつい高音を丸めた、やわらかく落ち着いた音です。',
     tailSec: 0,
   },
   {
@@ -202,7 +206,7 @@ export const AUDIO_EFFECT_PRESETS: readonly AudioEffectPreset[] = [
     group: 'tone',
     label: '重低音',
     shortLabel: '重低音',
-    description: '低い音を大きく持ち上げます。BGM の迫力を出したいときに向いています。',
+    description: '低い音を大きく持ち上げます。小さなスピーカーでも、BGMの低音に厚みが出ます。',
     tailSec: 0,
   },
 ];

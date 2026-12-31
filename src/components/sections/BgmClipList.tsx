@@ -22,12 +22,14 @@ import {
   resolveAudioClipSourceTimeAtTimelineTime,
   resolveBgmClipsEffectivePlayback,
   useAudioStore,
+  resolveNarrationSplitSourceTime,
 } from '../../stores/audioStore';
 import { formatNormalizeAdjustment } from '../../utils';
 import PresetFadeDurationField from '../common/PresetFadeDurationField';
 import NumericSliderField from '../common/NumericSliderField';
 import { CompactFieldHeader, CompactMuteToggle } from '../common/CompactField';
 import AudioEffectField from '../common/AudioEffectField';
+import { resolveAuditionRange } from '../../utils/audioEffectAudition';
 import { resolveBulkAudioEffect } from '../../utils/audioEffects';
 import {
   TIME_SLIDER_STEP_SEC,
@@ -394,16 +396,19 @@ const BgmClipList: React.FC<BgmClipListProps> = ({
             )}
 
             {/* 音声エフェクト（再生しながら聞き比べられるよう、プレビューは止めない） */}
-            <div className="rounded-lg bg-gray-800/50 px-2 py-1.5">
-              <AudioEffectField
-                target="BGM"
-                accent="purple"
-                effect={clip.audioEffect}
-                bulkEffect={bulkAudioEffect}
-                disabled={isLocked}
-                onChange={withContinuousEdit('update-bgm-clip-audio-effect', (effect: BgmClip['audioEffect']) => updateBgmClipAudioEffect(clip.id, effect))}
-              />
-            </div>
+            <AudioEffectField
+              target="BGM"
+              accent="purple"
+              effect={clip.audioEffect}
+              bulkEffect={bulkAudioEffect}
+              disabled={isLocked}
+              getAuditionSource={() => ({
+                url: clip.url,
+                ...resolveAuditionRange(resolveNarrationSplitSourceTime(clip, currentTime), clip.trimStart, clip.trimEnd),
+                volume: clip.volume * (clip.audioNormalizeGain ?? 1),
+              })}
+              onChange={withContinuousEdit('update-bgm-clip-audio-effect', (effect: BgmClip['audioEffect']) => updateBgmClipAudioEffect(clip.id, effect))}
+            />
 
             {/* トリミング */}
             <div className="rounded-lg border border-gray-700/70 bg-gray-900/30">

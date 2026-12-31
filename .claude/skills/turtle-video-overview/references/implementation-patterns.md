@@ -6062,6 +6062,8 @@ export 終了（成功/失敗/中断）
 
 ### 13-365. 音声エフェクト（ラジオ・電話・スタジアム・水中など。ボイスチェンジャーは 13-367）
 
+> 音の作り方と選ぶ画面は 13-369・13-370 で作り直した。配線・優先順位・余韻の考え方はこの節のまま。
+
 - **ファイル**: `src/utils/audioEffects.ts`（一覧・設定値・優先順位・余韻）, `src/utils/audioEffectGraph.ts`（音作り）, `src/utils/audioEffectLiveChain.ts`（プレビューへの差し込み）, `src/flavors/standard/audioEffectSelection.ts`, `src/flavors/standard/preview/previewAudioEffects.ts`, `src/flavors/standard/export/exportAudioEffects.ts`, `src/components/common/AudioEffectField.tsx`, 各カード・一括設定・ストア・保存, テスト `audioEffects` / `audioEffectGraph` / `audioEffect.ui`
 - **対象 flavor**: standard のみ（`supportsAudioEffects`）。グラフと差し込みは `src/utils` に置いた。
 - **設計**:
@@ -6092,6 +6094,8 @@ export 終了（成功/失敗/中断）
   - fps を調べられない素材（WebM など）は 60fps と決めつけない。
 
 ### 13-367. ボイスチェンジャー（低い声・高い声・子ども・ヘリウム・別人の声）
+
+> 目印の置き方・息の音・設定値は 13-369 で作り直した。Worklet と書き出しの組み込み方はこの節のまま。
 
 - **ファイル**: `src/utils/voiceChangerDsp.ts`（声の処理）, `src/utils/voiceChanger.ts`（種類ごとの高さ・太さ、書き出し用の一括処理）, `src/utils/voiceChanger.worklet.ts`（プレビュー用 AudioWorklet）, `src/utils/audioEffectGraph.ts`（`prepareAudioEffect` / `GraphKit.voice`）, `src/flavors/standard/preview/useVoiceChangerPreload.ts`, `src/flavors/standard/export/exportAudioEffects.ts`（`applyExportVoiceChanger`）, テスト `voiceChanger` / `audioEffectGraph`
 - **対象 flavor**: standard のみ（13-365 と同じ）。
@@ -6128,3 +6132,38 @@ export 終了（成功/失敗/中断）
   - 新しいモーダルを足すとき、z をトースト（450）より上げない。
   - 抑制中も `ReloadPromptInner` は残す（Service Worker の登録と、更新の実行を受け持つ）。描画だけを止める。
 - **確認（2026-12-30・Windows の Edge headless）**: 版を入れ替えて、更新なし・あり・読み込みに 11 秒かかる・通信断・開いた直後に押す、の 5 通りで結果が出ること、設定画面を開いている間に見つかっても案内が出ず、閉じると出ること、設定画面の「更新する」で新しい版に切り替わることを確かめた。Android・iPhone の実機は未確認。
+
+### 13-369. 音声エフェクトの音を、実際の音の仕組みに合わせて作り直す
+
+- **ファイル**: `src/utils/audioEffectWaves.ts`（新規。響き・環境音の波形）, `src/utils/audioEffectGraph.ts`, `src/utils/voiceChangerDsp.ts`, `src/utils/voiceChanger.ts`, `src/utils/voiceChanger.worklet.ts`, `src/utils/audioEffects.ts`, テスト `audioEffectGraph` / `voiceChanger` / `audioEffects`
+- **対象 flavor**: standard のみ。種類の ID と保存データは変えていない。
+- **問題（利用者の感想）**: ラジオ・電話・無線機、スタジアム・ホール・お風呂・洞窟がそれぞれ似ている。スタジアムは「エコーが強いだけ」。ボイスチェンジャーが雑音っぽい。拡声器は好評（音を変えない）。
+- **声の処理の原因と対策**:
+  - 子音・息を 6ms の等間隔で重ねていたため、166Hz のうなりが付いていた → 間隔をばらつかせ、声の部分とは別に作って切り替える。
+  - 目印を低い成分の山だけで決めていたため、位置が揺れて声がざらついていた → 1 つ前の周期と波形が一番よく重なる位置へ置く。隣り合う 2 つの粒を混ぜ、周期は前後 5 回の多数決で決める。
+  - ロボットはリング変調をやめ、`monotone`（一定の高さ）で作る。書き出しの前処理の対象にもなる（`isVoiceChangerPreset('robot')` が true）。
+- **響き**: 部屋の大きさから鏡像法で跳ね返りを並べ、密になったら雑音へつなぎ、5 つの帯域ごとに違う速さで弱める。
+- **注意**:
+  - **Web Audio の Biquad を数 Hz で使わない。** Edge で 1.3Hz のローパスは一定の入力に対して値が増え続けた（48kHz で 6.6 倍。5Hz で 1.14 倍、10Hz 以上は誤差 2% 以内）。ゆっくりした検出は `DelayNode` の組み合わせで作る（無線機の「ザッ」）。
+  - 帯域の境目がゆるいと、長く残る低い帯域の高音が漏れて、全体が同じ長さで響く。`BAND_EDGES_HZ` は 1 次を 3 段重ねる。
+  - 遅れて届く音（`arrivals`）を 1 点の強い成分で置かない。直接の声より強くなり、口の動きと 0.2 秒ずれて聞こえる。
+  - 環境音は、声と同じスピーカー（帯域）か同じ部屋の響き（`into`）を通す。通さないと、上から貼り付けた雑音に聞こえる。
+  - 音を変えたら `LOUDNESS_MAKEUP_DB` を測り直す（補正を外して -20 LUFS の男声 1・女声 2・音楽を通し、差を取る。音楽の重みは半分。重低音だけは音楽寄り）。
+- **確認（2026-12-31・Windows の Edge headless、日本語の読み上げ 男声 1・女声 2）**:
+  - 声: 周期のはっきりさ（HNR）は旧版より全種類で改善（+0.7〜3.2dB）。処理の重さはステレオでリアルタイムの 3〜4%（旧 2〜3%）。
+  - 似かた（1/3 オクターブ帯域の平均・強弱・無音部の大きさの差。大きいほど違う）: ラジオと電話 6.7 → 19、ラジオとレコード 6.9 → 13、スタジアムとホール 5.2 → 9.8、ホールと洞窟 7.1 → 7.5。
+  - 響くエフェクトでも、声の頭のずれは 25ms 以内。書き出しとプレビューのグラフの帯域比の差は 0.3dB 以内（ロボット・無線機・洞窟）。
+  - 未確認: 人の耳での聞こえ方、Android 実機、実際に録音した声（読み上げ音声だけで確認）。
+
+### 13-370. 音声エフェクトを、分類・タイル・試聴で選ぶ
+
+- **ファイル**: `src/components/common/AudioEffectField.tsx`, `src/utils/audioEffectAudition.ts`（新規）, `ClipItem` / `BgmClipList` / `NarrationSection` / `ClipAudioSettingsPanel`（`getAuditionSource` を渡す）, テスト `audioEffect.ui` / `audioEffectAudition`
+- **対象 flavor**: standard のみ（`supportsAudioEffects`）。
+- **問題**: 20 種類が 1 つのドロップダウンに並び、選びにくい。聞き比べるにはプレビューの再生が要る。
+- **対策**: AI ナレーションの話し方と同じボタンの並びにした。音を変える場面は限られるので、カードでは `SettingsAccordionHeader` で普段は閉じ、使っている種類の名前だけを見出しに出す。開くと 4 分類 × 最大 6 タイルがすぐ並ぶ（もう 1 段の開閉は作らない）。一括設定はチェックで現れる欄なので `isCollapsible={false}`。「試聴」はカードの音を専用の `<audio>` と AudioContext で鳴らし、プレビューと同じ `syncLiveAudioEffect` で掛ける。
+- **注意**:
+  - 1 分類は 6 つまで・タイルの名前は 6 文字まで（テストで固定）。分類を替えても下が動かないよう、空きのタイルも場所を取る。
+  - 試聴はプレビューの再生中・書き出し中は止めて無効にする（音が重なる）。欄やカードを閉じたときも止める（停止ボタンが見えなくなるため）。
+  - 試聴は元の素材の音を使う。「背景音の除去」・再生速度・フェードは反映しない。
+  - `getAuditionSource` は押したときに呼ぶ関数で渡す（再生位置が動くたびに描画し直さない）。
+- **確認（2026-12-31・Windows の Edge headless、開発版と本番ビルド）**: 試聴中に選び替えると同じ所から鳴り直し、声の高さが変わる（元 147Hz → ロボット 120Hz、低い声 93Hz、高い声 240Hz）。止めると AudioContext が閉じ、プレビューを再生すると試聴は無効になる。390px 幅と 1280px 幅で、はみ出しなし。Android 実機は未確認。

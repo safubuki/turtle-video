@@ -9,16 +9,25 @@
  * プレビュー（AudioContext）と書き出し（OfflineAudioContext）で同じグラフを使い、聞こえ方をそろえる。
  * 音量・フェードの GainNode の**手前**へ入れる前提で、
  *   入力 → エフェクト → 音量合わせ（makeup）→ リミッター → 出力
- *            環境音（雑音・泡の音）────────↗
+ *            環境音（雑音・ざわめき・水滴）──↗
  * とする。環境音も後段の音量・フェードに従うので、ミュートやフェードで一緒に消える。
  *
- * - 響き（インパルス応答）と環境音は乱数から計算で作る。種を固定してあり、毎回同じ音になる。
+ * - 響き（インパルス応答）と環境音は計算で作る（audioEffectWaves.ts）。種を固定してあり、毎回同じ音になる。
  * - makeup は、強さを変えても体感の音量がほぼ変わらないよう実測で決めた補正表（下の LOUDNESS_MAKEUP_DB）。
  * - Biquad の lowpass / highpass の Q は dB 指定（Web Audio の仕様）。
  */
 import type { AudioEffectSettings } from '../types';
-import type { ActiveAudioEffectPresetId } from './audioEffects';
+import { findAudioEffectPreset, type ActiveAudioEffectPresetId } from './audioEffects';
+import {
+  buildNoiseData,
+  buildReverbChannel,
+  getNoiseChannels,
+  RECORD_TURN_SEC,
+  type NoiseId,
+  type ReverbId,
+} from './audioEffectWaves';
 import { isVoiceChangerPreset, resolveVoiceChangerRatios, VOICE_CHANGER_PROCESSOR_NAME } from './voiceChanger';
+import { VOICE_CHANGER_MONOTONE_HZ } from './voiceChangerDsp';
 import voiceChangerWorkletUrl from './voiceChanger.worklet.ts?worker&url';
 
 export interface AudioEffectGraph {
@@ -36,8 +45,6 @@ export interface AudioEffectGraph {
 const BUTTERWORTH_4TH_Q_DB = [-5.33, 2.32] as const;
 const PARAM_SMOOTHING_SEC = 0.04;
 const NOISE_EDGE_SEC = 0.03;
-/** 環境音バッファの実効値。各エフェクトの音量はこれを基準に決める */
-const NOISE_BUFFER_RMS = 0.1;
 const DRIVE_RANGE = 10;
 const LIMITER_RANGE = 4;
 const LIMITER_KNEE = 0.8;
@@ -47,26 +54,26 @@ const LIMITER_KNEE = 0.8;
  * 読み上げの女声・それを低くした声（男声の代わり）・計算で作った音楽を、各エフェクトに通した実測の平均から決めた。
  */
 const LOUDNESS_MAKEUP_DB: Record<ActiveAudioEffectPresetId, readonly [number, number, number, number, number]> = {
-  radio: [0, 0.1, 2.1, 3.4, 3.3],
-  phone: [0, 0.4, 3, 4.7, 4.9],
-  transceiver: [0, 1.2, 3.9, 4, 1.5],
+  radio: [0, -2.2, -4.3, -6.4, -8.4],
+  phone: [0, 0.6, 2.1, 5.7, 6.5],
+  transceiver: [0, 0.3, 0.7, 0.2, -2],
   megaphone: [0, 1, 4, 4.7, 2.2],
-  record: [0, -0.2, -0.1, 0.5, 0.7],
-  stadium: [0, 0.5, -0.5, -1.5, -1.3],
-  hall: [0, 0.7, 0.8, 0.4, -0.3],
-  bath: [0, 0.6, 1, 1.2, 1.1],
-  cave: [0, 0.1, -2, -4.5, -6.5],
-  underwater: [0, -0.3, -1.1, -2.2, -3.6],
-  nextRoom: [0, 0.1, -0.2, -0.9, -2.2],
+  record: [0, -0.5, -0.7, -0.9, -1.5],
+  stadium: [0, -2.1, -7.9, -11.7, -13.7],
+  hall: [0, -0.2, -1.4, -3.1, -4.8],
+  bath: [0, -0.4, -3, -6.1, -8.8],
+  cave: [0, -1.2, -4, -6.7, -8.9],
+  underwater: [0, -1.3, -2.9, -4.6, -6.3],
+  nextRoom: [0, 1, 2.6, 4, 3.4],
   clear: [0, 0.2, -1, -1.3, -0.1],
-  warm: [0, -0.4, -0.9, -1.4, -1.9],
-  bass: [0, -0.1, -0.3, -0.5, -0.7],
-  robot: [0, 1.7, 2.4, 0.9, -1.9],
-  voiceLow: [0, 0.2, 0.3, 0.2, -0.1],
-  voiceHigh: [0, 0.3, 0.7, 1.4, 2],
-  voiceChild: [0, 0.5, 1.4, 2.2, 3],
-  voiceHelium: [0, 0.9, 1.5, 1.8, 1.8],
-  voiceHidden: [0, 0.4, 0.7, 0.7, 0.7],
+  warm: [0, -0.9, -1.9, -3, -4.1],
+  bass: [0, -0.6, -1.2, -2, -3],
+  robot: [0, 0.7, -0.2, -3.4, -5],
+  voiceLow: [0, 0.4, 0.4, 0.2, 0],
+  voiceHigh: [0, 0.4, 0.9, 1.4, 1.8],
+  voiceChild: [0, 0.5, 1.1, 1.5, 2],
+  voiceHelium: [0, 0.8, 1, 0.9, 0.7],
+  voiceHidden: [0, 0, 0, -0.1, -0.2],
 };
 
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -84,20 +91,8 @@ function resolveMakeupGain(preset: ActiveAudioEffectPresetId, strength: number):
 }
 
 // ---------------------------------------------------------------------------
-// 計算で作る波形（響き・環境音・ひずみのカーブ）
+// ひずみのカーブ（響きと環境音の波形は audioEffectWaves.ts）
 // ---------------------------------------------------------------------------
-
-/** 種を固定した乱数（mulberry32）。書き出すたびに雑音の形が変わらないようにする */
-function createRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function buildCurve(length: number, range: number, shape: (x: number) => number): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(length);
@@ -108,12 +103,33 @@ function buildCurve(length: number, range: number, shape: (x: number) => number)
 }
 
 let driveCurve: Float32Array<ArrayBuffer> | null = null;
+let tubeCurve: Float32Array<ArrayBuffer> | null = null;
 let limiterCurve: Float32Array<ArrayBuffer> | null = null;
+let rectifierCurve: Float32Array<ArrayBuffer> | null = null;
+let voiceDetectorCurve: Float32Array<ArrayBuffer> | null = null;
+let clampCurve: Float32Array<ArrayBuffer> | null = null;
 
 function getDriveCurve(): Float32Array<ArrayBuffer> {
   driveCurve ??= buildCurve(4097, DRIVE_RANGE, Math.tanh);
   return driveCurve;
 }
+
+/** 真空管や炭素マイクのように、波形の上と下で違うつぶれ方をする（偶数次の倍音が付き、丸く太い音になる） */
+function getTubeCurve(): Float32Array<ArrayBuffer> {
+  const bias = 0.45;
+  tubeCurve ??= buildCurve(4097, DRIVE_RANGE, (x) => (Math.tanh(x + bias) - Math.tanh(bias)) / (1 - Math.tanh(bias) ** 2));
+  return tubeCurve;
+}
+
+const smoothstep = (from: number, to: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+const getRectifierCurve = () => (rectifierCurve ??= buildCurve(4097, 1, Math.abs));
+/** 声の平均の大きさ → 話しているか（0〜1） */
+const getVoiceDetectorCurve = () => (voiceDetectorCurve ??= buildCurve(8193, 1, (x) => smoothstep(0.006, 0.02, x)));
+/** 1 を超えた分を切り落とす（足し合わせた「話している」信号を 0〜1 に収める） */
+const getClampCurve = () => (clampCurve ??= buildCurve(3, 1, (x) => x));
 
 /** 0.8 まではそのまま通し、そこから 1.0 へなめらかに頭打ちにする（音量 100% 以下なら単独では割れない） */
 function getLimiterCurve(): Float32Array<ArrayBuffer> {
@@ -124,261 +140,6 @@ function getLimiterCurve(): Float32Array<ArrayBuffer> {
     return Math.sign(x) * (LIMITER_KNEE + room * Math.tanh((abs - LIMITER_KNEE) / room));
   });
   return limiterCurve;
-}
-
-interface ReverbSpec {
-  seed: number;
-  durationSec: number;
-  /** 音が 60dB 小さくなるまでの秒数 */
-  rt60Sec: number;
-  /** 直接音から響き始めるまでの間 */
-  preDelaySec: number;
-  /** 響き始めの高域の上限と、終わりの高域の上限（壁や空気に吸われて暗くなる） */
-  brightHz: number;
-  darkHz: number;
-  /** はっきり聞こえる跳ね返り（秒・大きさ）。左右で少しずらす */
-  echoes: readonly { sec: number; gain: number }[];
-}
-
-type ReverbId = 'stadium' | 'hall' | 'bath' | 'cave' | 'nextRoom';
-
-const REVERB_SPECS: Record<ReverbId, ReverbSpec> = {
-  stadium: {
-    seed: 11,
-    durationSec: 3.2,
-    rt60Sec: 3.4,
-    preDelaySec: 0.07,
-    brightHz: 5200,
-    darkHz: 1100,
-    echoes: [
-      { sec: 0.13, gain: 9 },
-      { sec: 0.24, gain: 7 },
-      { sec: 0.37, gain: 5.5 },
-      { sec: 0.53, gain: 4 },
-      { sec: 0.74, gain: 2.6 },
-    ],
-  },
-  hall: {
-    seed: 23,
-    durationSec: 2.6,
-    rt60Sec: 2.4,
-    preDelaySec: 0.024,
-    brightHz: 7800,
-    darkHz: 1900,
-    echoes: [
-      { sec: 0.031, gain: 2.4 },
-      { sec: 0.047, gain: 2 },
-      { sec: 0.068, gain: 1.6 },
-    ],
-  },
-  bath: {
-    seed: 37,
-    durationSec: 1.3,
-    rt60Sec: 1.25,
-    preDelaySec: 0.003,
-    brightHz: 11000,
-    darkHz: 3600,
-    echoes: [
-      { sec: 0.006, gain: 5 },
-      { sec: 0.0095, gain: 4.4 },
-      { sec: 0.014, gain: 3.8 },
-      { sec: 0.021, gain: 3 },
-    ],
-  },
-  cave: {
-    seed: 53,
-    durationSec: 3.8,
-    rt60Sec: 4,
-    preDelaySec: 0.035,
-    brightHz: 3000,
-    darkHz: 650,
-    echoes: [
-      { sec: 0.19, gain: 8 },
-      { sec: 0.41, gain: 6 },
-      { sec: 0.68, gain: 4.2 },
-      { sec: 1.02, gain: 2.8 },
-    ],
-  },
-  nextRoom: {
-    seed: 71,
-    durationSec: 0.5,
-    rt60Sec: 0.45,
-    preDelaySec: 0.004,
-    brightHz: 2600,
-    darkHz: 700,
-    echoes: [
-      { sec: 0.011, gain: 3 },
-      { sec: 0.019, gain: 2.2 },
-    ],
-  },
-};
-
-type NoiseId = 'radio' | 'line' | 'static' | 'crackle' | 'bubbles';
-
-/** 1 次のローパスの係数 */
-const onePole = (hz: number, sampleRate: number) => 1 - Math.exp((-2 * Math.PI * hz) / sampleRate);
-
-export function buildReverbChannel(id: ReverbId, channel: number, sampleRate: number): Float32Array<ArrayBuffer> {
-  const spec = REVERB_SPECS[id];
-  const length = Math.max(1, Math.round(spec.durationSec * sampleRate));
-  const data = new Float32Array(length);
-  const random = createRandom(spec.seed * 1000 + channel);
-  const start = Math.round(spec.preDelaySec * sampleRate);
-  const decayPerSample = Math.log(1000) / (spec.rt60Sec * sampleRate);
-  // 切れ目でプツッと鳴らないよう、最後の 15% で 0 へ落とす
-  const fadeStart = Math.round(length * 0.85);
-
-  for (let i = start; i < length; i += 1) {
-    const envelope = Math.exp(-(i - start) * decayPerSample);
-    const fade = i < fadeStart ? 1 : 1 - (i - fadeStart) / (length - fadeStart);
-    data[i] = (random() * 2 - 1) * envelope * fade;
-  }
-  for (const echo of spec.echoes) {
-    // 左右で最大 6% ずらすと、正面の 1 点ではなく周りから返ってくるように聞こえる
-    const at = Math.round(echo.sec * (1 + (channel === 0 ? -0.5 : 0.5) * 0.12 * random()) * sampleRate);
-    // 1 サンプルだけの反射は硬い音になるので、3 ミリ秒ほどに散らす
-    const spread = Math.max(1, Math.round(0.003 * sampleRate));
-    for (let i = 0; i < spread && at + i < length; i += 1) {
-      data[at + i] += (random() * 2 - 1) * echo.gain * (1 - i / spread) * 0.35;
-    }
-    if (at < length) data[at] += echo.gain;
-  }
-  // 時間がたつほど暗くなるローパスを 2 回かける
-  for (let pass = 0; pass < 2; pass += 1) {
-    let state = 0;
-    let coefficient = 0;
-    for (let i = 0; i < length; i += 1) {
-      if (i % 64 === 0) coefficient = onePole(lerpHz(spec.brightHz, spec.darkHz, i / length), sampleRate);
-      state += coefficient * (data[i] - state);
-      data[i] = state;
-    }
-  }
-  return data;
-}
-
-function addPop(
-  data: Float32Array,
-  at: number,
-  amplitude: number,
-  decaySamples: number,
-  random: () => number,
-): void {
-  const length = Math.round(decaySamples * 5);
-  for (let i = 0; i < length; i += 1) {
-    // ループの継ぎ目をまたいでも途切れないよう、先頭へ回り込ませる
-    data[(at + i) % data.length] += (random() * 2 - 1) * amplitude * Math.exp(-i / decaySamples);
-  }
-}
-
-/** ザーッという雑音。lowHz〜highHz の間だけを残す */
-function fillHiss(
-  data: Float32Array,
-  sampleRate: number,
-  random: () => number,
-  lowHz: number,
-  highHz: number,
-  amplitude: number,
-): void {
-  const lowpass = onePole(highHz, sampleRate);
-  const highpass = onePole(lowHz, sampleRate);
-  let low = 0;
-  let removed = 0;
-  for (let i = 0; i < data.length; i += 1) {
-    low += lowpass * (random() * 2 - 1 - low);
-    removed += highpass * (low - removed);
-    data[i] += (low - removed) * amplitude;
-  }
-}
-
-const NOISE_DURATION_SEC: Record<NoiseId, number> = {
-  radio: 9,
-  line: 8,
-  static: 7,
-  // 33 回転のレコード 5 周ぶん（1 周 1.8 秒）。同じ傷が毎周鳴る
-  crackle: 9,
-  bubbles: 10,
-};
-
-export function buildNoiseData(id: NoiseId, sampleRate: number): Float32Array<ArrayBuffer> {
-  const length = Math.max(1, Math.round(NOISE_DURATION_SEC[id] * sampleRate));
-  const data = new Float32Array(length);
-  const random = createRandom({ radio: 101, line: 211, static: 307, crackle: 401, bubbles: 503 }[id]);
-  const at = (sec: number) => Math.round(sec * sampleRate) % length;
-
-  if (id === 'radio') {
-    fillHiss(data, sampleRate, random, 300, 5200, 1);
-    for (let i = 0; i < 46; i += 1) {
-      addPop(data, at(random() * NOISE_DURATION_SEC.radio), 0.5 + 2.4 * random() ** 3, sampleRate * lerp(0.0006, 0.003, random()), random);
-    }
-    // 選局がわずかにずれたときの、かすかな「ピュー」
-    let phase = 0;
-    for (let i = 0; i < length; i += 1) {
-      const t = i / length;
-      phase += (2 * Math.PI * (1150 + 420 * Math.sin(2 * Math.PI * t))) / sampleRate;
-      data[i] += Math.sin(phase) * 0.045 * Math.sin(Math.PI * t) ** 2;
-    }
-  } else if (id === 'line') {
-    fillHiss(data, sampleRate, random, 400, 3200, 1);
-    // 電源まわりのうなり（ループの長さに整数回入る高さだけを使い、継ぎ目を作らない）
-    for (let i = 0; i < length; i += 1) {
-      const t = i / sampleRate;
-      data[i] += 0.16 * Math.sin(2 * Math.PI * 200 * t)
-        + 0.12 * Math.sin(2 * Math.PI * 300 * t)
-        + 0.08 * Math.sin(2 * Math.PI * 400 * t);
-    }
-    for (let i = 0; i < 12; i += 1) {
-      addPop(data, at(random() * NOISE_DURATION_SEC.line), 0.5 + random(), sampleRate * 0.001, random);
-    }
-  } else if (id === 'static') {
-    fillHiss(data, sampleRate, random, 700, 4200, 1);
-    // 電波が乱れたときの、ザッ・ザザッという強弱
-    let level = 1;
-    let target = 1;
-    const step = Math.round(sampleRate * 0.03);
-    for (let i = 0; i < length; i += 1) {
-      if (i % step === 0) target = length - i < step * 4 ? 1 : lerp(0.45, 1.7, random() ** 2);
-      level += (target - level) * 0.0012;
-      data[i] *= level;
-    }
-    for (let i = 0; i < 60; i += 1) {
-      addPop(data, at(random() * NOISE_DURATION_SEC.static), 0.4 + 1.8 * random() ** 2, sampleRate * 0.0015, random);
-    }
-  } else if (id === 'crackle') {
-    fillHiss(data, sampleRate, random, 200, 6500, 0.35);
-    for (let i = 0; i < 90; i += 1) {
-      addPop(data, at(random() * NOISE_DURATION_SEC.crackle), 0.3 + 2.6 * random() ** 4, sampleRate * lerp(0.0002, 0.0011, random()), random);
-    }
-    for (let turn = 0; turn < 5; turn += 1) {
-      addPop(data, at(turn * 1.8 + 0.42), 1.9, sampleRate * 0.0012, random);
-      addPop(data, at(turn * 1.8 + 1.27), 1.2, sampleRate * 0.0008, random);
-    }
-  } else {
-    fillHiss(data, sampleRate, random, 40, 260, 1.5);
-    // 泡: 上がりながら短く鳴る丸い音を、いくつかまとめて出す
-    for (let group = 0; group < 13; group += 1) {
-      const groupAt = random() * NOISE_DURATION_SEC.bubbles;
-      const count = 2 + Math.floor(random() * 6);
-      for (let n = 0; n < count; n += 1) {
-        const from = at(groupAt + n * lerp(0.05, 0.13, random()));
-        const seconds = lerp(0.04, 0.11, random());
-        const startHz = lerp(260, 720, random());
-        const amplitude = lerp(0.25, 0.9, random());
-        const samples = Math.round(seconds * sampleRate);
-        let phase = 0;
-        for (let i = 0; i < samples; i += 1) {
-          const t = i / samples;
-          phase += (2 * Math.PI * startHz * (1 + 0.9 * t * t)) / sampleRate;
-          data[(from + i) % length] += Math.sin(phase) * amplitude * Math.sin(Math.PI * Math.min(1, t * 6) * 0.5) * Math.exp(-4 * t);
-        }
-      }
-    }
-  }
-
-  let energy = 0;
-  for (let i = 0; i < length; i += 1) energy += data[i] * data[i];
-  const scale = NOISE_BUFFER_RMS / Math.sqrt(energy / length || 1);
-  for (let i = 0; i < length; i += 1) data[i] *= scale;
-  return data;
 }
 
 // ---------------------------------------------------------------------------
@@ -556,11 +317,16 @@ class GraphKit {
     };
   }
 
+  shaper(curve: Float32Array<ArrayBuffer>): WaveShaperNode {
+    const node = this.keep(this.ctx.createWaveShaper());
+    node.curve = curve;
+    return node;
+  }
+
   /** なめらかなひずみ。amount 1 はほぼそのまま、大きいほどつぶれる */
-  drive(): Stage & { apply: (amount: number) => void } {
+  drive(curve = getDriveCurve()): Stage & { apply: (amount: number) => void } {
     const before = this.gain(1 / DRIVE_RANGE);
-    const shaper = this.keep(this.ctx.createWaveShaper());
-    shaper.curve = getDriveCurve();
+    const shaper = this.shaper(curve);
     const after = this.gain();
     return {
       ...this.chain(before, shaper, after),
@@ -573,10 +339,7 @@ class GraphKit {
   }
 
   limiter(): Stage {
-    const before = this.gain(1 / LIMITER_RANGE);
-    const shaper = this.keep(this.ctx.createWaveShaper());
-    shaper.curve = getLimiterCurve();
-    return this.chain(before, shaper);
+    return this.chain(this.gain(1 / LIMITER_RANGE), this.shaper(getLimiterCurve()));
   }
 
   /** 声の高さと太さを変える（ボイスチェンジャー） */
@@ -601,6 +364,7 @@ class GraphKit {
         if (!ratios) return;
         this.set(node.parameters.get('pitch')!, ratios.pitch);
         this.set(node.parameters.get('formant')!, ratios.formant);
+        this.set(node.parameters.get('monotone')!, ratios.monotone);
       },
     };
   }
@@ -657,8 +421,10 @@ interface PresetGraph extends Stage {
     id: NoiseId;
     /** 量 100% のときの音量倍率（バッファの実効値 0.1 に掛ける） */
     maxGain: number;
-    /** 環境音を通す先（無ければそのまま出力へ） */
+    /** 環境音だけを通す部品（無ければそのまま出力へ） */
     stage?: Stage;
+    /** 環境音を音源と同じ場所で鳴らすときの入口（洞窟の水滴も、洞窟の響きを通す）。stage とは一緒に使わない */
+    into?: AudioNode;
   };
 }
 
@@ -696,69 +462,115 @@ const PRESET_BUILDERS: Record<ActiveAudioEffectPresetId, (kit: GraphKit) => Pres
   voiceHidden: (kit) => buildVoicePreset(kit, 'voiceHidden', { lowDb: 1, highDb: -9 }),
 
   radio: (kit) => {
+    // 木の箱に入った真空管ラジオ: 箱の「ボン」という低めの響きと、丸くつぶれた声。電話より低い音が残る
     const mono = kit.mono();
-    const band = kit.band();
-    const body = kit.filter('peaking', 1500, 0.8);
-    const drive = kit.drive();
-    const smooth = kit.filter('lowpass', 18000, -3);
-    // 電波の強さがゆっくり変わる感じ。声が弱まるときは雑音が強まる
+    const low = kit.filter('highpass', 20, -3);
+    const cabinet = kit.filter('peaking', 185, 1.5);
+    const box = kit.filter('peaking', 520, 1.6);
+    const tube = kit.drive(getTubeCurve());
+    const cone = kit.filter('peaking', 2100, 1.8);
+    const detector = kit.filter('lowpass', 18000, -3);
+    const speaker = kit.filter('lowpass', 18000, -1);
+    // 電離層で跳ね返った電波が重なり、音のどこかがゆっくり抜けていく（選択性フェージング）
     const fading = kit.gain();
-    const fadingDepth = kit.wobble(fading.gain, 0.23);
+    const skip = kit.delay(0.0004, 0.01);
+    const skipDepth = kit.wobble(skip.delayTime, 0.13);
+    const skipLevel = kit.gain(0);
+    const exit = kit.gain();
+    const fadingDepth = kit.wobble(exit.gain, 0.23);
+    // 雑音も同じスピーカーから出るので、声と同じように高い音を落とす。声が弱まるときは雑音が強まる
     const swell = kit.gain();
     const swellDepth = kit.wobble(swell.gain, 0.23);
+    const noiseSpeaker = joinStages(single(swell), single(kit.filter('lowpass', 3400, -1)), single(kit.filter('lowpass', 4200, -3)));
+    const main = joinStages(
+      mono, single(low), single(cabinet), single(box), tube, single(cone), single(detector), single(speaker), single(fading), single(exit),
+    );
+    kit.chain(fading, skip, skipLevel, exit);
     return {
-      ...joinStages(mono, band, single(body), drive, single(smooth), single(fading)),
+      ...main,
       apply: (s) => {
         mono.apply(Math.min(1, s * 2.5));
-        band.apply(lerpHz(30, 330, easeOut(s)), lerpHz(17000, 2600, easeOut(s)));
-        kit.set(body.gain, 6 * s);
-        drive.apply(lerp(1, 4.5, s));
-        kit.set(smooth.frequency, lerpHz(18000, 3600, easeOut(s)));
-        kit.set(fadingDepth.gain, 0.14 * s);
-        kit.set(swellDepth.gain, -0.35 * s);
+        kit.set(low.frequency, lerpHz(24, 135, easeOut(s)));
+        kit.set(cabinet.gain, 8 * s);
+        kit.set(box.gain, 4 * s);
+        tube.apply(lerp(1, 4.2, s));
+        kit.set(cone.gain, 6 * s);
+        kit.set(detector.frequency, lerpHz(18000, 2700, easeOut(s)));
+        kit.set(speaker.frequency, lerpHz(18000, 3300, easeOut(s)));
+        kit.set(skipDepth.gain, 0.00022 * s);
+        kit.set(skipLevel.gain, 0.6 * s);
+        kit.set(fadingDepth.gain, 0.17 * s);
+        kit.set(swellDepth.gain, -0.4 * s);
       },
-      noise: { id: 'radio', maxGain: 0.62, stage: single(swell) },
+      noise: { id: 'radio', maxGain: 0.6, stage: noiseSpeaker },
     };
   },
 
   phone: (kit) => {
+    // 固定電話の受話器: 300〜3400Hz だけがくっきり残る、細くて近い声。炭素マイクの軽いにごりが付く
     const mono = kit.mono();
     const band = kit.band();
-    const nasal = kit.filter('peaking', 1050, 1.1);
-    const presence = kit.filter('peaking', 2300, 1.6);
-    const drive = kit.drive();
+    const dip = kit.filter('peaking', 700, 1.1);
+    const earpiece = kit.filter('peaking', 2350, 1.7);
+    const carbon = kit.drive(getTubeCurve());
     // ひずみで増えた高音も、受話器のスピーカーでは鳴らない
     const speaker = kit.band();
+    const noiseSpeaker = kit.chain(kit.filter('highpass', 300, -3), kit.filter('lowpass', 3400, -3), kit.filter('lowpass', 3800, -3));
     return {
-      ...joinStages(mono, band, single(nasal), single(presence), drive, speaker),
+      ...joinStages(mono, band, single(dip), carbon, single(earpiece), speaker),
       apply: (s) => {
         mono.apply(Math.min(1, s * 2.5));
-        band.apply(lerpHz(30, 400, easeOut(s)), lerpHz(17000, 2900, easeOut(s)));
-        speaker.apply(lerpHz(30, 300, easeOut(s)), lerpHz(17000, 3400, easeOut(s)));
-        kit.set(nasal.gain, 4 * s);
-        kit.set(presence.gain, 7 * s);
-        drive.apply(lerp(1, 3.2, s));
+        band.apply(lerpHz(30, 430, easeOut(s)), lerpHz(17000, 3300, easeOut(s)));
+        speaker.apply(lerpHz(30, 330, easeOut(s)), lerpHz(17000, 3500, easeOut(s)));
+        kit.set(dip.gain, -5 * s);
+        kit.set(earpiece.gain, 11 * s);
+        carbon.apply(lerp(1, 2.4, s));
       },
-      noise: { id: 'line', maxGain: 0.4 },
+      noise: { id: 'line', maxGain: 0.3, stage: noiseSpeaker },
     };
   },
 
   transceiver: (kit) => {
+    // 手持ちの無線機: 狭い帯域で大きくつぶれた声。話し終えて送信ボタンを離すと「ザッ」と鳴る
     const mono = kit.mono();
     const band = kit.band();
-    const bark = kit.filter('peaking', 1700, 1.2);
-    const drive = kit.drive();
+    const limiter = kit.drive();
+    const bark = kit.filter('peaking', 1500, 1.5);
     const speaker = kit.band();
+    const main = joinStages(mono, band, single(bark), limiter, speaker);
+
+    // 話している間だけ 1 になる信号。言葉の間の短い途切れで切れないよう、0.18 秒前までの分を足して収める。
+    // （数 Hz のローパスで伸ばすと、ブラウザの計算精度が足りず値が発散する。遅延だけで作る）
+    const detector = kit.chain(
+      kit.shaper(getRectifierCurve()), kit.filter('lowpass', 30, -3), kit.shaper(getVoiceDetectorCurve()),
+    );
+    mono.exit.connect(detector.entry);
+    const talking = kit.shaper(getClampCurve());
+    detector.exit.connect(talking);
+    for (const sec of [0.045, 0.09, 0.135, 0.18]) kit.chain(detector.exit, kit.delay(sec), talking);
+
+    // 送信中のかすかな「サー」と、送信ボタンを離した直後 0.16 秒の「ザッ」（直前まで話していて、今は話していない間）
+    const noiseEntry = kit.gain();
+    const noiseSpeaker = kit.chain(noiseEntry, kit.filter('highpass', 700, -3), kit.filter('lowpass', 4200, -3)).exit;
+    const noiseExit = kit.gain();
+    const carrier = kit.gain(0);
+    kit.chain(talking, kit.gain(0.3)).exit.connect(carrier.gain);
+    kit.chain(noiseSpeaker, carrier, noiseExit);
+    const wasTalking = kit.gain(0);
+    kit.chain(talking, kit.delay(0.16)).exit.connect(wasTalking.gain);
+    const isSilent = kit.gain(1);
+    kit.chain(talking, kit.gain(-1)).exit.connect(isSilent.gain);
+    kit.chain(noiseSpeaker, wasTalking, isSilent, noiseExit);
     return {
-      ...joinStages(mono, band, single(bark), drive, speaker),
+      ...main,
       apply: (s) => {
         mono.apply(Math.min(1, s * 2.5));
-        band.apply(lerpHz(30, 700, easeOut(s)), lerpHz(17000, 2300, easeOut(s)));
-        speaker.apply(lerpHz(30, 480, easeOut(s)), lerpHz(17000, 3000, easeOut(s)));
-        kit.set(bark.gain, 10 * s);
-        drive.apply(lerp(1, 14, s * s));
+        band.apply(lerpHz(30, 620, easeOut(s)), lerpHz(17000, 2700, easeOut(s)));
+        speaker.apply(lerpHz(30, 560, easeOut(s)), lerpHz(17000, 3000, easeOut(s)));
+        kit.set(bark.gain, 9 * s);
+        limiter.apply(lerp(1, 16, s * s));
       },
-      noise: { id: 'static', maxGain: 0.6 },
+      noise: { id: 'static', maxGain: 1.7, stage: { entry: noiseEntry, exit: noiseExit } },
     };
   },
 
@@ -796,108 +608,139 @@ const PRESET_BUILDERS: Record<ActiveAudioEffectPresetId, (kit: GraphKit) => Pres
   },
 
   record: (kit) => {
+    // 蓄音機で聞く SP 盤: 金属のラッパの響き（いくつかの高さだけが強く鳴る）と、1 周ごとの回転むら
+    const mono = kit.mono();
     const band = kit.band();
-    const body = kit.filter('peaking', 700, 0.7);
-    const drive = kit.drive();
-    // 回転むら: 33 回転（0.555Hz）の大きなうねりと、モーターの細かい震え
+    const horn = [
+      { node: kit.filter('peaking', 430, 2.2), db: 4 },
+      { node: kit.filter('peaking', 980, 3), db: 6 },
+      { node: kit.filter('peaking', 1900, 3.2), db: 5 },
+      { node: kit.filter('peaking', 3100, 3.5), db: 6 },
+    ];
+    const needle = kit.drive(getTubeCurve());
     const wow = kit.delay(0.012, 0.05);
-    const wowDepth = kit.wobble(wow.delayTime, 0.555);
-    const flutterDepth = kit.wobble(wow.delayTime, 6.3);
+    const wowDepth = kit.wobble(wow.delayTime, 1 / RECORD_TURN_SEC);
+    const driftDepth = kit.wobble(wow.delayTime, 0.31);
+    const flutterDepth = kit.wobble(wow.delayTime, 7.1);
     return {
-      ...joinStages(band, single(body), drive, single(wow)),
+      ...joinStages(mono, band, needle, ...horn.map(({ node }) => single(node)), single(wow)),
       apply: (s) => {
-        band.apply(lerpHz(24, 140, easeOut(s)), lerpHz(18000, 4800, easeOut(s)));
-        kit.set(body.gain, 3 * s);
-        drive.apply(lerp(1, 2.2, s));
-        kit.set(wowDepth.gain, 0.0022 * s);
-        kit.set(flutterDepth.gain, 0.00007 * s);
+        mono.apply(Math.min(1, s * 1.3));
+        band.apply(lerpHz(24, 215, easeOut(s)), lerpHz(18000, 4000, easeOut(s)));
+        for (const { node, db } of horn) kit.set(node.gain, db * s);
+        needle.apply(lerp(1, 2.6, s));
+        kit.set(wowDepth.gain, 0.0009 * s);
+        kit.set(driftDepth.gain, 0.0024 * s);
+        kit.set(flutterDepth.gain, 0.00006 * s);
       },
-      noise: { id: 'crackle', maxGain: 0.62 },
+      noise: { id: 'crackle', maxGain: 0.7 },
     };
   },
 
   stadium: (kit) => {
-    // 場内スピーカーを通した、少し細い音にしてから響かせる
+    // 場内放送: 大出力のスピーカー向けに音量差をつぶした太い声が、何十 m も離れた所から次々に届く
     const low = kit.filter('highpass', 20, -3);
-    const high = kit.filter('lowpass', 18000, -3);
-    const voice = kit.filter('peaking', 1600, 0.8);
+    const body = kit.filter('peaking', 210, 0.9);
+    const presence = kit.filter('peaking', 1900, 0.8);
+    const air = kit.filter('lowpass', 18000, -3);
+    const leveler = kit.compressor();
+    leveler.knee.value = 10;
+    leveler.attack.value = 0.004;
+    leveler.release.value = 0.16;
+    const amp = kit.drive();
     const space = kit.space('stadium');
     return {
-      ...joinStages(single(low), single(high), single(voice), space),
+      ...joinStages(single(low), single(leveler), single(body), single(presence), amp, single(air), space),
       apply: (s) => {
-        kit.set(low.frequency, lerpHz(24, 230, s));
-        kit.set(high.frequency, lerpHz(18000, 6000, s));
-        kit.set(voice.gain, 3 * s);
-        space.apply(lerp(1, 0.5, s), 1.5 * s);
+        kit.set(low.frequency, lerpHz(24, 95, s));
+        kit.set(leveler.threshold, lerp(0, -30, s));
+        kit.set(leveler.ratio, lerp(1, 6, s));
+        kit.set(body.gain, 6 * s);
+        kit.set(presence.gain, 5 * s);
+        amp.apply(lerp(1, 3, s));
+        kit.set(air.frequency, lerpHz(18000, 4600, easeOut(s)));
+        space.apply(lerp(1, 0.62, easeOut(s)), 1.3 * s);
       },
+      noise: { id: 'crowd', maxGain: 0.8 },
     };
   },
 
   hall: (kit) => {
-    const space = kit.space('hall', kit.chain(kit.filter('highpass', 160, -3), kit.filter('lowpass', 9000, -3)));
-    return { ...space, apply: (s) => space.apply(lerp(1, 0.62, s), 1.35 * s) };
+    const space = kit.space('hall', kit.chain(kit.filter('highpass', 70, -3), kit.filter('lowpass', 9000, -3)));
+    return { ...space, apply: (s) => space.apply(lerp(1, 0.72, s), 1.2 * s) };
   },
 
   bath: (kit) => {
-    // 狭い浴室で特定の高さだけが鳴る「こもり」を少し足す
-    const resonance = kit.filter('peaking', 420, 2.2);
-    const space = kit.space('bath', single(kit.filter('highpass', 180, -3)));
+    // 浴槽や壁に囲まれた狭い所で、声の低めの高さがこもって鳴る
+    const boxy = kit.filter('peaking', 360, 1.6);
+    const space = kit.space('bath', single(kit.filter('highpass', 95, -3)));
     return {
-      ...joinStages(single(resonance), space),
+      ...joinStages(single(boxy), space),
       apply: (s) => {
-        kit.set(resonance.gain, 4 * s);
-        space.apply(lerp(1, 0.6, s), 1.3 * s);
+        kit.set(boxy.gain, 4 * s);
+        space.apply(lerp(1, 0.38, s), 1.6 * s);
       },
+      noise: { id: 'bathWater', maxGain: 0.5, into: space.entry },
     };
   },
 
   cave: (kit) => {
-    const tone = kit.filter('highshelf', 3200);
-    const space = kit.space('cave', single(kit.filter('highpass', 110, -3)));
+    const tone = kit.filter('highshelf', 2200);
+    const space = kit.space('cave', single(kit.filter('highpass', 60, -3)));
     return {
       ...joinStages(single(tone), space),
       apply: (s) => {
-        kit.set(tone.gain, -7 * s);
-        space.apply(lerp(1, 0.5, s), 1.6 * s);
+        kit.set(tone.gain, -12 * s);
+        space.apply(lerp(1, 0.55, s), 1.5 * s);
       },
+      noise: { id: 'drips', maxGain: 0.32, into: space.entry },
     };
   },
 
   underwater: (kit) => {
+    // 水中では鼓膜がうまく働かず、骨を伝う低い音ばかりになる。高い音はほとんど消え、ゆっくり揺れる
     const band = kit.band();
-    const pressure = kit.filter('peaking', 330, 1.4);
-    // 水のゆらぎで音の高さと明るさがゆっくり揺れる
-    const sway = kit.delay(0.014, 0.06);
-    const slowDepth = kit.wobble(sway.delayTime, 0.7);
-    const fastDepth = kit.wobble(sway.delayTime, 2.3);
-    const shimmer = kit.filter('lowpass', 18000, 3);
-    const shimmerDepth = kit.wobble(shimmer.frequency, 0.31);
-    const space = kit.space('nextRoom');
+    const pressure = kit.filter('peaking', 260, 2.4);
+    const sway = kit.delay(0.016, 0.06);
+    const slowDepth = kit.wobble(sway.delayTime, 0.55);
+    const fastDepth = kit.wobble(sway.delayTime, 1.9);
+    const shimmer = kit.filter('lowpass', 18000, 5);
+    const shimmerDepth = kit.wobble(shimmer.frequency, 0.37);
+    // 水の動きで近づいたり遠ざかったりする
+    const surge = kit.gain();
+    const surgeDepth = kit.wobble(surge.gain, 0.42);
+    const noiseBand = kit.chain(kit.filter('lowpass', 1500, -3), kit.filter('lowpass', 1500, -3));
     return {
-      ...joinStages(band, single(pressure), single(shimmer), single(sway), space),
+      ...joinStages(band, single(pressure), single(shimmer), single(sway), single(surge)),
       apply: (s) => {
-        band.apply(lerpHz(20, 70, s), lerpHz(17000, 700, easeOut(s)));
-        kit.set(pressure.gain, 7 * s);
-        kit.set(shimmer.frequency, lerpHz(17000, 1000, easeOut(s)));
-        kit.set(shimmerDepth.gain, 330 * s);
-        kit.set(slowDepth.gain, 0.0042 * s);
-        kit.set(fastDepth.gain, 0.0009 * s);
-        space.apply(lerp(1, 0.75, s), 0.9 * s);
+        band.apply(lerpHz(20, 60, s), lerpHz(17000, 560, easeOut(s)));
+        kit.set(pressure.gain, 10 * s);
+        kit.set(shimmer.frequency, lerpHz(17000, 720, easeOut(s)));
+        kit.set(shimmerDepth.gain, 260 * s);
+        kit.set(slowDepth.gain, 0.0058 * s);
+        kit.set(fastDepth.gain, 0.0011 * s);
+        kit.set(surgeDepth.gain, 0.22 * s);
       },
-      noise: { id: 'bubbles', maxGain: 1.1 },
+      noise: { id: 'bubbles', maxGain: 1.1, stage: noiseBand },
     };
   },
 
   nextRoom: (kit) => {
-    const band = kit.band();
-    const boom = kit.filter('peaking', 180, 1.1);
+    // 壁は高い音ほど通しにくい（1 オクターブごとに 6dB 以上）。急に切らず、なだらかに落とすと壁らしくなる
+    const mass = kit.filter('lowpass', 18000, -5);
+    const cavity = kit.filter('lowpass', 18000, -6);
+    const boom = kit.filter('peaking', 170, 0.6);
+    // 石こうボードは 2.5kHz あたりで少しだけ音を通す（コインシデンス効果）
+    const leak = kit.filter('peaking', 2500, 1.6);
     const space = kit.space('nextRoom');
     return {
-      ...joinStages(band, single(boom), space),
+      ...joinStages(single(mass), single(cavity), single(boom), single(leak), space),
       apply: (s) => {
-        band.apply(lerpHz(20, 75, s), lerpHz(17000, 480, easeOut(s)));
+        kit.set(mass.frequency, lerpHz(18000, 320, easeOut(s)));
+        kit.set(cavity.frequency, lerpHz(18000, 680, easeOut(s)));
         kit.set(boom.gain, 5 * s);
-        space.apply(lerp(1, 0.6, s), 1.1 * s);
+        kit.set(leak.gain, 9 * s);
+        space.apply(lerp(1, 0.4, s), 1.25 * s);
       },
     };
   },
@@ -925,61 +768,77 @@ const PRESET_BUILDERS: Record<ActiveAudioEffectPresetId, (kit: GraphKit) => Pres
   },
 
   warm: (kit) => {
-    const low = kit.filter('lowshelf', 230);
-    const harsh = kit.filter('peaking', 3400, 0.8);
-    const high = kit.filter('highshelf', 6500);
-    const drive = kit.drive();
+    // 真空管アンプや録音テープのように、胸の響きをふくらませ、きつい高音を丸める
+    const body = kit.filter('peaking', 290, 0.7);
+    const harsh = kit.filter('peaking', 3200, 0.8);
+    const high = kit.filter('highshelf', 5200);
+    const tube = kit.drive(getTubeCurve());
+    const settle = kit.filter('highpass', 20, -3);
     return {
-      ...joinStages(single(low), single(harsh), single(high), drive),
+      ...joinStages(single(body), tube, single(settle), single(harsh), single(high)),
       apply: (s) => {
-        kit.set(low.gain, 5 * s);
-        kit.set(harsh.gain, -3.5 * s);
-        kit.set(high.gain, -8 * s);
-        drive.apply(lerp(1, 1.9, s));
+        kit.set(body.gain, 5.5 * s);
+        tube.apply(lerp(1, 2.4, s));
+        kit.set(settle.frequency, lerpHz(20, 55, s));
+        kit.set(harsh.gain, -5 * s);
+        kit.set(high.gain, -11 * s);
       },
     };
   },
 
   bass: (kit) => {
+    const entry = kit.gain();
     const sub = kit.filter('highpass', 26, -3);
     const shelf = kit.filter('lowshelf', 105);
     const punch = kit.filter('peaking', 68, 1);
     const mud = kit.filter('peaking', 330, 0.9);
+    const exit = kit.gain();
+    kit.chain(entry, sub, shelf, punch, mud, exit);
+    // 低音から倍音を作って足す。スマホなど、低い音が出ないスピーカーでも低音の厚みを感じられる
+    const harmonics = kit.drive(getTubeCurve());
+    const level = kit.gain(0);
+    joinStages(
+      single(entry), single(kit.filter('lowpass', 120, -3)), harmonics,
+      single(kit.filter('highpass', 110, -3)), single(kit.filter('lowpass', 420, -3)), single(level), single(exit),
+    );
     return {
-      ...joinStages(single(sub), single(shelf), single(punch), single(mud)),
+      entry,
+      exit,
       apply: (s) => {
-        kit.set(shelf.gain, 9 * s);
-        kit.set(punch.gain, 3.5 * s);
+        kit.set(shelf.gain, 10 * s);
+        kit.set(punch.gain, 4 * s);
         kit.set(mud.gain, -2.5 * s);
+        harmonics.apply(lerp(1, 7, s));
+        kit.set(level.gain, 1.5 * s);
       },
     };
   },
 
   robot: (kit) => {
-    const entry = kit.gain();
+    // 声を一定の高さにそろえ（voiceChangerDsp.ts）、同じ高さで鳴る短いくり返しを足して、金属の筒のような音にする
+    const voice = kit.voice('robot');
+    const thin = kit.filter('highpass', 20, -3);
+    const edge = kit.filter('peaking', 2600, 1.2);
     const exit = kit.gain();
-    const dry = kit.gain();
-    // リング変調: 声に低い音の波を掛け合わせ、人の声の倍音の並びを崩す
-    const ring = kit.gain(0);
-    const ringDepth = kit.wobble(ring.gain, 52);
-    ringDepth.gain.value = 1;
-    const ringLevel = kit.gain(0);
-    // ごく短いくり返しで、筒の中のような金属っぽい響きを足す
-    const comb = kit.delay(0.0085, 0.05);
-    const combFeedback = kit.gain(0);
-    const combLevel = kit.gain(0);
-    kit.chain(entry, dry, exit);
-    kit.chain(entry, ring, ringLevel, exit);
-    kit.chain(ringLevel, comb, combLevel, exit);
-    kit.chain(comb, combFeedback, comb);
+    const main = joinStages(voice, single(thin), single(edge), single(exit));
+    const pipes = [1, 2.5].map((ratio) => {
+      const pipe = kit.delay(1 / (VOICE_CHANGER_MONOTONE_HZ * ratio), 0.05);
+      const feedback = kit.gain(0);
+      const level = kit.gain(0);
+      kit.chain(edge, pipe, level, exit);
+      kit.chain(pipe, feedback, pipe);
+      return { feedback, level };
+    });
     return {
-      entry,
-      exit,
+      ...main,
       apply: (s) => {
-        kit.set(dry.gain, lerp(1, 0.12, s));
-        kit.set(ringLevel.gain, 1.35 * s);
-        kit.set(combFeedback.gain, 0.62 * s);
-        kit.set(combLevel.gain, 0.7 * s);
+        voice.apply(s);
+        kit.set(thin.frequency, lerpHz(20, 130, s));
+        kit.set(edge.gain, 5 * s);
+        pipes.forEach(({ feedback, level }, index) => {
+          kit.set(feedback.gain, (index === 0 ? 0.72 : 0.55) * s);
+          kit.set(level.gain, (index === 0 ? 0.75 : 0.4) * s);
+        });
       },
     };
   },
@@ -1006,12 +865,8 @@ export function createAudioEffectGraph(
   const noise = preset.noise;
   const noiseLevel = noise ? kit.gain(0) : null;
   if (noise && noiseLevel) {
-    if (noise.stage) {
-      noiseLevel.connect(noise.stage.entry);
-      noise.stage.exit.connect(limiter.entry);
-    } else {
-      noiseLevel.connect(limiter.entry);
-    }
+    if (noise.stage) noise.stage.exit.connect(limiter.entry);
+    noiseLevel.connect(noise.into ?? noise.stage?.entry ?? limiter.entry);
   }
 
   const apply = (next: AudioEffectSettings) => {
@@ -1027,14 +882,16 @@ export function createAudioEffectGraph(
   const stopNoise = (when = ctx.currentTime) => {
     if (!playingNoise) return;
     const { source, edge } = playingNoise;
+    // 響くエフェクトでは、観客や水滴も余韻と一緒に消えていく（音量は、余韻の側で下げる）
+    const end = when + (findAudioEffectPreset(presetId)?.tailSec ?? 0);
     playingNoise = null;
-    edge.gain.setValueAtTime(1, when);
-    edge.gain.linearRampToValueAtTime(0, when + NOISE_EDGE_SEC);
+    edge.gain.setValueAtTime(1, end);
+    edge.gain.linearRampToValueAtTime(0, end + NOISE_EDGE_SEC);
     source.onended = () => {
       source.disconnect();
       edge.disconnect();
     };
-    source.stop(when + NOISE_EDGE_SEC);
+    source.stop(end + NOISE_EDGE_SEC);
   };
 
   return {
@@ -1044,7 +901,9 @@ export function createAudioEffectGraph(
     startNoise: (when = ctx.currentTime) => {
       if (!noise || !noiseLevel || playingNoise) return;
       const source = ctx.createBufferSource();
-      source.buffer = getCachedBuffer(ctx, `noise:${noise.id}`, 1, () => buildNoiseData(noise.id, ctx.sampleRate));
+      source.buffer = getCachedBuffer(
+        ctx, `noise:${noise.id}`, getNoiseChannels(noise.id), (channel) => buildNoiseData(noise.id, ctx.sampleRate, channel),
+      );
       source.loop = true;
       const edge = ctx.createGain();
       edge.gain.setValueAtTime(0, when);

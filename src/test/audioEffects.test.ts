@@ -46,6 +46,15 @@ describe('音声エフェクトの一覧', () => {
     const groups = new Set(AUDIO_EFFECT_GROUPS.map((group) => group.id));
     expect(AUDIO_EFFECT_PRESETS.every((preset) => groups.has(preset.group))).toBe(true);
   });
+
+  it('選ぶ画面のタイル（3 列 × 2 段）に収まる数と、名前の長さにする', () => {
+    for (const group of AUDIO_EFFECT_GROUPS) {
+      const count = AUDIO_EFFECT_PRESETS.filter((preset) => preset.group === group.id).length;
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThanOrEqual(6);
+    }
+    expect(AUDIO_EFFECT_PRESETS.filter((preset) => preset.shortLabel.length > 6)).toEqual([]);
+  });
 });
 
 describe('保存データの読み取り', () => {
@@ -76,7 +85,8 @@ describe('どのエフェクトが掛かるか', () => {
   });
 
   it('強さ 0% は元の音。ただし環境音のあるエフェクトは、雑音だけを足せる', () => {
-    expect(resolveAudioEffect({ ...stadium, strength: 0 }, null)).toBeNull();
+    expect(resolveAudioEffect(createAudioEffectSettings('hall'), null)).not.toBeNull();
+    expect(resolveAudioEffect({ ...createAudioEffectSettings('hall'), strength: 0 }, null)).toBeNull();
     expect(resolveAudioEffect({ ...radio, strength: 0, noise: 0 }, null)).toBeNull();
     expect(resolveAudioEffect({ ...radio, strength: 0 }, null)).not.toBeNull();
   });

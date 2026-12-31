@@ -17,16 +17,34 @@ export interface VoiceChangerRatios {
   pitch: number;
   /** 声の太さの倍率（1 より大きいと細く・若く、小さいと太く・大柄に聞こえる） */
   formant: number;
+  /** 抑揚を無くす割合（1 は一定の高さ＝ロボットの声） */
+  monotone: number;
 }
 
-/** 強さ 100% のときの、高さ（半音）と太さ（倍率）。強さに応じて元の声との間を補間する */
-const VOICE_CHANGER_TARGETS: Partial<Record<AudioEffectPresetId, { semitones: number; formant: number }>> = {
-  voiceLow: { semitones: -10, formant: 0.78 },
-  voiceHigh: { semitones: 10, formant: 1.25 },
-  voiceChild: { semitones: 15, formant: 1.42 },
-  voiceHelium: { semitones: 3, formant: 1.6 },
-  voiceHidden: { semitones: -12, formant: 0.68 },
+interface VoiceChangerTarget {
+  semitones: number;
+  formant: number;
+  isMonotone?: boolean;
+}
+
+/**
+ * 強さ 100% のときの、高さ（半音）と太さ（倍率）。強さに応じて元の声との間を補間する。
+ * 初期値の 70% で、実際の声の違いとして知られる値になるように決めた。
+ * - 男女の差: 高さは約 1.7 倍（9 半音）、太さ（フォルマント）は約 15% → 低い声・高い声は 70% で ±8.5 半音・0.86 / 1.17 倍
+ * - 子ども: のどと口が大人の 7〜8 割の長さ → 70% で 1.32 倍
+ * - ヘリウム: 声帯の振動は変わらず、音の速さが上がった分だけ響きが上がる → 高さはほぼそのまま、70% で 1.5 倍
+ * - 別人の声: 高さと太さを同じだけ下げる（テレビの匿名インタビューの、テープを遅く回したような声）
+ */
+const VOICE_CHANGER_TARGETS: Partial<Record<AudioEffectPresetId, VoiceChangerTarget>> = {
+  voiceLow: { semitones: -12.1, formant: 0.806 },
+  voiceHigh: { semitones: 12.1, formant: 1.251 },
+  voiceChild: { semitones: 16.4, formant: 1.487 },
+  voiceHelium: { semitones: 2.5, formant: 1.785 },
+  voiceHidden: { semitones: -7.1, formant: 0.676 },
+  robot: { semitones: 0, formant: 1, isMonotone: true },
 };
+/** ロボットは、この強さで完全に一本調子になる（中途半端に抑揚が残ると、機械ではなく音痴に聞こえる） */
+const FULL_MONOTONE_STRENGTH = 0.6;
 
 export function isVoiceChangerPreset(preset: AudioEffectPresetId): boolean {
   return VOICE_CHANGER_TARGETS[preset] !== undefined;
@@ -39,6 +57,7 @@ export function resolveVoiceChangerRatios(preset: AudioEffectPresetId, strength:
   return {
     pitch: 2 ** ((target.semitones * amount) / 12),
     formant: target.formant ** amount,
+    monotone: target.isMonotone ? Math.min(1, amount / FULL_MONOTONE_STRENGTH) : 0,
   };
 }
 
@@ -81,7 +100,7 @@ export async function changeVoiceInBuffer(
       const available = Math.max(0, Math.min(count, end - (from + done)));
       if (available > 0) input.set(sources[channel].subarray(from + done, from + done + available));
     });
-    dsp.process(inputs, outputs, count, ratios.pitch, ratios.formant);
+    dsp.process(inputs, outputs, count, ratios.pitch, ratios.formant, ratios.monotone);
     for (let i = 0; i < count; i += 1) {
       const at = from + done + i - dsp.latencySamples;
       if (at < start || at >= end) continue;

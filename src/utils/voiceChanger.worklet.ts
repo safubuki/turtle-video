@@ -19,7 +19,9 @@ const CHANNELS = 2;
 
 class VoiceChangerProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return ['pitch', 'formant'].map((name) => ({ name, defaultValue: 1, automationRate: 'k-rate' }));
+    return [['pitch', 1], ['formant', 1], ['monotone', 0]].map(
+      ([name, defaultValue]) => ({ name, defaultValue, automationRate: 'k-rate' }),
+    );
   }
 
   private readonly dsp = new VoiceChangerDsp(sampleRate, CHANNELS);
@@ -33,9 +35,9 @@ class VoiceChangerProcessor extends AudioWorkletProcessor {
   process(
     [input]: Float32Array[][],
     [output]: Float32Array[][],
-    parameters: Record<'pitch' | 'formant', Float32Array>,
+    { pitch, formant, monotone }: Record<'pitch' | 'formant' | 'monotone', Float32Array>,
   ): boolean {
-    this.dsp.process(input, output, output[0].length, parameters.pitch[0], parameters.formant[0]);
+    this.dsp.process(input, output, output[0].length, pitch[0], formant[0], monotone[0]);
     return this.isActive;
   }
 }

@@ -174,6 +174,8 @@ const ClipAudioSettingsPanel: React.FC<ClipAudioSettingsPanelProps> = ({
 
   const volumePercent = Math.round(bulkVolume * 100);
   const hasItems = items.length > 0;
+  /** 一括の試聴は、最初のカードの音で確かめる */
+  const auditionItem = items.find((item) => item.url);
   const individualEffectCount = items.filter((item) => item.audioEffect).length;
   const selectedMode = NORMALIZE_MODE_OPTIONS.find((option) => option.value === normalizeMode)
     ?? NORMALIZE_MODE_OPTIONS[0];
@@ -365,6 +367,13 @@ const ClipAudioSettingsPanel: React.FC<ClipAudioSettingsPanelProps> = ({
                     target={`すべての${copy.maximizeTarget}`}
                     effect={bulkAudioEffect.effect}
                     disabled={isLocked}
+                    isCollapsible={false}
+                    getAuditionSource={auditionItem?.url ? () => ({
+                      url: auditionItem.url!,
+                      startSec: auditionItem.trimStart ?? 0,
+                      endSec: auditionItem.trimEnd ?? Infinity,
+                      volume: bulkEnabled ? bulkVolume : 1,
+                    }) : undefined}
                     onChange={(effect) => onChangeBulkAudioEffect({ effect })}
                   />
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

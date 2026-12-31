@@ -91,6 +91,7 @@ import { resolveMediaStretchFactor, type MediaStretch } from '../../utils/mediaS
 import ClipCompositionPanel from './ClipCompositionPanel';
 import ClipBgmRemovalField from './ClipBgmRemovalField';
 import AudioEffectField from '../common/AudioEffectField';
+import { resolveAuditionRange } from '../../utils/audioEffectAudition';
 import { findAudioEffectPreset, isAudibleAudioEffect } from '../../utils/audioEffects';
 import type { VoiceIsolationStatus } from '../../utils/voiceIsolationService';
 import type { VoiceIsolationLevels } from '../../utils/voiceIsolationMix';
@@ -1106,6 +1107,12 @@ const ClipItem: React.FC<ClipItemProps> = ({
                 effect={v.audioEffect}
                 bulkEffect={bulkAudioEffect}
                 disabled={isDisabled}
+                getAuditionSource={() => ({
+                  url: v.url,
+                  // 再生位置がこのカードの中なら、そこから試聴する（話している所を選べる）
+                  ...resolveAuditionRange(resolveVideoSplitSourceTime(v, currentTime - timelineRange.start), v.trimStart, v.trimEnd),
+                  volume: v.volume * (v.audioNormalizeGain ?? 1),
+                })}
                 onChange={onUpdateAudioEffect}
               />
             )}

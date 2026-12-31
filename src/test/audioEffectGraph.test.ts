@@ -6,7 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioEffectSettings } from '../types';
 import { AUDIO_EFFECT_PRESETS, createAudioEffectSettings, getAudioEffectTailSec } from '../utils/audioEffects';
-import { buildNoiseData, buildReverbChannel, createAudioEffectGraph } from '../utils/audioEffectGraph';
+import { createAudioEffectGraph } from '../utils/audioEffectGraph';
+import { buildNoiseData, buildReverbChannel, type ReverbId } from '../utils/audioEffectWaves';
 import { releaseLiveAudioEffect, syncLiveAudioEffect } from '../utils/audioEffectLiveChain';
 import { connectExportAudioSource } from '../flavors/standard/export/exportAudioEffects';
 
@@ -69,7 +70,7 @@ class FakeContext {
 /** 偽の AudioWorkletNode（作られたノードを ctx に記録する） */
 class FakeWorkletNode extends FakeNode {
   readonly port = { postMessage: vi.fn() };
-  readonly parameters = new Map(['pitch', 'formant'].map((name) => [name, {
+  readonly parameters = new Map(['pitch', 'formant', 'monotone'].map((name) => [name, {
     value: 1, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn(),
   }]));
   constructor(ctx: FakeContext) {
@@ -127,7 +128,41 @@ describe('計算で作る波形', () => {
     expect(left.every(Number.isFinite)).toBe(true);
   });
 
-  it.each(['radio', 'line', 'static', 'crackle', 'bubbles'] as const)('環境音 %s は毎回同じで、音量の基準がそろっている', (id) => {
+  /** hz 付近の成分が、from 秒から to 秒までに弱まる量（dB） */
+  const decayDb = (data: Float32Array, hz: number, from: number, to: number) => {
+    const level = (sec: number) => {
+      const start = Math.round(sec * 16000);
+      const size = 3200;
+      let energy = 0;
+      // 雑音なので、近い高さをいくつか平均する
+      for (let step = -4; step <= 4; step += 1) {
+        const w = (2 * Math.PI * hz * (1 + step * 0.03)) / 16000;
+        let re = 0;
+        let im = 0;
+        for (let i = 0; i < size; i += 1) {
+          re += data[start + i] * Math.cos(w * i);
+          im += data[start + i] * Math.sin(w * i);
+        }
+        energy += re * re + im * im;
+      }
+      return 10 * Math.log10(energy);
+    };
+    return level(from) - level(to);
+  };
+
+  it.each(['stadium', 'hall', 'cave'] as const satisfies readonly ReverbId[])('%s: 実際の広い場所と同じく、高い音ほど早く消える', (id) => {
+    const data = buildReverbChannel(id, 0, 16000);
+    expect(decayDb(data, 5000, 0.05, 1.6)).toBeGreaterThan(decayDb(data, 300, 0.05, 1.6) + 6);
+  });
+
+  it('お風呂はホールや洞窟よりずっと短く、数十ミリ秒で響きが埋まる', () => {
+    const bath = buildReverbChannel('bath', 0, 16000);
+    expect(decayDb(bath, 500, 0.1, 0.9)).toBeGreaterThan(decayDb(buildReverbChannel('hall', 0, 16000), 500, 0.1, 0.9) + 8);
+    const filled = bath.subarray(160, 960).filter((value) => value !== 0).length;
+    expect(filled).toBeGreaterThan(700);
+  });
+
+  it.each(['radio', 'line', 'static', 'crackle', 'bubbles', 'crowd', 'drips', 'bathWater'] as const)('環境音 %s は毎回同じで、音量の基準がそろっている', (id) => {
     const data = buildNoiseData(id, 8000);
     expect(isSameWave(buildNoiseData(id, 8000), data)).toBe(true);
     const rms = Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
@@ -306,6 +341,19 @@ describe('書き出しの配線', () => {
     expect(noise.started).toEqual([2]);
     expect(noise.stopped[0]).toBeCloseTo(6.03, 6);
     expect(closeAt(gate)).toEqual([0, 6.03]);
+  });
+
+  it('無線機は、話し終わりの「ザッ」を鳴らす分だけ、雑音を余韻の終わりまで続ける', () => {
+    const { ctx, gate } = connect(createAudioEffectSettings('transceiver'));
+    const tail = getAudioEffectTailSec(createAudioEffectSettings('transceiver'));
+    expect(tail).toBeGreaterThan(0.34);
+    expect(ctx.of('source')[0].stopped[0]).toBeCloseTo(6 + tail + 0.03, 6);
+    expect(closeAt(gate)).toEqual([0, 6 + tail]);
+  });
+
+  it('洞窟の水滴は、洞窟の響きを通してから鳴る', () => {
+    const { ctx } = connect(createAudioEffectSettings('cave'));
+    expect(reaches(ctx.of('source')[0], ctx.of('convolver')[0])).toBe(true);
   });
 
   it('ボイスチェンジャーは音源のデータへ掛け済みなので、AudioWorklet を使わない', () => {

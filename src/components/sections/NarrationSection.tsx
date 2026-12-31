@@ -36,6 +36,7 @@ import { SwipeProtectedSlider } from '../SwipeProtectedSlider';
 import NumericSliderField from '../common/NumericSliderField';
 import { CompactFieldHeader, CompactMuteToggle } from '../common/CompactField';
 import AudioEffectField from '../common/AudioEffectField';
+import { resolveAuditionRange } from '../../utils/audioEffectAudition';
 import { resolveBulkAudioEffect } from '../../utils/audioEffects';
 import {
   TIME_SLIDER_STEP_SEC,
@@ -576,16 +577,19 @@ const NarrationSection: React.FC<NarrationSectionProps> = ({
                 )}
 
                 {uiCapabilities.supportsAudioEffects && onUpdateAudioEffect && (
-                  <div className="rounded-lg bg-gray-800/50 px-2 py-1.5">
-                    <AudioEffectField
-                      target="ナレーション"
-                      accent="indigo"
-                      effect={clip.audioEffect}
-                      bulkEffect={bulkAudioEffect}
-                      disabled={isNarrationLocked}
-                      onChange={(effect) => onUpdateAudioEffect(clip.id, effect)}
-                    />
-                  </div>
+                  <AudioEffectField
+                    target="ナレーション"
+                    accent="indigo"
+                    effect={clip.audioEffect}
+                    bulkEffect={bulkAudioEffect}
+                    disabled={isNarrationLocked}
+                    getAuditionSource={() => ({
+                      url: clip.url,
+                      ...resolveAuditionRange(resolveNarrationSplitSourceTime(clip, currentTime), clip.trimStart, clip.trimEnd),
+                      volume: clip.volume * (clip.audioNormalizeGain ?? 1),
+                    })}
+                    onChange={(effect) => onUpdateAudioEffect(clip.id, effect)}
+                  />
                 )}
 
                 <div className="rounded-lg border border-gray-700/70 bg-gray-900/30">

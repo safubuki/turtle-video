@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 676" role="img"
-  aria-label="音声エフェクト20種。声を変えるものが6種、機器ごしの音が5種、場所の響きが6種、音質を整えるものが3種。ラジオ、電話、無線機、レコード、水中は、雑音などの大きさも変えられる。"
+  aria-label="音声エフェクト20種。声を変えるものが6種、機器ごしの音が5種、場所の響きが6種、音質を整えるものが3種。ラジオ、電話、無線機、レコード、スタジアム、お風呂、洞窟、水中は、雑音などの大きさも変えられる。"
   font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
   data-figure-type="catalog-grid" data-audit-profile="diagram" data-copy-register="guide">
 <title>音声エフェクト 20種</title>
 <rect x="0.5" y="0.5" width="959" height="675" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">音声エフェクト 20種</text><text x="32" y="62" font-size="12.5" fill="#475569">カードごと、または一括で選ぶ。AIも通信も使わない</text>
 <rect x="32" y="84" width="4" height="15" rx="2" fill="#0d9488"/>
-<text x="44" y="96.5" font-size="13.5" fill="#0d9488" font-weight="700">声を変える（ボイスチェンジャー）</text>
+<text x="44" y="96.5" font-size="13.5" fill="#0d9488" font-weight="700">声を変える</text>
 <rect x="32" y="108" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <g transform="translate(104 150)"><circle cx="0" cy="-8" r="12" fill="#fff" stroke="#0d9488" stroke-width="2.2"/><path d="M-18 22c0-12 8-16 18-16s18 4 18 16" fill="none" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M26-14v20M21 1l5 6 5-6" fill="none" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="104" y="203" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">低い声</text>
@@ -25,7 +25,7 @@
 <g transform="translate(856 150)"><rect x="-16" y="-14" width="32" height="26" rx="5" fill="#fff" stroke="#0d9488" stroke-width="2.2"/><circle cx="-7" cy="-3" r="3" fill="#0d9488"/><circle cx="7" cy="-3" r="3" fill="#0d9488"/><path d="M-7 6H7M0-14v-7M-16-4h-5M16-4h5M-9 18H9M-9 12v6M9 12v6" fill="none" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="-23" r="2.5" fill="#0d9488"/></g>
 <text x="856" y="203" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">ロボット</text>
 <rect x="32" y="230" width="4" height="15" rx="2" fill="#c2410c"/>
-<text x="44" y="242.5" font-size="13.5" fill="#c2410c" font-weight="700">機器ごしの音</text>
+<text x="44" y="242.5" font-size="13.5" fill="#c2410c" font-weight="700">機器ごし</text>
 <rect x="32" y="254" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <g transform="translate(92 296)"><rect x="-25" y="-11" width="50" height="32" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="2.2"/><circle cx="-11" cy="5" r="9" fill="#fff" stroke="#c2410c" stroke-width="2"/><circle cx="-11" cy="5" r="3" fill="#c2410c"/><path d="M5-3h14M5 4h14" fill="none" stroke="#c2410c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="13" r="2.5" fill="#c2410c"/><circle cx="17" cy="13" r="2.5" fill="#c2410c"/><path d="M-15-11L12-25" fill="none" stroke="#c2410c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="104" y="349" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">昔のラジオ</text>
@@ -52,17 +52,23 @@
 <rect x="32" y="376" width="4" height="15" rx="2" fill="#2563eb"/>
 <text x="44" y="388.5" font-size="13.5" fill="#2563eb" font-weight="700">場所の響き</text>
 <rect x="32" y="400" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
-<g transform="translate(104 442)"><path d="M-28 2c0-14 56-14 56 0v10c0 14-56 14-56 0z" fill="#dbeafe" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-28 2c0 13 56 13 56 0" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-14 1c0-6 28-6 28 0s-28 6-28 0z" fill="#86efac" stroke="#15803d" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-23-10v-12M23-10v-12" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="-28" y="-26" width="10" height="6" rx="1" fill="#2563eb"/><rect x="18" y="-26" width="10" height="6" rx="1" fill="#2563eb"/></g>
+<g transform="translate(92 442)"><path d="M-28 2c0-14 56-14 56 0v10c0 14-56 14-56 0z" fill="#dbeafe" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-28 2c0 13 56 13 56 0" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-14 1c0-6 28-6 28 0s-28 6-28 0z" fill="#86efac" stroke="#15803d" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-23-10v-12M23-10v-12" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="-28" y="-26" width="10" height="6" rx="1" fill="#2563eb"/><rect x="18" y="-26" width="10" height="6" rx="1" fill="#2563eb"/></g>
 <text x="104" y="495" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">スタジアム</text>
+<rect x="120" y="406" width="50" height="18" rx="9" fill="#f1f5f9"/>
+<text x="145" y="419" font-size="11" fill="#475569" text-anchor="middle">観客</text>
 <rect x="182.4" y="400" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <g transform="translate(254.4 442)"><path d="M-27-22H27V20H-27z" fill="#dbeafe" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-27-22h20c0 20-8 34-20 36zM27-22H7c0 20 8 34 20 36z" fill="#93c5fd"/><rect x="-16" y="13" width="32" height="7" rx="0" fill="#2563eb"/><g transform="translate(0 0) scale(0.62)"><rect x="-6" y="-16" width="12" height="20" rx="6" fill="#0f172a"/><path d="M-11-4a11 11 0 0 0 22 0M0 7v8M-6 15h12" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <text x="254.4" y="495" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">コンサートホール</text>
 <rect x="332.8" y="400" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
-<g transform="translate(404.8 442)"><path d="M-27 2h54c0 14-7 19-14 19h-26c-7 0-14-5-14-19z" fill="#dbeafe" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 2v-17c0-7 10-7 10-1M-14 21v4M14 21v4" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M0-6q-4-5 0-10t0-9M11-6q-4-5 0-10t0-9" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(392.8 442)"><path d="M-27 2h54c0 14-7 19-14 19h-26c-7 0-14-5-14-19z" fill="#dbeafe" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 2v-17c0-7 10-7 10-1M-14 21v4M14 21v4" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M0-6q-4-5 0-10t0-9M11-6q-4-5 0-10t0-9" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="404.8" y="495" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">お風呂</text>
+<rect x="420.8" y="406" width="50" height="18" rx="9" fill="#f1f5f9"/>
+<text x="445.8" y="419" font-size="11" fill="#475569" text-anchor="middle">お湯</text>
 <rect x="483.2" y="400" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
-<g transform="translate(555.2 442)"><path d="M-29 22V2C-29-30 29-30 29 2v20z" fill="#94a3b8"/><path d="M-17 22V6C-17-15 17-15 17 6v16z" fill="#1e293b"/><path d="M-5 22L-1 4h2l4 18z" fill="#fde68a"/></g>
+<g transform="translate(543.2 442)"><path d="M-29 22V2C-29-30 29-30 29 2v20z" fill="#94a3b8"/><path d="M-17 22V6C-17-15 17-15 17 6v16z" fill="#1e293b"/><path d="M-5 22L-1 4h2l4 18z" fill="#fde68a"/></g>
 <text x="555.2" y="495" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">洞窟・トンネル</text>
+<rect x="571.2" y="406" width="50" height="18" rx="9" fill="#f1f5f9"/>
+<text x="596.2" y="419" font-size="11" fill="#475569" text-anchor="middle">水滴</text>
 <rect x="633.6" y="400" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <g transform="translate(693.6 442)"><path d="M-28-15q7-6 14 0t14 0 14 0 14 0" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-10" cy="3" r="5" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><circle cx="6" cy="-3" r="3.5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><circle cx="-2" cy="16" r="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/><path d="M4 14c6-7 15-7 19 0-4 7-13 7-19 0zM4 14l-6-5v10z" fill="#93c5fd" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="705.6" y="495" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">水中</text>
@@ -72,7 +78,7 @@
 <g transform="translate(856 442)"><rect x="-4" y="-24" width="9" height="48" rx="1" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/><path d="M-24-6q5 6 0 12M-17-11q8 11 0 22M-11-16q11 16 0 32" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12-5q4 5 0 10M18-8q5 8 0 16" fill="none" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="856" y="495" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">隣の部屋</text>
 <rect x="32" y="522" width="4" height="15" rx="2" fill="#7c3aed"/>
-<text x="44" y="534.5" font-size="13.5" fill="#7c3aed" font-weight="700">音質を整える</text>
+<text x="44" y="534.5" font-size="13.5" fill="#7c3aed" font-weight="700">音質</text>
 <rect x="32" y="546" width="144" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <g transform="translate(104 588)"><circle cx="-5" cy="-5" r="15" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.2"/><path d="M6 6L20 20" fill="none" stroke="#7c3aed" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12-5h2l3-7 4 14 3-7h2" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="104" y="641" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">くっきり</text>
@@ -83,7 +89,7 @@
 <g transform="translate(404.8 588)"><rect x="-18" y="-25" width="36" height="50" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.2"/><circle cx="0" cy="8" r="12" fill="#fff" stroke="#7c3aed" stroke-width="2.2"/><circle cx="0" cy="8" r="4.5" fill="#7c3aed"/><circle cx="0" cy="-14" r="5" fill="#fff" stroke="#7c3aed" stroke-width="2"/><path d="M24-2q7 10 0 20M-24-2q-7 10 0 20" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="404.8" y="641" font-size="12.5" fill="#0f172a" font-weight="700" text-anchor="middle">重低音</text>
 <text x="500" y="570" font-size="13.5" fill="#0f172a" font-weight="700">効果の強さは0〜100%（初期値は70%）</text>
-<text x="500" y="592" font-size="12.5" fill="#475569">再生しながら切り替えて、聞き比べられる</text>
+<text x="500" y="592" font-size="12.5" fill="#475569">「試聴」しながら切り替えて、聞き比べられる</text>
 <rect x="500" y="610" width="50" height="18" rx="9" fill="#e2e8f0"/>
 <text x="525" y="623" font-size="11" fill="#475569" text-anchor="middle">雑音</text>
 <text x="560" y="623.5" font-size="12.5" fill="#475569">印のあるものは、雑音などの大きさも変えられる</text>
