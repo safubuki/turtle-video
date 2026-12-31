@@ -160,7 +160,12 @@ import ClipColorSettingsPanel from './sections/ClipColorSettingsPanel';
 import { VideoTitleSettingsBlock } from './sections/VideoTitleSettingsPanel';
 import PreviewSection from './sections/PreviewSection';
 import AiModal from './modals/AiModal';
+import AiExternalNoticeModal from './modals/AiExternalNoticeModal';
 import SettingsModal, { getStoredApiKey } from './modals/SettingsModal';
+import {
+  hasAcknowledgedAiExternalNotice,
+  saveAiExternalNoticeAcknowledged,
+} from '../utils/aiNarrationNoticePreference';
 import SaveLoadModal from './modals/SaveLoadModal';
 import SectionHelpModal from './modals/SectionHelpModal';
 import type {
@@ -530,6 +535,9 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [aiNarrationTakes, setAiNarrationTakes] = useState<AiNarrationTakeCandidate[]>([]);
   const [aiTakeGenerationProgress, setAiTakeGenerationProgress] = useState<AiNarrationTakeProgress | null>(null);
   const [aiTakePartialFailureNotice, setAiTakePartialFailureNotice] = useState('');
+  const [pendingAiStudioLaunch, setPendingAiStudioLaunch] = useState<
+    { kind: 'add' } | { kind: 'edit'; id: string } | null
+  >(null);
   const [activeHelpSection, setActiveHelpSection] = useState<SectionHelpKey | null>(null);
   const [activeHelpInitialCategory, setActiveHelpInitialCategory] = useState<string | undefined>(undefined);
   const [exportPreparationStep, setExportPreparationStep] = useState<ExportPreparationStep | null>(null);
@@ -987,14 +995,18 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   }, []);
 
   useEffect(() => {
-    if (!offlineMode || !showAiModal) return;
+    if (!offlineMode) return;
+    if (pendingAiStudioLaunch !== null) {
+      setPendingAiStudioLaunch(null);
+    }
+    if (!showAiModal) return;
     aiSpeechSessionIdRef.current += 1;
     discardAiNarrationTakes();
     setAiTakeGenerationProgress(null);
     setAiTakePartialFailureNotice('');
     setEditingNarrationId(null);
     closeAiModal();
-  }, [offlineMode, showAiModal, closeAiModal, discardAiNarrationTakes]);
+  }, [offlineMode, pendingAiStudioLaunch, showAiModal, closeAiModal, discardAiNarrationTakes]);
 
   // --- 動的キャンバスサイズ: 出力モード（横 / 縦 / 素材に合わせる）と素材寸法に応じて
   // プレビュー・エクスポート用キャンバスサイズを更新する。
@@ -3718,7 +3730,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     pausePreviewBeforeEdit('open-header-modal');
   }, [pausePreviewBeforeEdit]);
 
-  const handleAddAiNarration = useCallback(() => {
+  const launchAddAiNarration = useCallback(() => {
     if (offlineMode) return;
     pausePreviewBeforeEdit('add-ai-narration');
     discardAiNarrationTakes();
@@ -3738,7 +3750,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
     openAiModal();
   }, [offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiSecondVoice, setAiSecondDelivery, setAiTtsEngine, setAiVoiceStyle]);
 
-  const handleEditAiNarration = useCallback((id: string) => {
+  const launchEditAiNarration = useCallback((id: string) => {
     if (offlineMode) return;
     const target = narrations.find((clip) => clip.id === id);
     if (!target || !target.isAiEditable) return;
@@ -3770,6 +3782,44 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       : DEFAULT_NARRATION_DELIVERY));
     openAiModal();
   }, [narrations, offlineMode, openAiModal, pausePreviewBeforeEdit, cancelAiScript, discardAiNarrationTakes, setAiNarrationScene, setAiPrompt, setAiPromptDetail, setAiScript, setAiVoice, setAiSecondVoice, setAiSecondDelivery, setAiVoiceStyle, setAiTtsEngine, setAiTtsTone, setAiTtsPace, setAiTtsStyleDetail]);
+
+  const handleAddAiNarration = useCallback(() => {
+    if (offlineMode) return;
+    if (!hasAcknowledgedAiExternalNotice()) {
+      pausePreviewBeforeEdit('add-ai-narration');
+      setPendingAiStudioLaunch({ kind: 'add' });
+      return;
+    }
+    launchAddAiNarration();
+  }, [offlineMode, pausePreviewBeforeEdit, launchAddAiNarration]);
+
+  const handleEditAiNarration = useCallback((id: string) => {
+    if (offlineMode) return;
+    const target = narrations.find((clip) => clip.id === id);
+    if (!target || !target.isAiEditable) return;
+    if (!hasAcknowledgedAiExternalNotice()) {
+      pausePreviewBeforeEdit('edit-ai-narration');
+      setPendingAiStudioLaunch({ kind: 'edit', id });
+      return;
+    }
+    launchEditAiNarration(id);
+  }, [narrations, offlineMode, pausePreviewBeforeEdit, launchEditAiNarration]);
+
+  const handleConfirmAiExternalNotice = useCallback(() => {
+    const pending = pendingAiStudioLaunch;
+    saveAiExternalNoticeAcknowledged();
+    setPendingAiStudioLaunch(null);
+    if (!pending || offlineMode) return;
+    if (pending.kind === 'add') {
+      launchAddAiNarration();
+    } else {
+      launchEditAiNarration(pending.id);
+    }
+  }, [pendingAiStudioLaunch, offlineMode, launchAddAiNarration, launchEditAiNarration]);
+
+  const handleCancelAiExternalNotice = useCallback(() => {
+    setPendingAiStudioLaunch(null);
+  }, []);
 
   const handleOpenSettingsModal = useCallback(() => {
     pausePreviewBeforeHeaderModal();
@@ -5011,6 +5061,13 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         />
       )}
 
+      {/* AI External Transmission First-Use Notice Modal */}
+      <AiExternalNoticeModal
+        isOpen={pendingAiStudioLaunch !== null}
+        onConfirm={handleConfirmAiExternalNotice}
+        onCancel={handleCancelAiExternalNotice}
+      />
+
       {/* AI Modal */}
       <AiModal
         isOpen={showAiModal}
@@ -5487,7 +5544,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
                 onTogglePlay={togglePlay}
                 onSeekBy={handleStampSeekBy}
                 onDismissFloatingPreview={handleDismissFloatingPreview}
-                floatingPreviewBlocked={showAiModal || showSettings || showProjectManager || editingNarrationId !== null || activeHelpSection !== null}
+                floatingPreviewBlocked={showAiModal || pendingAiStudioLaunch !== null || showSettings || showProjectManager || editingNarrationId !== null || activeHelpSection !== null}
                 floatingPreviewBottomObstructionRef={captionStampBarRef}
                 floatingPreviewBottomObstructionActive={previewCaptionIds !== null}
                 onStop={handleStop}

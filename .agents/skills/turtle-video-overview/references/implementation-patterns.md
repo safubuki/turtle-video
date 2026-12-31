@@ -5687,3 +5687,13 @@ export 終了（成功/失敗/中断）
   - 実画面との不一致・誤記を修正（保存枠数「2 スロット」→手動3枠＋自動1枠、存在しない「SD(480p)」「＋ 時分割行を挿入」の削除、PC幅での「（クリックで開く）…（開く）」二重表示解消、アプリヘルプカテゴリ見出し誤り、キャプションぼかし説明、モバイルカラーピッカー「色相・明度」、エンドロール `aria-label`、WebM 完了画面の過去形表記、apple-safari のタイトル項目非表示漏れ等）。
   - モバイル実画面（375px・360px）で検証し、`formatAccordionTitle` の `whitespace-nowrap` による子見出しと `[AI]` バッジの重なり解消、キャプション追加見本バッジ色（緑→黄）修正、`ステップ 1〜5` 枠内余白修正、動画・画像親ヘッダーの3つ目の比率アイコン追加、タイミング打ち見本の途中切れ解消を実施した。
 - **注意**: 新規・変更したヘルプ SVG は `vector_figure_tool.py audit --strict` と `help_system_tool.py validate --svg --min-width 343` の両方で監査し、実画面のボタン名・タブ名と用語を揃えること。`apple-safari` 非対応機能の `item.diagram` / `bullet.diagram` は `sectionHelp.ts` の flavor 分岐で確実に除外し、子アコーディオン主見出しには `whitespace-nowrap` を付けないこと。
+
+### 13-337. AIナレーション初回起動時の外部AI送信・業務利用注意モーダル
+
+- **ファイル**: `src/utils/aiNarrationNoticePreference.ts`（新規）, `src/components/modals/AiExternalNoticeModal.tsx`（新規）, `src/components/TurtleVideo.tsx`, `src/test/aiExternalNoticeModal.test.tsx`（新規）
+- **対象 flavor**: shared UI（`standard` / `apple-safari` 共通。両 flavor で AI ナレーションスタジオ起動前に初回確認を実施）。
+- **対策**:
+  - `handleAddAiNarration` / `handleEditAiNarration` で `hasAcknowledgedAiExternalNotice()`（`localStorage` キー `turtle-video-ai-external-notice-ack`、利用不可環境ではセッション内フォールバック）を確認し、未確認なら `pendingAiStudioLaunch` をセットして `AiExternalNoticeModal` のみ表示する。
+  - 「OK」押下時のみ確認済みを保存して `AiModal` を開き、2 回目以降は注意モーダルを表示しない。「キャンセル」／`×`／`Escape`／戻る操作で閉じた場合は保存せず、次回起動時も必ず再表示する。
+  - `AiExternalNoticeModal` は確認モーダルから `AiModal` へ連続遷移する際、`OK` 押下時は `window.history.back()` を呼ばず `replaceState` で履歴マーカーのみ除去する（`history.back()` の非同期 `popstate` が直後に開いた `AiModal` を閉じてしまう競合を防ぐ）。
+- **注意**: `hasAcknowledgedAiExternalNotice()` は通常のブラウザ環境で `localStorage` を直接参照し、ストレージ例外時のみメモリフォールバックへ切り替えること（テストで `localStorage.removeItem` した際に古いメモリ値が残らないようにするため）。`floatingPreviewBlocked` にも `pendingAiStudioLaunch !== null` を含めること。
