@@ -1,0 +1,359 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1080" role="img"
+  aria-label="絵でわかるタートルビデオ4枚目。色分けシークと撮影、全体波形と無音ナビ、音割れ検出と自動修正、スマホ追従ミニ小窓、MP4書出しと表紙、60fpsコマ補間、字幕だけ書き出し、書き出し進行保護、自動1枠と手動3枠保存、オフラインとPWA、ログと図解ヘルプ、誤操作防止と端末対応を図解。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="anatomy-callout" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>絵でわかる タートルビデオ：確認・書出・保存・端末</title>
+<rect x="0.5" y="0.5" width="1599" height="1079" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+<!-- ヘッダー帯 -->
+<rect x="21" y="14" width="1558" height="76" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<circle cx="56" cy="52" r="20" fill="#0f9d68"/>
+<path d="M44 55q12-16 24 0z" fill="#d1fae5"/>
+<circle cx="68" cy="51" r="3" fill="#d1fae5"/>
+<rect x="88" y="29" width="52" height="24" rx="12" fill="#0f766e"/>
+<text x="114" y="45.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">4/4</text>
+<text x="152" y="47" font-size="22" fill="#0f172a" font-weight="700">絵でわかる タートルビデオ：確認・書出・保存・端末</text>
+<text x="88" y="75" font-size="12.5" fill="#475569">絵と一言だけで全機能がわかるビジュアル一覧（4/4）</text>
+
+<!-- 右上凡例 -->
+<rect x="1126" y="28" width="438" height="48" rx="10" fill="#f0fdfa" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1140" y="43" width="38" height="18" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="1159" y="56" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1188" y="49" font-size="11.5" fill="#0f172a" font-weight="700">Android・パソコン限定</text>
+<text x="1188" y="66" font-size="10.8" fill="#475569">表記なしは iPhone・iPad でも使えます</text>
+
+<!-- 12枚の図解タイル (4列 x 3行) -->
+<g>
+  <rect x="21" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="116" width="352" height="192" rx="10" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 116)">
+    
+    <rect x="20" y="20" width="312" height="150" rx="10" fill="#0f172a"/>
+    <g transform="translate(90 30) scale(1.0750 0.9111)"><rect x="0" y="0" width="160" height="90" rx="4.7" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="34" y="122" width="88" height="9" rx="3" fill="#2563eb"/>
+    <rect x="124" y="122" width="60" height="9" rx="3" fill="#eab308"/>
+    <rect x="186" y="122" width="56" height="9" rx="3" fill="#06b6d4"/>
+    <rect x="244" y="122" width="44" height="9" rx="3" fill="#9333ea"/>
+    <rect x="290" y="122" width="28" height="9" rx="3" fill="#64748b"/>
+    <circle cx="136" cy="126.5" r="6.5" fill="#ffffff"/>
+    <text x="42" y="154" font-size="11" fill="#93c5fd" font-weight="700">0:12.34</text>
+    <text x="128" y="154" font-size="10.5" fill="#cbd5e1" text-anchor="middle">-3秒</text>
+    <rect x="150" y="144" width="10" height="10" rx="2" fill="#e2e8f0"/>
+    <circle cx="182" cy="149" r="11" fill="#2563eb"/>
+    <polygon points="179.6,144.2 187.8,149.0 179.6,153.8" fill="#ffffff"/>
+    <text x="214" y="154" font-size="10.5" fill="#cbd5e1" text-anchor="middle">+3秒</text>
+    <rect x="282" y="140" width="34" height="18" rx="5" fill="#10b981"/>
+    <circle cx="299" cy="149" r="4.5" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+    
+  </g>
+  <circle cx="49" cy="334" r="11" fill="#15803d"/>
+  <text x="49" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+  <text x="68" y="339" font-size="14.8" fill="#0f172a" font-weight="700">色分けシーク＆撮影</text>
+  
+  <text x="41" y="373" font-size="12.5" fill="#475569">1/100秒シーク・区間色分け・実解像度PNG撮影</text>
+</g>
+<g>
+  <rect x="415" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="116" width="352" height="192" rx="10" fill="#f0f9ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 116)">
+    
+    <rect x="20" y="26" width="312" height="82" rx="9" fill="#0f172a"/>
+    <rect x="116" y="28" width="34" height="78" fill="#f59e0b" fill-opacity="0.24"/>
+    <rect x="236" y="28" width="28" height="78" fill="#f59e0b" fill-opacity="0.24"/>
+    <line x1="116" y1="28" x2="116" y2="106" stroke="#fbbf24" stroke-width="1.6"/>
+    <line x1="150" y1="28" x2="150" y2="106" stroke="#fbbf24" stroke-width="1.6"/>
+    <line x1="236" y1="28" x2="236" y2="106" stroke="#fbbf24" stroke-width="1.6"/>
+    <path d="M30 67h12l4-18 4 36 5-24 4 16 4-10 5 20 5-22 5 12h68l4-20 4 38 5-22 4 14 5-18 5 16h44l4-16 4 32 5-20 4 12h34" fill="none" stroke="#60a5fa" stroke-width="2"/>
+    <rect x="38" y="124" width="128" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+    <text x="102" y="147" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">« 無音：前へ</text>
+    <rect x="186" y="124" width="128" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+    <text x="250" y="147" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">無音：次へ »</text>
+    
+  </g>
+  <circle cx="443" cy="334" r="11" fill="#0284c7"/>
+  <text x="443" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+  <text x="462" y="339" font-size="14.8" fill="#0f172a" font-weight="700">全体波形＆無音ナビ</text>
+  <rect x="741" y="324" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="759.0" y="337.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="435" y="373" font-size="12.5" fill="#475569">波形タップ移動＆無音境界へ一発ジャンプ</text>
+</g>
+<g>
+  <rect x="809" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="116" width="352" height="192" rx="10" fill="#fffbeb" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 116)">
+    
+    <rect x="20" y="26" width="142" height="90" rx="9" fill="#0f172a"/>
+    <line x1="26" y1="40" x2="156" y2="40" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="3 2"/>
+    <path d="M30 72l12-18 10 28 12-42 12 48 12-46 12 38 12-20 12 12h24" fill="none" stroke="#fbbf24" stroke-width="2.2"/>
+    <text x="91" y="108" font-size="10.8" fill="#fde68a" font-weight="700" text-anchor="middle">音割れ検出</text>
+    <path d="M168 71h22M183 65l8 6-8 6" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="196" y="26" width="136" height="90" rx="9" fill="#0f172a" stroke="#4ade80" stroke-width="1.5"/>
+    <line x1="202" y1="40" x2="326" y2="40" stroke="#4ade80" stroke-width="1.3" stroke-dasharray="3 2"/>
+    <path d="M206 72l12-11 10 17 12-24 12 26 12-24 12 20 12-13 12 9h20" fill="none" stroke="#60a5fa" stroke-width="2.2"/>
+    <text x="264" y="108" font-size="10.8" fill="#86efac" font-weight="700" text-anchor="middle">安全音量へ</text>
+    <rect x="42" y="132" width="268" height="34" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.3"/>
+    <text x="176" y="154" font-size="11.5" fill="#b45309" font-weight="700" text-anchor="middle">音量を自動調整 ／ 箇所へ移動</text>
+    
+  </g>
+  <circle cx="837" cy="334" r="11" fill="#d97706"/>
+  <text x="837" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+  <text x="856" y="339" font-size="14.8" fill="#0f172a" font-weight="700">音割れ検出＆自動修正</text>
+  <rect x="1135" y="324" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1153.0" y="337.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="829" y="373" font-size="12.5" fill="#475569">音割れ箇所を自動検出し、ボタン1つで限界調整</text>
+</g>
+<g>
+  <rect x="1203" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="116" width="352" height="192" rx="10" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 116)">
+    
+    <rect x="38" y="16" width="112" height="162" rx="15" fill="#0f172a" stroke="#334155" stroke-width="1.8"/>
+    <rect x="48" y="28" width="92" height="28" rx="4" fill="#1e293b"/>
+    <rect x="48" y="62" width="92" height="30" rx="4" fill="#1e293b"/>
+    <rect x="70" y="98" width="76" height="68" rx="8" fill="#111827" stroke="#4ade80" stroke-width="2"/>
+    <g transform="translate(76 104) scale(0.4000 0.4222)"><rect x="0" y="0" width="160" height="90" rx="7.5" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <text x="86" y="158" font-size="9.5" fill="#cbd5e1" text-anchor="middle">-3</text>
+    <polygon points="105.1,149.8 112.2,154.0 105.1,158.2" fill="#4ade80"/>
+    <text x="130" y="158" font-size="9.5" fill="#cbd5e1" text-anchor="middle">+3</text>
+
+    <rect x="170" y="34" width="160" height="52" rx="9" fill="#ffffff" stroke="#86efac" stroke-width="1.3"/>
+    <text x="250" y="56" font-size="11.5" fill="#15803d" font-weight="700" text-anchor="middle">画面外で自動出現</text>
+    <text x="250" y="74" font-size="10.5" fill="#475569" text-anchor="middle">再生・停止・シーク完備</text>
+    <rect x="170" y="102" width="160" height="52" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="250" y="124" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">邪魔しない自動退避</text>
+    <text x="250" y="142" font-size="10.5" fill="#475569" text-anchor="middle">バーや書出時は退避</text>
+    
+  </g>
+  <circle cx="1231" cy="334" r="11" fill="#16a34a"/>
+  <text x="1231" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+  <text x="1250" y="339" font-size="14.8" fill="#0f172a" font-weight="700">スマホ追従ミニ小窓</text>
+  
+  <text x="1223" y="373" font-size="12.5" fill="#475569">下の欄を編集中も右下の小窓で映像を確認</text>
+</g>
+<g>
+  <rect x="21" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="428" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 428)">
+    
+    <rect x="24" y="28" width="122" height="136" rx="10" fill="#2563eb"/>
+    <g transform="translate(34 40) scale(0.6375 0.6889)"><rect x="0" y="0" width="160" height="90" rx="7.8" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <text x="85" y="128" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle">MP4</text>
+    <text x="85" y="149" font-size="10.5" fill="#dbeafe" text-anchor="middle">表紙サムネ埋込</text>
+
+    <rect x="160" y="30" width="172" height="38" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
+    <text x="246" y="54" font-size="12" fill="#1d4ed8" font-weight="700" text-anchor="middle">自動（最大 1080p）</text>
+    <rect x="160" y="78" width="81" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="200.5" y="101" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">フルHD</text>
+    <rect x="251" y="78" width="81" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="291.5" y="101" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">HD</text>
+    <rect x="160" y="124" width="172" height="38" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1"/>
+    <text x="246" y="148" font-size="11" fill="#15803d" font-weight="700" text-anchor="middle">非対応時はWebM切替</text>
+    
+  </g>
+  <circle cx="49" cy="646" r="11" fill="#2563eb"/>
+  <text x="49" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+  <text x="68" y="651" font-size="14.8" fill="#0f172a" font-weight="700">MP4書出し・品質・表紙</text>
+  <rect x="323" y="636" width="60" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="353.0" y="649.5" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">一部 A/P</text>
+  <text x="41" y="685" font-size="12.5" fill="#475569">画質選択とMP4カバーアート埋め込みに対応</text>
+</g>
+<g>
+  <rect x="415" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="428" width="352" height="192" rx="10" fill="#ecfdf5" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 428)">
+    
+    <rect x="18" y="36" width="62" height="62" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+    <circle cx="38" cy="67" r="11" fill="#2563eb"/>
+    <text x="49" y="116" font-size="10.5" fill="#475569" text-anchor="middle">元のコマ</text>
+
+    <rect x="102" y="30" width="62" height="68" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="4 2"/>
+    <circle cx="133" cy="64" r="11" fill="#16a34a"/>
+    <text x="133" y="116" font-size="10.8" fill="#15803d" font-weight="700" text-anchor="middle">補うコマ</text>
+
+    <rect x="186" y="36" width="62" height="62" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+    <circle cx="226" cy="67" r="11" fill="#2563eb"/>
+    <text x="217" y="116" font-size="10.5" fill="#475569" text-anchor="middle">元のコマ</text>
+
+    <rect x="270" y="30" width="62" height="68" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="4 2"/>
+    <circle cx="310" cy="64" r="11" fill="#16a34a"/>
+    <text x="301" y="116" font-size="10.8" fill="#15803d" font-weight="700" text-anchor="middle">補うコマ</text>
+
+    <rect x="22" y="134" width="308" height="34" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.3"/>
+    <text x="176" y="156" font-size="11.2" fill="#15803d" font-weight="700" text-anchor="middle">全60fps素材は自動切替・場面転換保護</text>
+    
+  </g>
+  <circle cx="443" cy="646" r="11" fill="#059669"/>
+  <text x="443" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+  <text x="462" y="651" font-size="14.8" fill="#0f172a" font-weight="700">60fps＆コマ補間</text>
+  <rect x="741" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="759.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="435" y="685" font-size="12.5" fill="#475569">間のコマを作ってなめらかに、60fps自動判別</text>
+</g>
+<g>
+  <rect x="809" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="428" width="352" height="192" rx="10" fill="#f0fdfa" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 428)">
+    
+    <rect x="20" y="30" width="96" height="96" rx="9" fill="#e2e8f0" stroke="#0d9488" stroke-width="1.6"/>
+    <rect x="28" y="38" width="16" height="16" fill="#ffffff"/><rect x="60" y="38" width="16" height="16" fill="#ffffff"/><rect x="92" y="38" width="16" height="16" fill="#ffffff"/>
+    <rect x="44" y="54" width="16" height="16" fill="#ffffff"/><rect x="76" y="54" width="16" height="16" fill="#ffffff"/>
+    <text x="68" y="96" font-size="14" fill="#0f172a" font-weight="700" text-anchor="middle">字幕</text>
+    <text x="68" y="152" font-size="11.5" fill="#0f766e" font-weight="700" text-anchor="middle">透過WebM</text>
+
+    <rect x="128" y="30" width="96" height="96" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
+    <text x="176" y="84" font-size="14.5" fill="#ffffff" font-weight="700" text-anchor="middle">白文字キー</text>
+    <text x="176" y="152" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">黒/白 MP4</text>
+
+    <rect x="236" y="30" width="96" height="96" rx="9" fill="#ffffff" stroke="#eab308" stroke-width="1.6"/>
+    <text x="284" y="62" font-size="11.5" fill="#854d0e" font-weight="700" text-anchor="middle">00:01→04</text>
+    <rect x="252" y="76" width="64" height="6" rx="3" fill="#cbd5e1"/>
+    <rect x="252" y="90" width="48" height="6" rx="3" fill="#cbd5e1"/>
+    <text x="284" y="152" font-size="11.5" fill="#b45309" font-weight="700" text-anchor="middle">SRT / VTT</text>
+    
+  </g>
+  <circle cx="837" cy="646" r="11" fill="#0d9488"/>
+  <text x="837" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">7</text>
+  <text x="856" y="651" font-size="14.8" fill="#0f172a" font-weight="700">字幕だけ書き出し</text>
+  <rect x="1135" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1153.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="829" y="685" font-size="12.5" fill="#475569">透過WebM・キー用MP4・SRT/VTT単独DLに対応</text>
+</g>
+<g>
+  <rect x="1203" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="428" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 428)">
+    
+    <rect x="20" y="24" width="312" height="144" rx="10" fill="#0f172a"/>
+    <rect x="34" y="40" width="84" height="28" rx="6" fill="#14532d"/>
+    <text x="76" y="59" font-size="11" fill="#86efac" font-weight="700" text-anchor="middle">1 準備</text>
+    <rect x="128" y="40" width="96" height="28" rx="6" fill="#2563eb"/>
+    <text x="176" y="59" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">2 映像作成</text>
+    <rect x="234" y="40" width="84" height="28" rx="6" fill="#1e293b"/>
+    <text x="276" y="59" font-size="11" fill="#94a3b8" text-anchor="middle">3 保存</text>
+    <rect x="34" y="84" width="284" height="12" rx="6" fill="#1e293b"/>
+    <rect x="34" y="84" width="194" height="12" rx="6" fill="#3b82f6"/>
+    <rect x="34" y="114" width="192" height="36" rx="7" fill="#451a03" stroke="#d97706" stroke-width="1"/>
+    <text x="130" y="137" font-size="10.8" fill="#fde68a" text-anchor="middle">未DL戻りを警告で保護</text>
+    <rect x="236" y="114" width="82" height="36" rx="7" fill="#7f1d1d" stroke="#ef4444" stroke-width="1"/>
+    <text x="277" y="137" font-size="11.5" fill="#fecaca" font-weight="700" text-anchor="middle">中止</text>
+    
+  </g>
+  <circle cx="1231" cy="646" r="11" fill="#2563eb"/>
+  <text x="1231" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">8</text>
+  <text x="1250" y="651" font-size="14.8" fill="#0f172a" font-weight="700">安心の書き出し保護</text>
+  
+  <text x="1223" y="685" font-size="12.5" fill="#475569">段階進捗・モニター切替・保存忘れ警告・中止可</text>
+</g>
+<g>
+  <rect x="21" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="740" width="352" height="192" rx="10" fill="#ecfdf5" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 740)">
+    
+    <rect x="20" y="26" width="148" height="138" rx="9" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+    <circle cx="94" cy="70" r="22" fill="#ffffff" stroke="#059669" stroke-width="2.2"/>
+    <path d="M94 58v13l8 5" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="94" y="118" font-size="12" fill="#047857" font-weight="700" text-anchor="middle">自動保存 1枠</text>
+    <text x="94" y="140" font-size="10.5" fill="#475569" text-anchor="middle">オフ/1/2/5分</text>
+
+    <rect x="180" y="26" width="152" height="40" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.3"/>
+    <text x="256" y="51" font-size="11.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">① 手動保存（名前付）</text>
+    <rect x="180" y="75" width="152" height="40" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.3"/>
+    <text x="256" y="100" font-size="11.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">② 手動保存（サムネ）</text>
+    <rect x="180" y="124" width="152" height="40" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="256" y="149" font-size="11" fill="#475569" text-anchor="middle">③ 保存・黒白PNG生成</text>
+    
+  </g>
+  <circle cx="49" cy="958" r="11" fill="#047857"/>
+  <text x="49" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">9</text>
+  <text x="68" y="963" font-size="14.8" fill="#0f172a" font-weight="700">自動1枠＋手動3枠保存</text>
+  
+  <text x="41" y="997" font-size="12.5" fill="#475569">途中で閉じても続きから再開、失敗復旧・診断付</text>
+</g>
+<g>
+  <rect x="415" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="740" width="352" height="192" rx="10" fill="#f0fdfa" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 740)">
+    
+    <rect x="20" y="26" width="148" height="64" rx="9" fill="#ffffff" stroke="#0d9488" stroke-width="1.4"/>
+    <circle cx="46" cy="58" r="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+    <path d="M40 52l12 12" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+    <text x="66" y="54" font-size="11.5" fill="#0f766e" font-weight="700">オフライン</text>
+    <text x="66" y="72" font-size="10.2" fill="#475569">通信を完全停止</text>
+
+    <rect x="184" y="26" width="148" height="64" rx="9" fill="#ffffff" stroke="#818cf8" stroke-width="1.4"/>
+    <circle cx="210" cy="58" r="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>
+    <circle cx="208" cy="58" r="3.5" fill="none" stroke="#4f46e5" stroke-width="1.5"/>
+    <path d="M212 58h6" stroke="#4f46e5" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="230" y="54" font-size="11.5" fill="#4338ca" font-weight="700">APIキー</text>
+    <text x="230" y="72" font-size="10.2" fill="#475569">保存・マスク管理</text>
+
+    <rect x="20" y="102" width="148" height="62" rx="9" fill="#f0fdf4" stroke="#86efac" stroke-width="1.3"/>
+    <text x="94" y="129" font-size="11.8" fill="#15803d" font-weight="700" text-anchor="middle">ホーム画面に追加</text>
+    <text x="94" y="149" font-size="10.2" fill="#475569" text-anchor="middle">アプリ風に起動(PWA)</text>
+
+    <rect x="184" y="102" width="148" height="62" rx="9" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.3"/>
+    <text x="258" y="129" font-size="11.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">更新確認＆履歴</text>
+    <text x="258" y="149" font-size="10.2" fill="#475569" text-anchor="middle">通知バナー・一括クリア</text>
+    
+  </g>
+  <circle cx="443" cy="958" r="11" fill="#0f766e"/>
+  <text x="443" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">10</text>
+  <text x="462" y="963" font-size="14.8" fill="#0f172a" font-weight="700">オフライン・更新・PWA</text>
+  
+  <text x="435" y="997" font-size="12.5" fill="#475569">通信を止めて編集、ホーム追加でアプリ風起動</text>
+</g>
+<g>
+  <rect x="809" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="740" width="352" height="192" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 740)">
+    
+    <rect x="20" y="26" width="158" height="138" rx="9" fill="#0f172a"/>
+    <text x="36" y="52" font-size="11.5" fill="#93c5fd" font-weight="700">ログ 3モード</text>
+    <text x="36" y="74" font-size="10.5" fill="#cbd5e1">標準 / 境界 / 詳細</text>
+    <rect x="34" y="92" width="130" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="99" y="110" font-size="10.5" fill="#86efac" font-weight="700" text-anchor="middle">解析設定レポート</text>
+    <text x="99" y="144" font-size="10" fill="#94a3b8" text-anchor="middle">本文・キー自動除外</text>
+
+    <rect x="190" y="26" width="142" height="64" rx="9" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+    <circle cx="218" cy="58" r="15" fill="#2563eb"/>
+    <text x="218" y="63.5" font-size="16" fill="#ffffff" font-weight="700" text-anchor="middle">?</text>
+    <text x="242" y="54" font-size="12" fill="#1d4ed8" font-weight="700">図解ヘルプ</text>
+    <text x="242" y="73" font-size="10.2" fill="#475569">UI見本つき</text>
+
+    <rect x="190" y="100" width="142" height="64" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="261" y="128" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">ライセンス内蔵</text>
+    <text x="261" y="148" font-size="10.2" fill="#475569" text-anchor="middle">GPLv3・第三者一覧</text>
+    
+  </g>
+  <circle cx="837" cy="958" r="11" fill="#334155"/>
+  <text x="837" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">11</text>
+  <text x="856" y="963" font-size="14.8" fill="#0f172a" font-weight="700">ログ・ヘルプ・規約</text>
+  
+  <text x="829" y="997" font-size="12.5" fill="#475569">安全な解析レポート出力と図解つきアプリ内案内</text>
+</g>
+<g>
+  <rect x="1203" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="740" width="352" height="192" rx="10" fill="#f0fdfa" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 740)">
+    
+    <rect x="18" y="26" width="158" height="138" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4"/>
+    <text x="97" y="50" font-size="11.5" fill="#0f766e" font-weight="700" text-anchor="middle">操作保護の工夫</text>
+    <circle cx="34" cy="72" r="6.5" fill="#16a34a" fill-opacity="0.16"/><path d="M30.8 72.2l2.3 2.4 4.4-5" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="76" font-size="10.8" fill="#0f172a">スワイプ誤操作防止</text>
+    <circle cx="34" cy="96" r="6.5" fill="#16a34a" fill-opacity="0.16"/><path d="M30.8 96.2l2.3 2.4 4.4-5" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="100" font-size="10.8" fill="#0f172a">−/＋長押し加速</text>
+    <circle cx="34" cy="120" r="6.5" fill="#16a34a" fill-opacity="0.16"/><path d="M30.8 120.2l2.3 2.4 4.4-5" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="124" font-size="10.8" fill="#0f172a">縦表示の枠を自動拡張</text>
+    <circle cx="34" cy="144" r="6.5" fill="#16a34a" fill-opacity="0.16"/><path d="M30.8 144.2l2.3 2.4 4.4-5" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="148" font-size="10.8" fill="#0f172a">未保存の離脱警告</text>
+
+    <rect x="186" y="26" width="146" height="64" rx="9" fill="#f0fdf4" stroke="#86efac" stroke-width="1.4"/>
+    <text x="259" y="54" font-size="12" fill="#15803d" font-weight="700" text-anchor="middle">Android / PC</text>
+    <text x="259" y="74" font-size="10.5" fill="#475569" text-anchor="middle">標準モード（全機能）</text>
+
+    <rect x="186" y="100" width="146" height="64" rx="9" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+    <text x="259" y="128" font-size="12" fill="#b45309" font-weight="700" text-anchor="middle">iPhone / iPad</text>
+    <text x="259" y="148" font-size="10.5" fill="#475569" text-anchor="middle">Safari安定優先モード</text>
+    
+  </g>
+  <circle cx="1231" cy="958" r="11" fill="#0f766e"/>
+  <text x="1231" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">12</text>
+  <text x="1250" y="963" font-size="14.8" fill="#0f172a" font-weight="700">誤操作防止＆端末対応</text>
+  
+  <text x="1223" y="997" font-size="12.5" fill="#475569">スマホで触りやすく、端末に合わせて最適動作</text>
+</g>
+
+<!-- フッターナビ -->
+<rect x="21" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="133.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">1/4  基本・動画と画像</text><rect x="257" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="369.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">2/4  文字・タイトル・ロゴ</text><rect x="493" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="605.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">3/4  音・エフェクト・AI</text><rect x="729" y="1042" width="224" height="24" rx="12" fill="#0f766e" stroke="#0f766e" stroke-width="1"/><text x="841.0" y="1058" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">4/4  確認・書出・保存・端末</text><text x="1579" y="1058" font-size="11" fill="#64748b" text-anchor="end">Turtle Video v6.0.3  絵でわかる機能一覧（全4枚）</text>
+</svg>

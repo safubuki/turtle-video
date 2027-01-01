@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1080" role="img"
+  aria-label="タートルビデオ全機能マップ3枚目。動画音・BGM・ナレーションの3トラック管理、BGM自動調整と音源内トリミング、ナレーション波形と現在位置分割、種類別の音声一括設定、4分類重ね掛けの音声エフェクト22種、背景音と人の声の除去、AIナレーションの原稿生成・掛け合い・声探し・聞き比べを網羅。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="swimlane-timeline" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>タートルビデオ 全機能マップ：BGM・ナレーション・音声加工・AI</title>
+<rect x="0.5" y="0.5" width="1599" height="1079" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+<!-- ヘッダー帯 -->
+<rect x="16" y="14" width="1568" height="78" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<!-- タートルアイコン -->
+<circle cx="52" cy="53" r="20" fill="#0f9d68"/>
+<path d="M40 56q12-16 24 0z" fill="#d1fae5"/>
+<circle cx="64" cy="52" r="3" fill="#d1fae5"/>
+<!-- シート番号 -->
+<rect x="84" y="31" width="52" height="24" rx="12" fill="#7c3aed"/>
+<text x="110" y="47.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">3/4</text>
+<text x="148" y="49" font-size="22" fill="#0f172a" font-weight="700">タートルビデオ 全機能マップ：BGM・ナレーション・音声加工・AI</text>
+<text x="84" y="76" font-size="12.5" fill="#475569">BGM・ナレーション波形・一括設定・エフェクト22種・AI音声</text>
+
+<!-- 右上凡例 -->
+<rect x="1108" y="30" width="460" height="46" rx="10" fill="#faf5ff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1122" y="45" width="34" height="16" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="1139" y="57" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1166" y="50" font-size="11.5" fill="#0f172a" font-weight="700">Android・パソコン（標準モード）限定</text>
+<text x="1166" y="67" font-size="10.8" fill="#475569">表記なしは iPhone・iPad（Safari）も対応</text>
+
+<!-- ビジュアル概要帯 (y=104..220) -->
+
+<rect x="16" y="104" width="1568" height="114" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+<!-- 左: 3トラック音声レーン -->
+<rect x="30" y="116" width="494" height="90" rx="10" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1"/>
+<text x="46" y="136" font-size="12.5" fill="#7e22ce" font-weight="700">3 種類の音を重ねて調整（各 0〜300%・種類別一括設定 A/P）</text>
+<text x="46" y="156" font-size="10.5" fill="#2563eb" font-weight="700">動画音</text>
+<rect x="108" y="146" width="180" height="12" rx="4" fill="#93c5fd"/>
+<rect x="296" y="146" width="210" height="12" rx="4" fill="#60a5fa"/>
+<text x="46" y="175" font-size="10.5" fill="#9333ea" font-weight="700">BGM</text>
+<rect x="108" y="165" width="230" height="12" rx="4" fill="#d8b4fe"/>
+<rect x="344" y="165" width="162" height="12" rx="4" fill="#c084fc"/>
+<text x="46" y="194" font-size="10.5" fill="#4f46e5" font-weight="700">ナレ</text>
+<rect x="132" y="184" width="128" height="12" rx="4" fill="#a5b4fc"/>
+<rect x="316" y="184" width="142" height="12" rx="4" fill="#818cf8"/>
+
+<!-- 中央: 音声エフェクト4分類重ね掛け -->
+<rect x="538" y="116" width="492" height="90" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+<text x="554" y="136" font-size="12.5" fill="#0f766e" font-weight="700">音声エフェクト 22種：4分類を重ね掛け（端末内DSP・試聴付き）</text>
+<g transform="translate(554 148)">
+  <rect x="0" y="0" width="104" height="44" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1"/>
+  <text x="52" y="19" font-size="10.5" fill="#0f766e" font-weight="700" text-anchor="middle">声を変える</text>
+  <text x="52" y="34" font-size="9.5" fill="#475569" text-anchor="middle">8種（アニメ声等）</text>
+  <text x="113" y="27" font-size="13" fill="#0d9488" font-weight="700" text-anchor="middle">+</text>
+
+  <rect x="122" y="0" width="104" height="44" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1"/>
+  <text x="174" y="19" font-size="10.5" fill="#c2410c" font-weight="700" text-anchor="middle">機器ごし</text>
+  <text x="174" y="34" font-size="9.5" fill="#475569" text-anchor="middle">5種（ラジオ等）</text>
+  <text x="235" y="27" font-size="13" fill="#0d9488" font-weight="700" text-anchor="middle">+</text>
+
+  <rect x="244" y="0" width="104" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1"/>
+  <text x="296" y="19" font-size="10.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">場所の響き</text>
+  <text x="296" y="34" font-size="9.5" fill="#475569" text-anchor="middle">6種（ホール等）</text>
+  <text x="357" y="27" font-size="13" fill="#0d9488" font-weight="700" text-anchor="middle">+</text>
+
+  <rect x="366" y="0" width="94" height="44" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+  <text x="413" y="19" font-size="10.5" fill="#6d28d9" font-weight="700" text-anchor="middle">音質</text>
+  <text x="413" y="34" font-size="9.5" fill="#475569" text-anchor="middle">3種（重低音等）</text>
+</g>
+
+<!-- 右: AIナレーション4ステップ -->
+<rect x="1044" y="116" width="526" height="90" rx="10" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1"/>
+<text x="1060" y="136" font-size="12.5" fill="#4338ca" font-weight="700">AIナレーション（Gemini API・共通／字幕自動連動のみ A/P）</text>
+<g transform="translate(1060 148)">
+  <rect x="0" y="0" width="108" height="44" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1"/>
+  <text x="54" y="19" font-size="10.2" fill="#b45309" font-weight="700" text-anchor="middle">初回確認</text>
+  <text x="54" y="34" font-size="9.8" fill="#475569" text-anchor="middle">外部送信・注意</text>
+  <path d="M112 22h8" stroke="#6366f1" stroke-width="1.4"/>
+
+  <rect x="124" y="0" width="116" height="44" rx="8" fill="#ffffff" stroke="#818cf8" stroke-width="1"/>
+  <text x="182" y="19" font-size="10.2" fill="#4338ca" font-weight="700" text-anchor="middle">原稿・掛け合い</text>
+  <text x="182" y="34" font-size="9.8" fill="#475569" text-anchor="middle">読み方・間19種</text>
+  <path d="M244 22h8" stroke="#6366f1" stroke-width="1.4"/>
+
+  <rect x="256" y="0" width="112" height="44" rx="8" fill="#ffffff" stroke="#818cf8" stroke-width="1"/>
+  <text x="312" y="19" font-size="10.2" fill="#4338ca" font-weight="700" text-anchor="middle">声・話し方</text>
+  <text x="312" y="34" font-size="9.8" fill="#475569" text-anchor="middle">30声+・雰囲気9種</text>
+  <path d="M372 22h8" stroke="#6366f1" stroke-width="1.4"/>
+
+  <rect x="384" y="0" width="110" height="44" rx="8" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.2"/>
+  <text x="439" y="19" font-size="10.2" fill="#15803d" font-weight="700" text-anchor="middle">1〜3案比較</text>
+  <text x="439" y="34" font-size="9.8" fill="#475569" text-anchor="middle">試聴・WAV・採用</text>
+</g>
+
+
+<!-- 機能カード群 (y=232..1034) -->
+<rect x="16" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="16" y="232" width="508" height="38" rx="12" fill="#faf5ff"/>
+<rect x="16" y="258" width="508" height="12" fill="#faf5ff"/>
+<line x1="16" y1="270" x2="524" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="240" width="24" height="22" rx="6" fill="#9333ea"/>
+<text x="40" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="60" y="256" font-size="14" fill="#0f172a" font-weight="700">BGM の追加・自動調整・トリミング</text>
+<circle cx="34" cy="284" r="3.2" fill="#9333ea"/>
+<text x="44" y="288" font-size="12" fill="#0f172a" font-weight="700">音声追加＆動画から音声のみ抽出</text>
+<text x="44" y="305.5" font-size="11" fill="#475569">音声ファイルに加え、音声付き動画の音だけをBGM化</text>
+<text x="44" y="321.3" font-size="11" fill="#475569">PCは閉じた見出しバーへドラッグ&amp;ドロップ追加可</text>
+<line x1="30" y1="332.2" x2="510" y2="332.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="346.1" r="3.2" fill="#9333ea"/>
+<text x="44" y="350.1" font-size="12" fill="#0f172a" font-weight="700">複数曲管理（Safariは1曲）</text>
+<text x="44" y="367.6" font-size="11" fill="#475569">複数BGMの並べ替え・コピー（末尾へ配置）・削除 [A/P]</text>
+<text x="44" y="383.40000000000003" font-size="11" fill="#475569">Safariは1曲専用（頭出し・開始遅延・音量・フェード）</text>
+<line x1="30" y1="394.3" x2="510" y2="394.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="408.20000000000005" r="3.2" fill="#9333ea"/>
+<text x="44" y="412.20000000000005" font-size="12" fill="#0f172a" font-weight="700">動画尺に合わせた自動調整 ON/OFF</text>
+<rect x="480" y="401.20000000000005" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="496" y="412.20000000000005" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="44" y="429.70000000000005" font-size="11" fill="#475569">ONで末尾BGMを自動伸縮。尺外は「無効」退避→自動復帰</text>
+<text x="44" y="445.50000000000006" font-size="11" fill="#475569">「設定を末尾に固定」ボタンで現在の長さに確定可能</text>
+<line x1="30" y1="456.4" x2="510" y2="456.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="470.30000000000007" r="3.2" fill="#9333ea"/>
+<text x="44" y="474.30000000000007" font-size="12" fill="#0f172a" font-weight="700">音源の現在位置でトリミング</text>
+<rect x="480" y="463.30000000000007" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="496" y="474.30000000000007" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="44" y="491.80000000000007" font-size="11" fill="#475569">再生中の音源位置をそのまま開始点／終了点へ反映</text>
+<text x="44" y="507.6000000000001" font-size="11" fill="#475569">開始・終了スライダー＆数値（0.1秒刻み）でも調整</text>
+<line x1="30" y1="518.5" x2="510" y2="518.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="532.4000000000001" r="3.2" fill="#9333ea"/>
+<text x="44" y="536.4000000000001" font-size="12" fill="#0f172a" font-weight="700">開始位置・音量・フェード</text>
+<text x="44" y="553.9000000000001" font-size="11" fill="#475569">開始位置（0秒リセット）・音量 0〜300%・ミュート</text>
+<text x="44" y="569.7" font-size="11" fill="#475569">フェードイン/アウト 0.5・1・2秒（スマホ縦表示は枠拡張）</text>
+<rect x="546" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="546" y="232" width="508" height="38" rx="12" fill="#eef2ff"/>
+<rect x="546" y="258" width="508" height="12" fill="#eef2ff"/>
+<line x1="546" y1="270" x2="1054" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="558" y="240" width="24" height="22" rx="6" fill="#4f46e5"/>
+<text x="570" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="590" y="256" font-size="14" fill="#0f172a" font-weight="700">ナレーション配置・波形・分割・連動</text>
+<circle cx="564" cy="284" r="3.2" fill="#4f46e5"/>
+<text x="574" y="288" font-size="12" fill="#0f172a" font-weight="700">複数管理とファイル保存</text>
+<text x="574" y="305.5" font-size="11" fill="#475569">AI生成＋録音音声を混在管理（AI/FILEバッジ・再編集）</text>
+<text x="574" y="321.3" font-size="11" fill="#475569">生成・追加した音声は個別にWAVファイル保存可能</text>
+<line x1="560" y1="332.2" x2="1040" y2="332.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="346.1" r="3.2" fill="#4f46e5"/>
+<text x="574" y="350.1" font-size="12" fill="#0f172a" font-weight="700">開始位置＆終了マーカー（▼）</text>
+<text x="574" y="367.6" font-size="11" fill="#475569">0秒リセット＆スライダー上に終了位置▼を表示</text>
+<text x="574" y="383.40000000000003" font-size="11" fill="#475569">動画尺をはみ出すとアンバー色で警告、プレビュー反映可</text>
+<line x1="560" y1="394.3" x2="1040" y2="394.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="408.20000000000005" r="3.2" fill="#4f46e5"/>
+<text x="574" y="412.20000000000005" font-size="12" fill="#0f172a" font-weight="700">現在位置で分割＆コピー</text>
+<rect x="1010" y="401.20000000000005" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1026" y="412.20000000000005" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="574" y="429.70000000000005" font-size="11" fill="#475569">再生区間内の現在位置で前半・後半へワンタップ分割</text>
+<text x="574" y="445.50000000000006" font-size="11" fill="#475569">コピーでトリム後末尾へ続けて複製配置</text>
+<line x1="560" y1="456.4" x2="1040" y2="456.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="470.30000000000007" r="3.2" fill="#4f46e5"/>
+<text x="574" y="474.30000000000007" font-size="12" fill="#0f172a" font-weight="700">トリミング波形＆無音区切り検出</text>
+<rect x="1010" y="463.30000000000007" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1026" y="474.30000000000007" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="574" y="491.80000000000007" font-size="11" fill="#475569">緑（開始）・赤（終了）・黄（自動検出の無音最大24件）</text>
+<text x="574" y="507.6000000000001" font-size="11" fill="#475569">無音ラインをタップして開始／終了へワンタップ反映</text>
+<line x1="560" y1="518.5" x2="1040" y2="518.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="532.4000000000001" r="3.2" fill="#4f46e5"/>
+<text x="574" y="536.4000000000001" font-size="12" fill="#0f172a" font-weight="700">声に合わせてキャプション自動生成</text>
+<rect x="1010" y="525.4000000000001" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1026" y="536.4000000000001" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="574" y="553.9000000000001" font-size="11" fill="#475569">AI原稿と声を端末内で照合し自動で字幕カード化（無通信）</text>
+<text x="574" y="569.7" font-size="11" fill="#475569">ナレーションの移動・削除に連動、再生成もワンタップ</text>
+<rect x="1076" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1076" y="232" width="508" height="38" rx="12" fill="#eff6ff"/>
+<rect x="1076" y="258" width="508" height="12" fill="#eff6ff"/>
+<line x1="1076" y1="270" x2="1584" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1088" y="240" width="24" height="22" rx="6" fill="#2563eb"/>
+<text x="1100" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="1120" y="256" font-size="14" fill="#0f172a" font-weight="700">種類ごとの「音声 一括設定」</text>
+<rect x="1538" y="245" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1554" y="256" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="1094" cy="284" r="3.2" fill="#2563eb"/>
+<text x="1104" y="288" font-size="12" fill="#0f172a" font-weight="700">3種類それぞれに独立配置</text>
+<text x="1104" y="305.5" font-size="11" fill="#475569">動画・BGM・ナレーションの各欄先頭で個別に効く</text>
+<line x1="1090" y1="316.4" x2="1570" y2="316.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="330.3" r="3.2" fill="#2563eb"/>
+<text x="1104" y="334.3" font-size="12" fill="#0f172a" font-weight="700">一括ミュート（事前ON対応）</text>
+<text x="1104" y="351.8" font-size="11" fill="#475569">素材が0件でも先にONでき、後から追加した素材へ即継承</text>
+<line x1="1090" y1="362.7" x2="1570" y2="362.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="376.6" r="3.2" fill="#2563eb"/>
+<text x="1104" y="380.6" font-size="12" fill="#0f172a" font-weight="700">一括音量（0〜300%）</text>
+<text x="1104" y="398.1" font-size="11" fill="#475569">ONの間は個別スライダーを保護し、同種類を同じ音量へ</text>
+<line x1="1090" y1="409.0" x2="1570" y2="409.0" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="422.90000000000003" r="3.2" fill="#2563eb"/>
+<text x="1104" y="426.90000000000003" font-size="12" fill="#0f172a" font-weight="700">音量を揃える（ノーマライズ）</text>
+<text x="1104" y="444.40000000000003" font-size="11" fill="#475569">2件以上を比較して録音差を自動補正（倍率バッジ表示）</text>
+<text x="1104" y="460.20000000000005" font-size="11" fill="#475569">「平均に揃える」または「最大に揃える」の2方式を選択</text>
+<line x1="1090" y1="471.1" x2="1570" y2="471.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="485.00000000000006" r="3.2" fill="#2563eb"/>
+<text x="1104" y="489.00000000000006" font-size="12" fill="#0f172a" font-weight="700">音割れしない最大まで上げる</text>
+<text x="1104" y="506.50000000000006" font-size="11" fill="#475569">他の種類の音を変えず、その種類を音割れ限界まで一括上げ</text>
+<line x1="1090" y1="517.4" x2="1570" y2="517.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="531.3000000000001" r="3.2" fill="#2563eb"/>
+<text x="1104" y="535.3000000000001" font-size="12" fill="#0f172a" font-weight="700">一括音声エフェクト＆一括解除</text>
+<text x="1104" y="552.8000000000001" font-size="11" fill="#475569">4分類重ね掛けをまとめて適用・先頭カード音声で試聴</text>
+<text x="1104" y="568.6" font-size="11" fill="#475569">個別設定を優先し、「すべて一括に合わせる」で戻せる</text>
+<rect x="16" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="16" y="640" width="508" height="38" rx="12" fill="#f0fdfa"/>
+<rect x="16" y="666" width="508" height="12" fill="#f0fdfa"/>
+<line x1="16" y1="678" x2="524" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="648" width="24" height="22" rx="6" fill="#0d9488"/>
+<text x="40" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+<text x="60" y="664" font-size="14" fill="#0f172a" font-weight="700">音声エフェクト 22種（4分類重ね掛け）</text>
+<rect x="478" y="653" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="494" y="664" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="34" cy="692" r="3.2" fill="#0d9488"/>
+<text x="44" y="696" font-size="12" fill="#0f172a" font-weight="700">声を変える（8種）</text>
+<text x="44" y="713.5" font-size="11" fill="#475569">低い声 / 高い声 / 子どもの声 / アニメ声（女性・男性）</text>
+<text x="44" y="729.3" font-size="11" fill="#475569">ヘリウムの声 / インタビュー声 / ロボット</text>
+<line x1="30" y1="738.9" x2="510" y2="738.9" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="750.5999999999999" r="3.2" fill="#0d9488"/>
+<text x="44" y="754.5999999999999" font-size="12" fill="#0f172a" font-weight="700">機器ごし（5種）</text>
+<text x="44" y="772.0999999999999" font-size="11" fill="#475569">昔のラジオ※ / 電話※ / 無線機※ / 拡声器 / 古いレコード※</text>
+<line x1="30" y1="781.7" x2="510" y2="781.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="793.3999999999999" r="3.2" fill="#0d9488"/>
+<text x="44" y="797.3999999999999" font-size="12" fill="#0f172a" font-weight="700">場所の響き（6種）</text>
+<text x="44" y="814.8999999999999" font-size="11" fill="#475569">スタジアム※ / コンサートホール / お風呂※</text>
+<text x="44" y="830.6999999999998" font-size="11" fill="#475569">洞窟・トンネル※ / 水中※ / 隣の部屋</text>
+<line x1="30" y1="840.3" x2="510" y2="840.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="851.9999999999998" r="3.2" fill="#0d9488"/>
+<text x="44" y="855.9999999999998" font-size="12" fill="#0f172a" font-weight="700">音質（3種）</text>
+<text x="44" y="873.4999999999998" font-size="11" fill="#475569">くっきり（声強調）/ あたたかい / 重低音</text>
+<line x1="30" y1="883.1" x2="510" y2="883.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="894.7999999999997" r="3.2" fill="#0d9488"/>
+<text x="44" y="898.7999999999997" font-size="12" fill="#0f172a" font-weight="700">強さ・環境音・余韻・試聴ループ</text>
+<text x="44" y="916.2999999999997" font-size="11" fill="#475569">強さ 0〜100%（既定70%）、※8種は環境音 0〜100%（40%）</text>
+<text x="44" y="932.0999999999997" font-size="11" fill="#475569">余韻最大3秒。試聴ループ中に切り替えて即聞き比べ</text>
+<line x1="30" y1="941.7" x2="510" y2="941.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="953.3999999999996" r="3.2" fill="#0d9488"/>
+<text x="44" y="957.3999999999996" font-size="12" fill="#0f172a" font-weight="700">適用範囲と安全設計</text>
+<text x="44" y="974.8999999999996" font-size="11" fill="#475569">動画・BGM・ナレ全対応（Web Audio端末内処理・無通信）</text>
+<text x="44" y="990.6999999999996" font-size="11" fill="#475569">一括とカード併用時はカード優先、「なし」で個別解除</text>
+<rect x="546" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="546" y="640" width="508" height="38" rx="12" fill="#fff7ed"/>
+<rect x="546" y="666" width="508" height="12" fill="#fff7ed"/>
+<line x1="546" y1="678" x2="1054" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="558" y="648" width="24" height="22" rx="6" fill="#c2410c"/>
+<text x="570" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="590" y="664" font-size="14" fill="#0f172a" font-weight="700">背景音・人の声の除去（動画専用）</text>
+<rect x="1008" y="653" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1024" y="664" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="564" cy="692" r="3.2" fill="#c2410c"/>
+<text x="574" y="696" font-size="12" fill="#0f172a" font-weight="700">端末内AI分離（音声は外へ出ない）</text>
+<text x="574" y="713.5" font-size="11" fill="#475569">初回のみ分離AIモデル（約24MB）を取得し端末内で処理</text>
+<text x="574" y="729.3" font-size="11" fill="#475569">設定欄を開くと0%でも自動解析開始（進捗＆再試行付）</text>
+<line x1="560" y1="740.1" x2="1040" y2="740.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="754.0999999999999" r="3.2" fill="#c2410c"/>
+<text x="574" y="758.0999999999999" font-size="12" fill="#0f172a" font-weight="700">独立2軸スライダー・同時併用</text>
+<text x="574" y="775.5999999999999" font-size="11" fill="#475569">背景音の除去（0〜100%）と人の声の除去（0〜100%）</text>
+<text x="574" y="791.3999999999999" font-size="11" fill="#475569">1%刻みで個別調整、両方同時に組み合わせて使える</text>
+<line x1="560" y1="802.2" x2="1040" y2="802.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="816.1999999999998" r="3.2" fill="#c2410c"/>
+<text x="574" y="820.1999999999998" font-size="12" fill="#0f172a" font-weight="700">時間で変える（S字カーブ・最大24点）</text>
+<text x="574" y="837.6999999999998" font-size="11" fill="#475569">「一定」のほか再生位置へ制御点を置いて場面別に変化</text>
+<text x="574" y="853.4999999999998" font-size="11" fill="#475569">1つの点が両強さを保持、「一定」に戻しても点を一時記憶</text>
+<line x1="560" y1="864.3" x2="1040" y2="864.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="878.2999999999997" r="3.2" fill="#c2410c"/>
+<text x="574" y="882.2999999999997" font-size="12" fill="#0f172a" font-weight="700">処理前後の2段レベルグラフ（dB）</text>
+<text x="574" y="899.7999999999997" font-size="11" fill="#475569">人の声（緑）・背景音（橙）の前後比較と変化dBを表示</text>
+<text x="574" y="915.5999999999997" font-size="11" fill="#475569">グラフをタップしてシーク・制御点を選択して移動</text>
+<line x1="560" y1="926.4" x2="1040" y2="926.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="940.3999999999996" r="3.2" fill="#c2410c"/>
+<text x="574" y="944.3999999999996" font-size="12" fill="#0f172a" font-weight="700">声の過度な低下警告</text>
+<text x="574" y="961.8999999999996" font-size="11" fill="#475569">声が6dB以上下がった区間を秒数で通知し弱め調整を案内</text>
+<rect x="1076" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1076" y="640" width="508" height="38" rx="12" fill="#eef2ff"/>
+<rect x="1076" y="666" width="508" height="12" fill="#eef2ff"/>
+<line x1="1076" y1="678" x2="1584" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1088" y="648" width="24" height="22" rx="6" fill="#4338ca"/>
+<text x="1100" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+<text x="1120" y="664" font-size="14" fill="#0f172a" font-weight="700">AIナレーション（Gemini API）</text>
+<circle cx="1094" cy="692" r="3.2" fill="#4338ca"/>
+<text x="1104" y="696" font-size="12" fill="#0f172a" font-weight="700">初回外部送信確認＆スタジオUI</text>
+<text x="1104" y="713.5" font-size="11" fill="#475569">初回のみ送信範囲と業務利用注意を確認（OK時のみ記憶）</text>
+<text x="1104" y="729.3" font-size="11" fill="#475569">PC 2カラム / スマホ2タブ、オフラインモード時は停止</text>
+<line x1="1090" y1="738.0" x2="1570" y2="738.0" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="747.8499999999999" r="3.2" fill="#4338ca"/>
+<text x="1104" y="751.8499999999999" font-size="12" fill="#0f172a" font-weight="700">AI原稿作成（3モデル＋自動切替）</text>
+<text x="1104" y="769.3499999999999" font-size="11" fill="#475569">テーマ＋書いてほしいこと・スタイル6種・5〜60秒目安</text>
+<text x="1104" y="785.1499999999999" font-size="11" fill="#475569">Helium / 3.8 Flash / Lite 選択・自動切替</text>
+<line x1="1090" y1="793.8" x2="1570" y2="793.8" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="803.6999999999998" r="3.2" fill="#4338ca"/>
+<text x="1104" y="807.6999999999998" font-size="12" fill="#0f172a" font-weight="700">2人の掛け合い＆演出タグ</text>
+<text x="1104" y="825.1999999999998" font-size="11" fill="#475569">A/B個別声・話し方コピー＆Undo・交互自動割当</text>
+<text x="1104" y="840.9999999999998" font-size="11" fill="#475569">読み方辞書50件（候補6件）・部分アクセント5種＋自由</text>
+<line x1="1090" y1="849.7" x2="1570" y2="849.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="859.5499999999997" r="3.2" fill="#4338ca"/>
+<text x="1104" y="863.5499999999997" font-size="12" fill="#0f172a" font-weight="700">間・息づかい（全19種ワンタップ）</text>
+<text x="1104" y="881.0499999999997" font-size="11" fill="#475569">定番4種（少し間/長めの間/ため息/笑い）＋その他15種</text>
+<line x1="1090" y1="889.7" x2="1570" y2="889.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="899.5999999999997" r="3.2" fill="#4338ca"/>
+<text x="1104" y="903.5999999999997" font-size="12" fill="#0f172a" font-weight="700">声の探索・雰囲気9種・3軸アレンジ</text>
+<text x="1104" y="921.0999999999997" font-size="11" fill="#475569">履歴4件・代表男女8声・基本30声・追加音声（用途/年代）</text>
+<text x="1104" y="936.8999999999996" font-size="11" fill="#475569">雰囲気9種重ね掛け・速さ/高さ/抑揚3段階・補足200字</text>
+<line x1="1090" y1="945.6" x2="1570" y2="945.6" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="955.4499999999996" r="3.2" fill="#4338ca"/>
+<text x="1104" y="959.4499999999996" font-size="12" fill="#0f172a" font-weight="700">エンジン2択・1〜3案聞き比べ</text>
+<text x="1104" y="976.9499999999996" font-size="11" fill="#475569">高音質 Flash / 高速 Flash-Lite・一時エラー自動再試行</text>
+<text x="1104" y="992.7499999999995" font-size="11" fill="#475569">原稿全文を見ながらシーク試聴・個別WAV保存・採用</text>
+
+<!-- フッターナビ -->
+<rect x="32" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="144.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">1/4  全体・動画と画像</text><rect x="268" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="380.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">2/4  文字・タイトル・ロゴ</text><rect x="504" y="1044" width="224" height="24" rx="12" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/><text x="616.0" y="1060" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">3/4  音・エフェクト・AI</text><rect x="740" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="852.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">4/4  確認・書出・保存・端末</text><text x="1568" y="1060" font-size="11" fill="#64748b" text-anchor="end">Turtle Video v6.0.3  機能一覧シート（全4枚）</text>
+</svg>

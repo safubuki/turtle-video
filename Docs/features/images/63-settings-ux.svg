@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 462" role="img"
+  aria-label="設定モーダルの機能と操作補助の工夫。設定にはAPIキー、各種設定、ログの3タブがあり、オフラインモード、出力品質、ログモード、解析用設定レポート保存、更新確認、変更履歴、一括クリアを備える。操作補助としてスワイプ誤操作防止、長押し加速、ドラッグアンドドロップ、離脱防止警告などがある。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="table-analogy" data-audit-profile="diagram" data-copy-register="guide">
+<title>設定・診断と、迷わず使える操作の工夫</title>
+<rect x="0.5" y="0.5" width="959" height="461" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">設定・診断と、迷わず使える操作の工夫</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">調査ログからスマホ誤操作防止まで標準で備える</text>
+
+<!-- 左列: 設定モーダル -->
+<rect x="32" y="82" width="440" height="356" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M32 94a12 12 0 0 1 12-12h416a12 12 0 0 1 12 12v22H32z" fill="#1e293b"/>
+<circle cx="52" cy="99" r="7" fill="none" stroke="#93c5fd" stroke-width="1.6"/>
+<circle cx="52" cy="99" r="2.2" fill="#93c5fd"/>
+<text x="68" y="104" font-size="13" fill="#ffffff" font-weight="700">設定モーダル（歯車ボタン）</text>
+
+<rect x="46" y="130" width="90" height="24" rx="6" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1"/>
+<text x="91" y="146" font-size="11.5" fill="#4338ca" font-weight="700" text-anchor="middle">APIキー</text>
+<text x="148" y="141" font-size="12" fill="#0f172a" font-weight="700">キー保存・表示切替</text>
+<text x="148" y="158" font-size="11" fill="#475569">取得手順案内と公式リンク付き</text>
+<line x1="46" y1="172" x2="458" y2="172" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="46" y="186" width="90" height="24" rx="6" fill="#f0fdf4" stroke="#86efac" stroke-width="1"/>
+<text x="91" y="202" font-size="11.5" fill="#15803d" font-weight="700" text-anchor="middle">各種設定</text>
+<text x="148" y="197" font-size="12" fill="#0f172a" font-weight="700">オフライン・出力品質・更新</text>
+<text x="148" y="214" font-size="11" fill="#475569">自動/フルHD/HD、ログ3モード</text>
+<line x1="46" y1="228" x2="458" y2="228" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="46" y="242" width="90" height="24" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="91" y="258" font-size="11.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">ログ・解析</text>
+<text x="148" y="253" font-size="12" fill="#0f172a" font-weight="700">動作ログ・設定レポート保存</text>
+<text x="148" y="270" font-size="11" fill="#475569">原稿・字幕・キーは除外して出力</text>
+<line x1="46" y1="284" x2="458" y2="284" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="46" y="298" width="90" height="24" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+<text x="91" y="314" font-size="11.5" fill="#334155" font-weight="700" text-anchor="middle">情報・規約</text>
+<text x="148" y="309" font-size="12" fill="#0f172a" font-weight="700">変更履歴・動作モード・規約</text>
+<text x="148" y="326" font-size="11" fill="#475569">GPLv3本文と第三者一覧を内蔵</text>
+<line x1="46" y1="340" x2="458" y2="340" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="46" y="352" width="90" height="24" rx="6" fill="#fef2f2" stroke="#fecaca" stroke-width="1"/>
+<text x="91" y="368" font-size="11.5" fill="#dc2626" font-weight="700" text-anchor="middle">一括クリア</text>
+<text x="148" y="364" font-size="12" fill="#0f172a" font-weight="700">編集中のみ初期化（保存は残る）</text>
+
+<rect x="46" y="388" width="412" height="36" rx="8" fill="#fefce8" stroke="#fde047" stroke-width="1"/>
+<text x="252" y="410" font-size="11.5" fill="#854d0e" font-weight="700" text-anchor="middle">黒・白PNG生成や保存失敗リカバリも内蔵</text>
+
+<!-- 右列: 操作補助・安全保護 -->
+<rect x="488" y="82" width="440" height="356" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<path d="M488 94a12 12 0 0 1 12-12h416a12 12 0 0 1 12 12v22H488z" fill="#0d9488"/>
+<path d="M504 99l4 4 8-8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="524" y="104" font-size="13" fill="#ffffff" font-weight="700">誤操作を防ぎ、手早く扱える工夫</text>
+
+<rect x="502" y="130" width="98" height="24" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+<text x="551" y="146" font-size="11" fill="#0f766e" font-weight="700" text-anchor="middle">スワイプ保護</text>
+<text x="612" y="141" font-size="12" fill="#0f172a" font-weight="700">縦スクロール中にバーが動かない</text>
+<text x="612" y="158" font-size="11" fill="#475569">横操作確定時のみ反映（波形も対応）</text>
+<line x1="502" y1="172" x2="914" y2="172" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="502" y="186" width="98" height="24" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+<text x="551" y="202" font-size="11" fill="#0f766e" font-weight="700" text-anchor="middle">長押し加速</text>
+<text x="612" y="197" font-size="12" fill="#0f172a" font-weight="700">−/＋長押しで数値が速く変化</text>
+<text x="612" y="214" font-size="11" fill="#475569">数値左・ボタン右で指が被らない</text>
+<line x1="502" y1="228" x2="914" y2="228" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="502" y="242" width="98" height="24" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+<text x="551" y="258" font-size="11" fill="#1d4ed8" font-weight="700" text-anchor="middle">ドロップ追加</text>
+<text x="612" y="253" font-size="12" fill="#0f172a" font-weight="700">各欄へファイルを落として追加</text>
+<text x="612" y="270" font-size="11" fill="#475569">閉じた見出しにもドロップ可</text>
+<line x1="502" y1="284" x2="914" y2="284" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="502" y="298" width="98" height="24" rx="6" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1"/>
+<text x="551" y="314" font-size="11" fill="#7e22ce" font-weight="700" text-anchor="middle">スマホ操作</text>
+<text x="612" y="309" font-size="12" fill="#0f172a" font-weight="700">下スワイプ・戻るキーで閉じる</text>
+<text x="612" y="326" font-size="11" fill="#475569">BGM・ナレ設定時は縦枠を拡張</text>
+<line x1="502" y1="340" x2="914" y2="340" stroke="#f1f5f9" stroke-width="1"/>
+
+<rect x="502" y="352" width="98" height="24" rx="6" fill="#fef2f2" stroke="#fecaca" stroke-width="1"/>
+<text x="551" y="368" font-size="11" fill="#dc2626" font-weight="700" text-anchor="middle">離脱保護</text>
+<text x="612" y="364" font-size="12" fill="#0f172a" font-weight="700">未保存でページを離れる前に警告</text>
+
+<rect x="502" y="388" width="412" height="36" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+<text x="708" y="410" font-size="11.5" fill="#15803d" font-weight="700" text-anchor="middle">保存方法は端末に合わせ自動切替</text>
+</svg>

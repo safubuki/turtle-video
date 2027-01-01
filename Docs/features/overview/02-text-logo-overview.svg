@@ -1,0 +1,303 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1080" role="img"
+  aria-label="タートルビデオ全機能マップ2枚目。映像の上の5層重ね順、キャプションの単発・まとめ入力・タイミング打ち・AI声合わせ、時分割と一括移動、サイズ・字体・色・背景帯の見た目設定、オープニングタイトル、ウォーターマークとエンドロールを網羅。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="layers-stack" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>タートルビデオ 全機能マップ：キャプション・タイトル・ロゴ</title>
+<rect x="0.5" y="0.5" width="1599" height="1079" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+<!-- ヘッダー帯 -->
+<rect x="16" y="14" width="1568" height="78" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<!-- タートルアイコン -->
+<circle cx="52" cy="53" r="20" fill="#0f9d68"/>
+<path d="M40 56q12-16 24 0z" fill="#d1fae5"/>
+<circle cx="64" cy="52" r="3" fill="#d1fae5"/>
+<!-- シート番号 -->
+<rect x="84" y="31" width="52" height="24" rx="12" fill="#b45309"/>
+<text x="110" y="47.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">2/4</text>
+<text x="148" y="49" font-size="22" fill="#0f172a" font-weight="700">タートルビデオ 全機能マップ：キャプション・タイトル・ロゴ</text>
+<text x="84" y="76" font-size="12.5" fill="#475569">字幕の4通りの入れ方・時分割・見た目・タイトル・ロゴ</text>
+
+<!-- 右上凡例 -->
+<rect x="1108" y="30" width="460" height="46" rx="10" fill="#fffbeb" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1122" y="45" width="34" height="16" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="1139" y="57" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1166" y="50" font-size="11.5" fill="#0f172a" font-weight="700">Android・パソコン（標準モード）限定</text>
+<text x="1166" y="67" font-size="10.8" fill="#475569">表記なしは iPhone・iPad（Safari）も対応</text>
+
+<!-- ビジュアル概要帯 (y=104..220) -->
+
+<rect x="16" y="104" width="1568" height="114" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+<!-- 左: 5層レイヤー重ね順 -->
+<rect x="30" y="116" width="520" height="90" rx="10" fill="#fefce8" stroke="#fde047" stroke-width="1"/>
+<text x="46" y="137" font-size="12.5" fill="#854d0e" font-weight="700">画面の重ね順（映像の色合いを変えても文字・ロゴの色は変わらない）</text>
+<g transform="translate(44 148)">
+  <rect x="0" y="0" width="84" height="44" rx="7" fill="#dbeafe" stroke="#60a5fa" stroke-width="1"/>
+  <text x="42" y="19" font-size="10.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">1 映像</text>
+  <text x="42" y="34" font-size="9.5" fill="#475569" text-anchor="middle">最背面</text>
+  <path d="M88 22h8" stroke="#94a3b8" stroke-width="1.4"/>
+
+  <rect x="100" y="0" width="96" height="44" rx="7" fill="#ccfbf1" stroke="#2dd4bf" stroke-width="1"/>
+  <text x="148" y="19" font-size="10.5" fill="#0f766e" font-weight="700" text-anchor="middle">2 ロゴ</text>
+  <text x="148" y="34" font-size="9.5" fill="#475569" text-anchor="middle">ウォーターマーク</text>
+  <path d="M200 22h8" stroke="#94a3b8" stroke-width="1.4"/>
+
+  <rect x="212" y="0" width="92" height="44" rx="7" fill="#fef9c3" stroke="#eab308" stroke-width="1.2"/>
+  <text x="258" y="19" font-size="10.5" fill="#854d0e" font-weight="700" text-anchor="middle">3 キャプション</text>
+  <text x="258" y="34" font-size="9.5" fill="#475569" text-anchor="middle">字幕・時分割</text>
+  <path d="M308 22h8" stroke="#94a3b8" stroke-width="1.4"/>
+
+  <rect x="320" y="0" width="84" height="44" rx="7" fill="#ede9fe" stroke="#a78bfa" stroke-width="1"/>
+  <text x="362" y="19" font-size="10.5" fill="#6d28d9" font-weight="700" text-anchor="middle">4 タイトル</text>
+  <text x="362" y="34" font-size="9.5" fill="#475569" text-anchor="middle">主・サブ</text>
+  <path d="M408 22h8" stroke="#94a3b8" stroke-width="1.4"/>
+
+  <rect x="420" y="0" width="74" height="44" rx="7" fill="#ffedd5" stroke="#fb923c" stroke-width="1"/>
+  <text x="457" y="19" font-size="10.5" fill="#c2410c" font-weight="700" text-anchor="middle">5 速度</text>
+  <text x="457" y="34" font-size="9.5" fill="#475569" text-anchor="middle">最前面</text>
+</g>
+
+<!-- 中央: キャプション4通りの入れ方 -->
+<rect x="564" y="116" width="530" height="90" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="580" y="137" font-size="12.5" fill="#0f172a" font-weight="700">キャプションの入れ方は 4 通り（用途に合わせて選べる）</text>
+<g transform="translate(580 148)">
+  <rect x="0" y="0" width="116" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="58" y="18" font-size="10.8" fill="#0f172a" font-weight="700" text-anchor="middle">① 単発追加</text>
+  <text x="58" y="34" font-size="9.5" fill="#475569" text-anchor="middle">1枚ずつ（共通）</text>
+
+  <rect x="126" y="0" width="122" height="44" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1"/>
+  <text x="187" y="18" font-size="10.8" fill="#b45309" font-weight="700" text-anchor="middle">② まとめて入力</text>
+  <text x="187" y="34" font-size="9.5" fill="#475569" text-anchor="middle">一括・時刻指定 A/P</text>
+
+  <rect x="258" y="0" width="118" height="44" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1"/>
+  <text x="317" y="18" font-size="10.8" fill="#b45309" font-weight="700" text-anchor="middle">③ タイミング打ち</text>
+  <text x="317" y="34" font-size="9.5" fill="#475569" text-anchor="middle">再生しながら A/P</text>
+
+  <rect x="386" y="0" width="114" height="44" rx="8" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="443" y="18" font-size="10.8" fill="#4338ca" font-weight="700" text-anchor="middle">④ AI声合わせ</text>
+  <text x="443" y="34" font-size="9.5" fill="#475569" text-anchor="middle">端末内照合 A/P</text>
+</g>
+
+<!-- 右: ロゴ切り抜き & エンドロール -->
+<rect x="1108" y="116" width="462" height="90" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+<text x="1124" y="137" font-size="12.5" fill="#0f766e" font-weight="700">ロゴの切り抜き（マスク）とエンドロール（A/P）</text>
+<rect x="1130" y="150" width="30" height="30" fill="#0d9488"/>
+<text x="1145" y="195" font-size="9.8" fill="#475569" text-anchor="middle">四角</text>
+<rect x="1182" y="150" width="30" height="30" rx="8" fill="#0d9488"/>
+<text x="1197" y="195" font-size="9.8" fill="#475569" text-anchor="middle">角丸</text>
+<circle cx="1249" cy="165" r="15" fill="#0d9488"/>
+<text x="1249" y="195" font-size="9.8" fill="#475569" text-anchor="middle">円形</text>
+<circle cx="1302" cy="165" r="15" fill="#0d9488" fill-opacity="0.3" stroke="#0d9488" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="1302" cy="165" r="9" fill="#0d9488"/>
+<text x="1302" y="195" font-size="9.8" fill="#475569" text-anchor="middle">周辺ぼかし</text>
+<rect x="1348" y="148" width="206" height="44" rx="8" fill="#1e293b"/>
+<circle cx="1374" cy="170" r="11" fill="#0f9d68"/>
+<text x="1394" y="166" font-size="10.5" fill="#ffffff" font-weight="700">エンドロール（0.5〜30秒）</text>
+<text x="1394" y="182" font-size="9.5" fill="#c084fc">黒・白・カスタム色 / BGM消音</text>
+
+
+<!-- 機能カード群 (y=232..1034) -->
+<rect x="16" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="16" y="232" width="508" height="38" rx="12" fill="#fffbeb"/>
+<rect x="16" y="258" width="508" height="12" fill="#fffbeb"/>
+<line x1="16" y1="270" x2="524" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="240" width="24" height="22" rx="6" fill="#b45309"/>
+<text x="40" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="60" y="256" font-size="14" fill="#0f172a" font-weight="700">キャプション基本・管理・プレビュー</text>
+<circle cx="34" cy="284" r="3.2" fill="#b45309"/>
+<text x="44" y="288" font-size="12" fill="#0f172a" font-weight="700">単発キャプション追加</text>
+<text x="44" y="305.5" font-size="11" fill="#475569">現在位置から3秒で追加（エンドロール区間にも配置可）</text>
+<text x="44" y="321.3" font-size="11" fill="#475569">インライン編集で複数行改行すると自動で時分割化</text>
+<line x1="30" y1="332.2" x2="510" y2="332.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="346.1" r="3.2" fill="#b45309"/>
+<text x="44" y="350.1" font-size="12" fill="#0f172a" font-weight="700">一括表示/非表示・ロック・一括削除</text>
+<text x="44" y="367.6" font-size="11" fill="#475569">目アイコンでプレビュー＆書出しの表示を一括切替</text>
+<text x="44" y="383.40000000000003" font-size="11" fill="#475569">セクションロック・全件一括削除 [A/P]（タイトル保持）</text>
+<line x1="30" y1="394.3" x2="510" y2="394.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="408.20000000000005" r="3.2" fill="#b45309"/>
+<text x="44" y="412.20000000000005" font-size="12" fill="#0f172a" font-weight="700">行操作と時刻調整</text>
+<text x="44" y="429.70000000000005" font-size="11" fill="#475569">再生中ハイライト・上下移動・Ctrl+Enter確定・Esc取消</text>
+<text x="44" y="445.50000000000006" font-size="11" fill="#475569">開始/終了0.1秒刻み・終了右端で実尺吸着・位置反映</text>
+<line x1="30" y1="456.4" x2="510" y2="456.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="470.30000000000007" r="3.2" fill="#b45309"/>
+<text x="44" y="474.30000000000007" font-size="12" fill="#0f172a" font-weight="700">リアルタイム ミニプレビュー</text>
+<text x="44" y="491.80000000000007" font-size="11" fill="#475569">一括設定・個別設定モーダル両方に搭載</text>
+<text x="44" y="507.6000000000001" font-size="11" fill="#475569">キャプション抜き現在フレームへ重ねてその場で確認</text>
+<line x1="30" y1="518.5" x2="510" y2="518.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="532.4000000000001" r="3.2" fill="#b45309"/>
+<text x="44" y="536.4000000000001" font-size="12" fill="#0f172a" font-weight="700">一括設定＋個別上書き（継承設計）</text>
+<text x="44" y="553.9000000000001" font-size="11" fill="#475569">変更した項目だけ個別上書き、未変更は一括を継承</text>
+<text x="44" y="569.7" font-size="11" fill="#475569">「この個別設定をクリア」で本文・時刻を保ち一括復帰</text>
+<rect x="546" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="546" y="232" width="508" height="38" rx="12" fill="#fefce8"/>
+<rect x="546" y="258" width="508" height="12" fill="#fefce8"/>
+<line x1="546" y1="270" x2="1054" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="558" y="240" width="24" height="22" rx="6" fill="#d97706"/>
+<text x="570" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="590" y="256" font-size="14" fill="#0f172a" font-weight="700">まとめて入力・時分割キャプション</text>
+<rect x="1008" y="245" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1024" y="256" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="564" cy="284" r="3.2" fill="#d97706"/>
+<text x="574" y="288" font-size="12" fill="#0f172a" font-weight="700">カードの作り方 3モード（自動変換）</text>
+<text x="574" y="305.5" font-size="11" fill="#475569">1行カード / 混在（+ 行を時分割へ）/ 空行で時分割</text>
+<line x1="560" y1="316.1" x2="1040" y2="316.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="329.55" r="3.2" fill="#d97706"/>
+<text x="574" y="333.55" font-size="12" fill="#0f172a" font-weight="700">時間記法と編集補助ボタン</text>
+<text x="574" y="351.05" font-size="11" fill="#475569">[MM:SS-MM:SS]・[秒-秒]・~区切りで時刻を一括取込</text>
+<text x="574" y="366.85" font-size="11" fill="#475569">「時分割行を追加」「時間指定だけ消す」を搭載</text>
+<line x1="560" y1="377.4" x2="1040" y2="377.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="390.90000000000003" r="3.2" fill="#d97706"/>
+<text x="574" y="394.90000000000003" font-size="12" fill="#0f172a" font-weight="700">自動割り付け・間隔・スタイル維持</text>
+<text x="574" y="412.40000000000003" font-size="11" fill="#475569">均等割り／固定（0.5〜30秒）、間隔 なし/200ms/0〜10秒</text>
+<text x="574" y="428.20000000000005" font-size="11" fill="#475569">現在位置から開始・はみ出し警告・既存個別スタイル継承</text>
+<line x1="560" y1="438.8" x2="1040" y2="438.8" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="452.25000000000006" r="3.2" fill="#d97706"/>
+<text x="574" y="456.25000000000006" font-size="12" fill="#0f172a" font-weight="700">外部AI音声解析用プロンプト</text>
+<text x="574" y="473.75000000000006" font-size="11" fill="#475569">ヘルプ内からタイムコード文字起こし用プロンプトをコピー</text>
+<line x1="560" y1="484.3" x2="1040" y2="484.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="497.80000000000007" r="3.2" fill="#d97706"/>
+<text x="574" y="501.80000000000007" font-size="12" fill="#0f172a" font-weight="700">時分割キャプションの比例配分</text>
+<text x="574" y="519.3000000000001" font-size="11" fill="#475569">日本語1.0・英数字0.8の読む重みで行ごとの時間を配分</text>
+<text x="574" y="535.1" font-size="11" fill="#475569">カード長を変えると各行の表示時間を自動で再配分</text>
+<line x1="560" y1="545.7" x2="1040" y2="545.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="559.15" r="3.2" fill="#d97706"/>
+<text x="574" y="563.15" font-size="12" fill="#0f172a" font-weight="700">時分割の個別詳細設定</text>
+<text x="574" y="580.65" font-size="11" fill="#475569">フェード単位（カード全体／行ごと）と行の間隔を指定</text>
+<rect x="1076" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1076" y="232" width="508" height="38" rx="12" fill="#fff7ed"/>
+<rect x="1076" y="258" width="508" height="12" fill="#fff7ed"/>
+<line x1="1076" y1="270" x2="1584" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1088" y="240" width="24" height="22" rx="6" fill="#ea580c"/>
+<text x="1100" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="1120" y="256" font-size="14" fill="#0f172a" font-weight="700">タイミング打ち・一括移動</text>
+<rect x="1538" y="245" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1554" y="256" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="1094" cy="284" r="3.2" fill="#ea580c"/>
+<text x="1104" y="288" font-size="12" fill="#0f172a" font-weight="700">画面下部固定バー（2件以上）</text>
+<text x="1104" y="305.5" font-size="11" fill="#475569">プレビューを見ながらボタンを押してリズムよく刻む</text>
+<line x1="1090" y1="316.1" x2="1570" y2="316.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="329.55" r="3.2" fill="#ea580c"/>
+<text x="1104" y="333.55" font-size="12" fill="#0f172a" font-weight="700">交互モード（開始 ↔ 終了）</text>
+<text x="1104" y="351.05" font-size="11" fill="#475569">開始と終了を交互に確定。「⇄」で直前フェーズ打ち直し</text>
+<line x1="1090" y1="361.6" x2="1570" y2="361.6" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="375.1" r="3.2" fill="#ea580c"/>
+<text x="1104" y="379.1" font-size="12" fill="#0f172a" font-weight="700">連続モード（区切って次へ）</text>
+<text x="1104" y="396.6" font-size="11" fill="#475569">1ボタンで次々切り出し（間隔 なし/200ms/0〜10秒）</text>
+<line x1="1090" y1="407.2" x2="1570" y2="407.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="420.65000000000003" r="3.2" fill="#ea580c"/>
+<text x="1104" y="424.65000000000003" font-size="12" fill="#0f172a" font-weight="700">確認特化のプレビュー連携</text>
+<text x="1104" y="442.15000000000003" font-size="11" fill="#475569">確定済み分だけ表示し、終了未確定は押すまで一時延長</text>
+<text x="1104" y="457.95000000000005" font-size="11" fill="#475569">一時表示のため保存データや書き出しには影響しない</text>
+<line x1="1090" y1="468.5" x2="1570" y2="468.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="482.00000000000006" r="3.2" fill="#ea580c"/>
+<text x="1104" y="486.00000000000006" font-size="12" fill="#0f172a" font-weight="700">無音ナビ＆読みやすい位置へ自動調整</text>
+<text x="1104" y="503.50000000000006" font-size="11" fill="#475569">±1秒・再生/一時停止・無音区間への前後ジャンプ</text>
+<text x="1104" y="519.3000000000001" font-size="11" fill="#475569">既定ONで声の切れ目から前後の余白を自動調整</text>
+<line x1="1090" y1="529.9" x2="1570" y2="529.9" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="543.35" r="3.2" fill="#ea580c"/>
+<text x="1104" y="547.35" font-size="12" fill="#0f172a" font-weight="700">まとめて移動（一括シフト）</text>
+<text x="1104" y="564.85" font-size="11" fill="#475569">「すべて」または「[n]番目以降」の間隔を保ち移動</text>
+<text x="1104" y="580.65" font-size="11" fill="#475569">現在位置へ先頭合わせ／0.1〜600秒 早める・遅らせる</text>
+<rect x="16" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="16" y="640" width="508" height="38" rx="12" fill="#fefce8"/>
+<rect x="16" y="666" width="508" height="12" fill="#fefce8"/>
+<line x1="16" y1="678" x2="524" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="648" width="24" height="22" rx="6" fill="#a16207"/>
+<text x="40" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+<text x="60" y="664" font-size="14" fill="#0f172a" font-weight="700">文字の見た目（サイズ・字体・色・帯）</text>
+<circle cx="34" cy="692" r="3.2" fill="#a16207"/>
+<text x="44" y="696" font-size="12" fill="#0f172a" font-weight="700">サイズ（プリセット＋カスタム）</text>
+<text x="44" y="713.5" font-size="11" fill="#475569">小56・中80・大112・特大148px（縦/正方形は自動調整）</text>
+<text x="44" y="729.3" font-size="11" fill="#475569">カスタム 24〜240px で自由指定 [A/P]</text>
+<line x1="30" y1="738.0" x2="510" y2="738.0" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="747.8499999999999" r="3.2" fill="#a16207"/>
+<text x="44" y="751.8499999999999" font-size="12" fill="#0f172a" font-weight="700">字体（基本＋拡張＋PC全フォント）</text>
+<text x="44" y="769.3499999999999" font-size="11" fill="#475569">基本2種：ゴシック・明朝（全端末共通）</text>
+<text x="44" y="785.1499999999999" font-size="11" fill="#475569">A/P：丸ゴシック・実在17書体＋PC全端末フォント読込</text>
+<line x1="30" y1="793.8" x2="510" y2="793.8" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="803.6999999999998" r="3.2" fill="#a16207"/>
+<text x="44" y="807.6999999999998" font-size="12" fill="#0f172a" font-weight="700">位置・文字揃え・カスタムXY</text>
+<text x="44" y="825.1999999999998" font-size="11" fill="#475569">上・中央・下（縦画面は上10%/下80%最適化）・左中右</text>
+<text x="44" y="840.9999999999998" font-size="11" fill="#475569">中央原点 −100〜+100% の自由座標 [A/P]</text>
+<line x1="30" y1="849.7" x2="510" y2="849.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="859.5499999999997" r="3.2" fill="#a16207"/>
+<text x="44" y="863.5499999999997" font-size="12" fill="#0f172a" font-weight="700">文字の縁と色・スマホHSVピッカー</text>
+<rect x="480" y="852.5499999999997" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="496" y="863.5499999999997" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="44" y="881.0499999999997" font-size="11" fill="#475569">縁幅 0〜20px（0.5px刻み）・縁色・文字色・HEX直接入力</text>
+<text x="44" y="896.8499999999997" font-size="11" fill="#475569">スマホは視認性の高い専用HSVカラーピッカーを表示</text>
+<line x1="30" y1="905.5" x2="510" y2="905.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="915.3999999999996" r="3.2" fill="#a16207"/>
+<text x="44" y="919.3999999999996" font-size="12" fill="#0f172a" font-weight="700">背景の帯</text>
+<rect x="480" y="908.3999999999996" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="496" y="919.3999999999996" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="44" y="936.8999999999996" font-size="11" fill="#475569">ON/OFF・背景色・濃さ 0〜100%・角丸 0〜80px</text>
+<line x1="30" y1="945.6" x2="510" y2="945.6" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="955.4499999999996" r="3.2" fill="#a16207"/>
+<text x="44" y="959.4499999999996" font-size="12" fill="#0f172a" font-weight="700">ぼかし・フェード</text>
+<text x="44" y="976.9499999999996" font-size="11" fill="#475569">ぼかし 0〜5px（一括は共通、個別上書きは A/P）</text>
+<text x="44" y="992.7499999999995" font-size="11" fill="#475569">フェードイン/アウト 0.5 / 1 / 2秒（個別ON/OFF可）</text>
+<rect x="546" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="546" y="640" width="508" height="38" rx="12" fill="#eef2ff"/>
+<rect x="546" y="666" width="508" height="12" fill="#eef2ff"/>
+<line x1="546" y1="678" x2="1054" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="558" y="648" width="24" height="22" rx="6" fill="#4f46e5"/>
+<text x="570" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="590" y="664" font-size="14" fill="#0f172a" font-weight="700">オープニングタイトル（全体設定内）</text>
+<rect x="1008" y="653" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1024" y="664" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="564" cy="692" r="3.2" fill="#4f46e5"/>
+<text x="574" y="696" font-size="12" fill="#0f172a" font-weight="700">キャプションとは独立して管理</text>
+<text x="574" y="713.5" font-size="11" fill="#475569">動画冒頭などの見出し専用（一括削除・まとめ入力外）</text>
+<text x="574" y="729.3" font-size="11" fill="#475569">表示ON/OFFを切り替えつつ設定を保持</text>
+<line x1="560" y1="740.1" x2="1040" y2="740.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="754.0999999999999" r="3.2" fill="#4f46e5"/>
+<text x="574" y="758.0999999999999" font-size="12" fill="#0f172a" font-weight="700">主タイトル・サブタイトル</text>
+<text x="574" y="775.5999999999999" font-size="11" fill="#475569">複数行改行に対応し、全行を中央揃えで同時表示</text>
+<text x="574" y="791.3999999999999" font-size="11" fill="#475569">先頭付近フレーム固定のミニプレビューで即確認</text>
+<line x1="560" y1="802.2" x2="1040" y2="802.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="816.1999999999998" r="3.2" fill="#4f46e5"/>
+<text x="574" y="820.1999999999998" font-size="12" fill="#0f172a" font-weight="700">表示時間とプレビュー反映</text>
+<text x="574" y="837.6999999999998" font-size="11" fill="#475569">既定 0〜4秒（0.1秒刻み・最小0.1秒）</text>
+<text x="574" y="853.4999999999998" font-size="11" fill="#475569">「プレビュー位置を反映：開始／終了」で時刻設定</text>
+<line x1="560" y1="864.3" x2="1040" y2="864.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="878.2999999999997" r="3.2" fill="#4f46e5"/>
+<text x="574" y="882.2999999999997" font-size="12" fill="#0f172a" font-weight="700">主・サブ別々の文字スタイル</text>
+<text x="574" y="899.7999999999997" font-size="11" fill="#475569">サイズ（小〜特大＆24〜240px）・字体（PC全フォント）</text>
+<text x="574" y="915.5999999999997" font-size="11" fill="#475569">縁幅 0〜20px・縁色・文字色・ぼかし 0〜5px を個別設定</text>
+<line x1="560" y1="926.4" x2="1040" y2="926.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="940.3999999999996" r="3.2" fill="#4f46e5"/>
+<text x="574" y="944.3999999999996" font-size="12" fill="#0f172a" font-weight="700">位置・共通背景帯・専用フェード</text>
+<text x="574" y="961.8999999999996" font-size="11" fill="#475569">主タイトル位置（上・中・下＋カスタムXY 0〜100%）</text>
+<text x="574" y="977.6999999999996" font-size="11" fill="#475569">共通背景帯（色/濃さ/角丸）・フェード 0.1〜3.0秒</text>
+<rect x="1076" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1076" y="640" width="508" height="38" rx="12" fill="#f0fdfa"/>
+<rect x="1076" y="666" width="508" height="12" fill="#f0fdfa"/>
+<line x1="1076" y1="678" x2="1584" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1088" y="648" width="24" height="22" rx="6" fill="#0d9488"/>
+<text x="1100" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+<text x="1120" y="664" font-size="14" fill="#0f172a" font-weight="700">ロゴ（ウォーターマーク／エンドロール）</text>
+<rect x="1538" y="653" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1554" y="664" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="1094" cy="692" r="3.2" fill="#0d9488"/>
+<text x="1104" y="696" font-size="12" fill="#0f172a" font-weight="700">対応画像・タブ切替併用・プレビュー</text>
+<text x="1104" y="713.5" font-size="11" fill="#475569">PNG / JPEG / WebP 対応。両方同時に設定・利用可能</text>
+<text x="1104" y="729.3" font-size="11" fill="#475569">ロゴミニプレビュー搭載・非表示でも画像と設定を保持</text>
+<line x1="1090" y1="740.1" x2="1570" y2="740.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="754.0999999999999" r="3.2" fill="#0d9488"/>
+<text x="1104" y="758.0999999999999" font-size="12" fill="#0f172a" font-weight="700">ウォーターマーク固有設定</text>
+<text x="1104" y="775.5999999999999" font-size="11" fill="#475569">時間範囲（開始/終了 0.1秒刻み・プレビュー位置反映）</text>
+<text x="1104" y="791.3999999999999" font-size="11" fill="#475569">表示区間を「本編のみ」か「全編（エンドロール含）」選択</text>
+<line x1="1090" y1="802.2" x2="1570" y2="802.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="816.1999999999998" r="3.2" fill="#0d9488"/>
+<text x="1104" y="820.1999999999998" font-size="12" fill="#0f172a" font-weight="700">エンドロール固有設定</text>
+<text x="1104" y="837.6999999999998" font-size="11" fill="#475569">本編後に 0.5〜30秒（0.5秒刻み）を追加延長</text>
+<text x="1104" y="853.4999999999998" font-size="11" fill="#475569">背景（黒/白/カスタムHEX）・BGM徐々に消す・字幕追加可</text>
+<line x1="1090" y1="864.3" x2="1570" y2="864.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="878.2999999999997" r="3.2" fill="#0d9488"/>
+<text x="1104" y="882.2999999999997" font-size="12" fill="#0f172a" font-weight="700">配置・拡大・透過・回転</text>
+<text x="1104" y="899.7999999999997" font-size="11" fill="#475569">中央原点XY＋簡単位置5種（四隅・中央・見切れ自動補正）</text>
+<text x="1104" y="915.5999999999997" font-size="11" fill="#475569">拡大 0.1〜3.0倍（短辺基準）・透過 0〜100%・回転 ±180°</text>
+<line x1="1090" y1="926.4" x2="1570" y2="926.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="940.3999999999996" r="3.2" fill="#0d9488"/>
+<text x="1104" y="944.3999999999996" font-size="12" fill="#0f172a" font-weight="700">切り抜き（マスク）と周辺ぼかし</text>
+<text x="1104" y="961.8999999999996" font-size="11" fill="#475569">四角・角丸・円形、マスクサイズ 5〜100%</text>
+<text x="1104" y="977.6999999999996" font-size="11" fill="#475569">周辺ぼかし（フェザー）0〜40px・フェード 0.5/1/2秒</text>
+
+<!-- フッターナビ -->
+<rect x="32" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="144.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">1/4  全体・動画と画像</text><rect x="268" y="1044" width="224" height="24" rx="12" fill="#b45309" stroke="#b45309" stroke-width="1"/><text x="380.0" y="1060" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">2/4  文字・タイトル・ロゴ</text><rect x="504" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="616.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">3/4  音・エフェクト・AI</text><rect x="740" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="852.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">4/4  確認・書出・保存・端末</text><text x="1568" y="1060" font-size="11" fill="#64748b" text-anchor="end">Turtle Video v6.0.3  機能一覧シート（全4枚）</text>
+</svg>

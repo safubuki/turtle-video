@@ -1,83 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" role="img"
-  aria-label="端末ごとの対応表。iPhoneとiPadでも、素材の追加、トリミング、フェード、サイズと位置と動き、BGM1曲、AIナレーション、キャプション、動画の作成、保存ができる。それ以外の新しい機能はAndroidとパソコンだけ。"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 680" role="img"
+  aria-label="端末ごとの対応表。iPhoneとiPadでも、素材の追加、トリミング、フェード、サイズと伸縮と動き、BGM1曲、AIナレーション、基本キャプション、動画の作成、保存、Safari専用の保存領域診断が使える。それ以外の拡張機能はAndroidとパソコンの標準モードで利用できる。"
   font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
   data-figure-type="checklist-sheet" data-audit-profile="ui-mock" data-copy-register="guide">
 <title>端末ごとの対応</title>
-<rect x="0.5" y="0.5" width="959" height="619" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">端末ごとの対応</text><text x="32" y="62" font-size="12.5" fill="#475569">新しい機能は、Android とパソコンに先行して追加される</text>
+<rect x="0.5" y="0.5" width="959" height="679" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">端末ごとの対応</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">新機能は Android・パソコン先行。iPhone は安定優先</text>
+
 <rect x="32" y="82" width="896" height="34" rx="10" fill="#e2e8f0"/>
 <text x="56" y="104" font-size="13" fill="#0f172a" font-weight="700">機能</text>
 <text x="660" y="104" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">Android・パソコン</text>
 <text x="836" y="104" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">iPhone・iPad</text>
+
+<!-- 動画・画像 -->
 <rect x="32" y="122" width="896" height="150" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
 <rect x="32" y="122" width="84" height="150" rx="8" fill="#eff6ff"/>
 <text x="74" y="202" font-size="13" fill="#2563eb" font-weight="700" text-anchor="middle">動画・画像</text>
 
 <text x="134" y="141.5" font-size="13" fill="#0f172a">追加・並べ替え・トリミング・フェード・音量</text>
-<circle cx="660" cy="137" r="9.5" fill="#16a34a"/><path d="M655.5 137l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="836" cy="137" r="9.5" fill="#16a34a"/><path d="M831.5 137l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="660" cy="137" r="9.5" fill="#16a34a"/><path d="M655.5 137l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="836" cy="137" r="9.5" fill="#16a34a"/><path d="M831.5 137l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="116" y1="152" x2="928" y2="152" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="171.5" font-size="13" fill="#0f172a">サイズ・位置・動き（ズーム）</text>
-<circle cx="660" cy="167" r="9.5" fill="#16a34a"/><path d="M655.5 167l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="836" cy="167" r="9.5" fill="#16a34a"/><path d="M831.5 167l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text x="134" y="171.5" font-size="13" fill="#0f172a">サイズ・縦横伸縮・位置・動き（ズーム・移動）</text>
+<circle cx="660" cy="167" r="9.5" fill="#16a34a"/><path d="M655.5 167l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="836" cy="167" r="9.5" fill="#16a34a"/><path d="M831.5 167l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="116" y1="182" x2="928" y2="182" stroke="#f1f5f9" stroke-width="1"/>
+
 <text x="134" y="201.5" font-size="13" fill="#0f172a">分割・コピー、トランジション、2画面表示</text>
-<circle cx="660" cy="197" r="9.5" fill="#16a34a"/><path d="M655.5 197l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="660" cy="197" r="9.5" fill="#16a34a"/><path d="M655.5 197l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="829" y1="197" x2="843" y2="197" stroke="#94a3b8" stroke-width="2"/>
 <line x1="116" y1="212" x2="928" y2="212" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="231.5" font-size="13" fill="#0f172a">速度、90°回転、ぼかし、色合い</text>
-<circle cx="660" cy="227" r="9.5" fill="#16a34a"/><path d="M655.5 227l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text x="134" y="231.5" font-size="13" fill="#0f172a">再生速度・90°回転・ぼかし・色合い（個別/一括）</text>
+<circle cx="660" cy="227" r="9.5" fill="#16a34a"/><path d="M655.5 227l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="829" y1="227" x2="843" y2="227" stroke="#94a3b8" stroke-width="2"/>
 <line x1="116" y1="242" x2="928" y2="242" stroke="#f1f5f9" stroke-width="1"/>
+
 <text x="134" y="261.5" font-size="13" fill="#0f172a">縦9:16、素材に合わせる、タイトル、ロゴ</text>
-<circle cx="660" cy="257" r="9.5" fill="#16a34a"/><path d="M655.5 257l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="660" cy="257" r="9.5" fill="#16a34a"/><path d="M655.5 257l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="829" y1="257" x2="843" y2="257" stroke="#94a3b8" stroke-width="2"/>
-<rect x="32" y="280" width="896" height="90" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
-<rect x="32" y="280" width="84" height="90" rx="8" fill="#faf5ff"/>
-<text x="74" y="330" font-size="13" fill="#9333ea" font-weight="700" text-anchor="middle">音</text>
+
+<!-- 音 -->
+<rect x="32" y="280" width="896" height="120" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="32" y="280" width="84" height="120" rx="8" fill="#faf5ff"/>
+<text x="74" y="345" font-size="13" fill="#9333ea" font-weight="700" text-anchor="middle">音・AI</text>
 
 <text x="134" y="299.5" font-size="13" fill="#0f172a">BGM</text>
 <text x="660" y="299.5" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">何曲でも</text>
 <text x="836" y="299.5" font-size="13" fill="#0f172a" font-weight="700" text-anchor="middle">1曲</text>
 <line x1="116" y1="310" x2="928" y2="310" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="329.5" font-size="13" fill="#0f172a">AIナレーション、音声ファイルの追加</text>
-<circle cx="660" cy="325" r="9.5" fill="#16a34a"/><path d="M655.5 325l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="836" cy="325" r="9.5" fill="#16a34a"/><path d="M831.5 325l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text x="134" y="329.5" font-size="13" fill="#0f172a">AIナレーション（原稿・掛け合い・30声+・聞き比べ）</text>
+<circle cx="660" cy="325" r="9.5" fill="#16a34a"/><path d="M655.5 325l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="836" cy="325" r="9.5" fill="#16a34a"/><path d="M831.5 325l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="116" y1="340" x2="928" y2="340" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="359.5" font-size="13" fill="#0f172a">音声エフェクト、背景音・声の除去、音声一括設定</text>
-<circle cx="660" cy="355" r="9.5" fill="#16a34a"/><path d="M655.5 355l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text x="134" y="359.5" font-size="13" fill="#0f172a">音声エフェクト22種、背景音・声の除去、一括音設定</text>
+<circle cx="660" cy="355" r="9.5" fill="#16a34a"/><path d="M655.5 355l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="829" y1="355" x2="843" y2="355" stroke="#94a3b8" stroke-width="2"/>
-<rect x="32" y="378" width="896" height="90" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
-<rect x="32" y="378" width="84" height="90" rx="8" fill="#fefce8"/>
-<text x="74" y="428" font-size="13" fill="#a16207" font-weight="700" text-anchor="middle">文字</text>
+<line x1="116" y1="370" x2="928" y2="370" stroke="#f1f5f9" stroke-width="1"/>
 
-<text x="134" y="397.5" font-size="13" fill="#0f172a">キャプションの追加、サイズ・字体・位置・フェード</text>
-<circle cx="660" cy="393" r="9.5" fill="#16a34a"/><path d="M655.5 393l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="836" cy="393" r="9.5" fill="#16a34a"/><path d="M831.5 393l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="116" y1="408" x2="928" y2="408" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="427.5" font-size="13" fill="#0f172a">まとめて入力、タイミング打ち、声に合わせて自動</text>
-<circle cx="660" cy="423" r="9.5" fill="#16a34a"/><path d="M655.5 423l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="829" y1="423" x2="843" y2="423" stroke="#94a3b8" stroke-width="2"/>
+<text x="134" y="389.5" font-size="13" fill="#0f172a">ナレーション分割・波形トリム・声合わせキャプション</text>
+<circle cx="660" cy="385" r="9.5" fill="#16a34a"/><path d="M655.5 385l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="829" y1="385" x2="843" y2="385" stroke="#94a3b8" stroke-width="2"/>
+
+<!-- 文字 -->
+<rect x="32" y="408" width="896" height="90" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="32" y="408" width="84" height="90" rx="8" fill="#fefce8"/>
+<text x="74" y="458" font-size="13" fill="#a16207" font-weight="700" text-anchor="middle">文字</text>
+
+<text x="134" y="427.5" font-size="13" fill="#0f172a">単発キャプション、ゴシック・明朝、位置・揃え・フェード</text>
+<circle cx="660" cy="423" r="9.5" fill="#16a34a"/><path d="M655.5 423l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="836" cy="423" r="9.5" fill="#16a34a"/><path d="M831.5 423l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="116" y1="438" x2="928" y2="438" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="457.5" font-size="13" fill="#0f172a">文字の縁と色、背景の帯、端末のフォント</text>
-<circle cx="660" cy="453" r="9.5" fill="#16a34a"/><path d="M655.5 453l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="829" y1="453" x2="843" y2="453" stroke="#94a3b8" stroke-width="2"/>
-<rect x="32" y="476" width="896" height="120" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
-<rect x="32" y="476" width="84" height="120" rx="8" fill="#f0fdf4"/>
-<text x="74" y="541" font-size="13" fill="#15803d" font-weight="700" text-anchor="middle">仕上げ</text>
 
-<text x="134" y="495.5" font-size="13" fill="#0f172a">動画の作成、画像の保存、ミニプレビュー</text>
-<circle cx="660" cy="491" r="9.5" fill="#16a34a"/><path d="M655.5 491l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="836" cy="491" r="9.5" fill="#16a34a"/><path d="M831.5 491l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="116" y1="506" x2="928" y2="506" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="525.5" font-size="13" fill="#0f172a">波形、音割れの検出、サムネイル</text>
-<circle cx="660" cy="521" r="9.5" fill="#16a34a"/><path d="M655.5 521l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="829" y1="521" x2="843" y2="521" stroke="#94a3b8" stroke-width="2"/>
+<text x="134" y="457.5" font-size="13" fill="#0f172a">まとめて入力・時分割・タイミング打ち・一括移動/削除</text>
+<circle cx="660" cy="453" r="9.5" fill="#16a34a"/><path d="M655.5 453l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="829" y1="453" x2="843" y2="453" stroke="#94a3b8" stroke-width="2"/>
+<line x1="116" y1="468" x2="928" y2="468" stroke="#f1f5f9" stroke-width="1"/>
+
+<text x="134" y="487.5" font-size="13" fill="#0f172a">丸ゴシック・端末フォント、縁・色、背景帯、個別ぼかし</text>
+<circle cx="660" cy="483" r="9.5" fill="#16a34a"/><path d="M655.5 483l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="829" y1="483" x2="843" y2="483" stroke="#94a3b8" stroke-width="2"/>
+
+<!-- 仕上げ・保存 -->
+<rect x="32" y="506" width="896" height="150" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="32" y="506" width="84" height="150" rx="8" fill="#f0fdf4"/>
+<text x="74" y="586" font-size="13" fill="#15803d" font-weight="700" text-anchor="middle">仕上げ</text>
+
+<text x="134" y="525.5" font-size="13" fill="#0f172a">動画の作成、PNG保存、ミニプレビュー、黒・白PNG生成</text>
+<circle cx="660" cy="521" r="9.5" fill="#16a34a"/><path d="M655.5 521l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="836" cy="521" r="9.5" fill="#16a34a"/><path d="M831.5 521l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="116" y1="536" x2="928" y2="536" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="555.5" font-size="13" fill="#0f172a">出力品質の選択、60fps、キャプションのみ出力</text>
-<circle cx="660" cy="551" r="9.5" fill="#16a34a"/><path d="M655.5 551l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text x="134" y="555.5" font-size="13" fill="#0f172a">全体波形・無音ナビ・音割れ自動調整・サムネイル</text>
+<circle cx="660" cy="551" r="9.5" fill="#16a34a"/><path d="M655.5 551l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="829" y1="551" x2="843" y2="551" stroke="#94a3b8" stroke-width="2"/>
 <line x1="116" y1="566" x2="928" y2="566" stroke="#f1f5f9" stroke-width="1"/>
-<text x="134" y="585.5" font-size="13" fill="#0f172a">自動保存、手動保存の3枠</text>
-<circle cx="660" cy="581" r="9.5" fill="#16a34a"/><path d="M655.5 581l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="836" cy="581" r="9.5" fill="#16a34a"/><path d="M831.5 581l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text x="134" y="585.5" font-size="13" fill="#0f172a">出力品質、60fps補間、キャプションのみ・SRT/VTT</text>
+<circle cx="660" cy="581" r="9.5" fill="#16a34a"/><path d="M655.5 581l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="829" y1="581" x2="843" y2="581" stroke="#94a3b8" stroke-width="2"/>
+<line x1="116" y1="596" x2="928" y2="596" stroke="#f1f5f9" stroke-width="1"/>
+
+<text x="134" y="615.5" font-size="13" fill="#0f172a">自動保存1枠、手動保存3枠、失敗リカバリ、ログ/設定</text>
+<circle cx="660" cy="611" r="9.5" fill="#16a34a"/><path d="M655.5 611l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="836" cy="611" r="9.5" fill="#16a34a"/><path d="M831.5 611l3.5 3.5 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="116" y1="626" x2="928" y2="626" stroke="#f1f5f9" stroke-width="1"/>
+
+<text x="134" y="645.5" font-size="13" fill="#0f172a">保存領域診断パネル（永続化・起動経路の確認）</text>
+<line x1="653" y1="641" x2="667" y2="641" stroke="#94a3b8" stroke-width="2"/>
+<text x="836" y="645.5" font-size="12.5" fill="#15803d" font-weight="700" text-anchor="middle">Safari専用</text>
 </svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 456" role="img"
+  aria-label="背景音・人の声の除去の詳細画面。人の声と背景音の2段グラフで処理前後の変化を確認でき、時間で変えるを選ぶと最大24点のS字カーブで場面ごとに除去の強さを変えられる。声が大きく下がった区間には警告を表示する。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="mock-screen" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>時間で強さを変えられる、音の除去グラフ</title>
+<rect x="0.5" y="0.5" width="959" height="455" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">時間で強さを変えられる、音の除去グラフ（A/P）</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">背景音と人の声を別々に0〜100%で調整し、場面ごとに効き目を変える</text>
+
+<!-- 左: 実画面モック (ダークUI) -->
+<rect x="32" y="78" width="588" height="354" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+
+<!-- モード切替タブ -->
+<text x="50" y="106" font-size="12" fill="#94a3b8" font-weight="700">除去の強さの決め方</text>
+<rect x="200" y="89" width="76" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="238" y="105" font-size="11.5" fill="#94a3b8" text-anchor="middle">一定</text>
+<rect x="282" y="89" width="106" height="24" rx="6" fill="#0d9488"/>
+<text x="335" y="105" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">時間で変える</text>
+<text x="410" y="105" font-size="11" fill="#64748b">最大24点・S字でなめらかに補間</text>
+
+<!-- 上段グラフ: 人の声 -->
+<rect x="48" y="124" width="556" height="72" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="60" y="142" font-size="11" fill="#86efac" font-weight="700">人の声</text>
+<text x="592" y="142" font-size="10.5" fill="#94a3b8" text-anchor="end">灰: 処理前 ／ 緑: 処理後（-1.2 dB）</text>
+<path d="M60 184 L120 180 L170 156 L220 152 L270 176 L340 182 L410 154 L470 150 L530 178 L592 184" fill="none" stroke="#64748b" stroke-width="1.5"/>
+<path d="M60 184 L120 181 L170 158 L220 154 L270 177 L340 182 L410 156 L470 153 L530 179 L592 184" fill="none" stroke="#4ade80" stroke-width="2"/>
+
+<!-- 中段グラフ: 背景音 -->
+<rect x="48" y="204" width="556" height="72" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="60" y="222" font-size="11" fill="#fdba74" font-weight="700">背景音</text>
+<text x="592" y="222" font-size="10.5" fill="#94a3b8" text-anchor="end">灰: 処理前 ／ 橙: 処理後（-14.5 dB）</text>
+<path d="M60 244 L140 242 L240 238 L360 240 L480 236 L592 242" fill="none" stroke="#64748b" stroke-width="1.5"/>
+<path d="M60 244 L130 244 C155 244 165 266 195 266 L265 266 C295 266 310 242 350 242 C385 242 395 266 425 266 L520 266 C550 266 565 244 592 244" fill="none" stroke="#fb923c" stroke-width="2"/>
+
+<!-- 下段グラフ: 除去の強さS字カーブ -->
+<rect x="48" y="284" width="556" height="86" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="60" y="302" font-size="11" fill="#e2e8f0" font-weight="700">除去の強さカーブ（グラフをタップで移動）</text>
+<text x="592" y="302" font-size="10.5" fill="#94a3b8" text-anchor="end">橙実線: 背景音 ／ 緑破線: 人の声</text>
+<!-- 人の声破線 (0%維持) -->
+<line x1="60" y1="358" x2="592" y2="358" stroke="#4ade80" stroke-width="1.6" stroke-dasharray="5 3"/>
+<!-- 背景音S字カーブ -->
+<path d="M60 356 L130 356 C155 356 165 316 195 316 L265 316 C295 316 310 356 350 356 C385 356 395 316 425 316 L520 316 C550 316 565 356 592 356" fill="none" stroke="#fb923c" stroke-width="2.2"/>
+<!-- 制御点 -->
+<circle cx="130" cy="356" r="4.5" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+<circle cx="195" cy="316" r="5.5" fill="#ffffff" stroke="#fb923c" stroke-width="2"/>
+<circle cx="265" cy="316" r="4.5" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+<circle cx="350" cy="356" r="4.5" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+<circle cx="425" cy="316" r="4.5" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+<circle cx="520" cy="316" r="4.5" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+
+<!-- 警告帯 -->
+<rect x="48" y="382" width="556" height="36" rx="8" fill="#451a03" stroke="#d97706" stroke-width="1"/>
+<text x="64" y="404" font-size="11.5" fill="#fde68a">声も大きく下がった所 0:04.2（6dB以上低下）</text>
+
+<!-- 右: 解説カード3枚 -->
+<rect x="636" y="78" width="292" height="106" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="652" y="104" font-size="13" fill="#0f172a" font-weight="700">2軸を独立調整・併用OK</text>
+<text x="652" y="126" font-size="11.5" fill="#475569">・背景音の除去: 0〜100%（1%刻み）</text>
+<text x="652" y="146" font-size="11.5" fill="#475569">・人の声の除去: 0〜100%（1%刻み）</text>
+<text x="652" y="166" font-size="11.5" fill="#475569">・話す所だけBGMを抑える使い方も可</text>
+
+<rect x="636" y="198" width="292" height="110" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="652" y="224" font-size="13" fill="#0f172a" font-weight="700">点を置いてなめらかに切替</text>
+<text x="652" y="246" font-size="11.5" fill="#475569">・再生位置へ点を追加・移動・削除</text>
+<text x="652" y="266" font-size="11.5" fill="#475569">・1つの点が背景音と声の両強さを保持</text>
+<text x="652" y="286" font-size="11.5" fill="#475569">・「一定」に戻しても点を一時記憶</text>
+
+<rect x="636" y="322" width="292" height="110" rx="12" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+<text x="652" y="348" font-size="13" fill="#15803d" font-weight="700">端末内AIで安全に分離</text>
+<text x="652" y="370" font-size="11.5" fill="#475569">・初回のみモデル（約24MB）を取得</text>
+<text x="652" y="390" font-size="11.5" fill="#475569">・音声データは外部サーバーへ送らない</text>
+<text x="652" y="410" font-size="11.5" fill="#475569">・欄を開くと自動で解析を開始</text>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 468" role="img"
+  aria-label="タイトル、ウォーターマーク、エンドロールの配置と設定項目。タイトルは冒頭に出る主とサブの文字。ウォーターマークは本編または全編に重ねるロゴ。エンドロールは本編のあとに単色背景とロゴを追加し、BGMを自動でフェードアウトできる。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="anatomy-callout" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>タイトル・ウォーターマーク・エンドロールの仕組み</title>
+<rect x="0.5" y="0.5" width="959" height="467" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">タイトルとロゴの配置（A/P）</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">「動画・画像」の全体設定から3つを組み合わせて使える</text>
+
+<!-- タイムライン上の3画面モック -->
+<!-- 1. 冒頭（タイトル＋ウォーターマーク） -->
+<rect x="32" y="80" width="278" height="206" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<rect x="44" y="92" width="254" height="142" rx="8" fill="#bfe3f5"/>
+<circle cx="256" cy="122" r="14" fill="#fde68a"/>
+<path d="M44 176H298V234H44z" fill="#5ba7c9"/>
+<path d="M44 202Q108 190 172 202T298 198V234H44z" fill="#f1dcb0"/>
+<!-- タイトル背景帯 -->
+<rect x="86" y="128" width="170" height="58" rx="8" fill="#0f172a" fill-opacity="0.72"/>
+<text x="171" y="154" font-size="15" fill="#ffffff" font-weight="700" text-anchor="middle">夏の海辺旅</text>
+<text x="171" y="174" font-size="11.5" fill="#cbd5e1" text-anchor="middle">DAY 1 — 朝の市場</text>
+<!-- ウォーターマーク右上 -->
+<circle cx="272" cy="212" r="14" fill="#0f9d68" fill-opacity="0.88" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M265 214q7-8 14 0z" fill="#d1fae5"/>
+<circle cx="54" cy="258" r="10" fill="#2563eb"/>
+<text x="54" y="262" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="72" y="256" font-size="13" fill="#0f172a" font-weight="700">タイトル（冒頭など）</text>
+<text x="72" y="274" font-size="11.5" fill="#475569">主・サブ別の見た目と専用フェード</text>
+
+<!-- 矢印 -->
+<path d="M318 164h14M328 159l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- 2. 本編（ウォーターマーク） -->
+<rect x="341" y="80" width="278" height="206" rx="12" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+<rect x="353" y="92" width="254" height="142" rx="8" fill="#dbeafe"/>
+<path d="M353 200L418 134L474 192L524 146L607 206V234H353z" fill="#5f8f7a"/>
+<path d="M353 206Q480 194 607 210V234H353z" fill="#8bb98a"/>
+<!-- ウォーターマーク右下 + 簡単位置5点 -->
+<circle cx="378" cy="116" r="3" fill="#94a3b8"/>
+<circle cx="582" cy="116" r="3" fill="#94a3b8"/>
+<circle cx="480" cy="163" r="3" fill="#94a3b8"/>
+<circle cx="378" cy="212" r="3" fill="#94a3b8"/>
+<circle cx="581" cy="212" r="14" fill="#0f9d68" fill-opacity="0.88" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M574 214q7-8 14 0z" fill="#d1fae5"/>
+<circle cx="363" cy="258" r="10" fill="#0d9488"/>
+<text x="363" y="262" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="381" y="256" font-size="13" fill="#0f172a" font-weight="700">ウォーターマーク</text>
+<text x="381" y="274" font-size="11.5" fill="#475569">時間指定・本編のみ／全編を選択</text>
+
+<!-- 矢印 -->
+<path d="M627 164h14M637 159l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- 3. エンドロール -->
+<rect x="650" y="80" width="278" height="206" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+<rect x="662" y="92" width="254" height="142" rx="8" fill="#1e293b"/>
+<circle cx="789" cy="150" r="24" fill="#0f9d68" stroke="#a7f3d0" stroke-width="1.5"/>
+<path d="M777 153q12-14 24 0z" fill="#d1fae5"/>
+<text x="789" y="198" font-size="12" fill="#e2e8f0" font-weight="700" text-anchor="middle">ご視聴ありがとうございました</text>
+<!-- BGM フェードアウト波形イメージ -->
+<path d="M676 220h150l74 6" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round"/>
+<text x="789" y="216" font-size="10.5" fill="#c084fc" text-anchor="middle">BGMを徐々に消す</text>
+<circle cx="672" cy="258" r="10" fill="#7c3aed"/>
+<text x="672" y="262" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="690" y="256" font-size="13" fill="#0f172a" font-weight="700">エンドロール（0.5〜30秒）</text>
+<text x="690" y="274" font-size="11.5" fill="#475569">背景は黒・白・カスタム色に対応</text>
+
+<!-- 下段: ロゴ共通の切り抜き・調整パラメータ -->
+<rect x="32" y="302" width="896" height="144" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="48" y="328" font-size="13.5" fill="#0f172a" font-weight="700">ロゴ共通の見た目設定（PNG / JPEG / WebP）</text>
+
+<!-- マスク3種見本 -->
+<rect x="48" y="344" width="268" height="86" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="62" y="364" font-size="12" fill="#0f172a" font-weight="700">切り抜き（マスク）＋周辺ぼかし</text>
+<rect x="66" y="376" width="32" height="32" fill="#0d9488"/>
+<text x="82" y="422" font-size="11" fill="#475569" text-anchor="middle">四角</text>
+<rect x="132" y="376" width="32" height="32" rx="8" fill="#0d9488"/>
+<text x="148" y="422" font-size="11" fill="#475569" text-anchor="middle">角丸</text>
+<circle cx="214" cy="392" r="16" fill="#0d9488"/>
+<text x="214" y="422" font-size="11" fill="#475569" text-anchor="middle">円形</text>
+<circle cx="276" cy="392" r="16" fill="#0d9488" fill-opacity="0.35" stroke="#0d9488" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="276" cy="392" r="10" fill="#0d9488"/>
+<text x="276" y="422" font-size="11" fill="#475569" text-anchor="middle">ぼかし</text>
+
+<!-- 配置と数値 -->
+<rect x="332" y="344" width="286" height="86" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="346" y="364" font-size="12" fill="#0f172a" font-weight="700">位置・サイズ・透過・回転</text>
+<text x="346" y="384" font-size="11.5" fill="#475569">・簡単位置5種（四隅＋中央）＆XY微調整</text>
+<text x="346" y="402" font-size="11.5" fill="#475569">・倍率 0.1〜3.0倍 ／ 透過 0〜100%</text>
+<text x="346" y="420" font-size="11.5" fill="#475569">・回転 −180〜+180° ／ フェード 0.5・1・2秒</text>
+
+<!-- 便利機能 -->
+<rect x="634" y="344" width="278" height="86" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+<text x="648" y="364" font-size="12" fill="#15803d" font-weight="700">編集しやすい工夫</text>
+<text x="648" y="384" font-size="11.5" fill="#475569">・ロゴミニプレビューでその場で確認</text>
+<text x="648" y="402" font-size="11.5" fill="#475569">・非表示にしても画像と設定を保持</text>
+<text x="648" y="420" font-size="11.5" fill="#475569">・エンドロール中にもキャプション追加可</text>
+</svg>

@@ -3,7 +3,7 @@
   font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
   data-figure-type="catalog-grid" data-audit-profile="diagram" data-copy-register="guide">
 <title>音声エフェクト 22種</title>
-<rect x="0.5" y="0.5" width="959" height="675" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">音声エフェクト 22種</text><text x="32" y="62" font-size="12.5" fill="#475569">4つの分類から1つずつ選んで重ねられる（例: 高い声＋拡声器＋スタジアム）。AIも通信も使わない</text>
+<rect x="0.5" y="0.5" width="959" height="675" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">音声エフェクト 22種</text><text x="32" y="62" font-size="12.5" fill="#475569">4分類から1つずつ重ねられる（AI・通信不要）</text>
 <rect x="32" y="84" width="4" height="15" rx="2" fill="#0d9488"/>
 <text x="44" y="96.5" font-size="13.5" fill="#0d9488" font-weight="700">声を変える</text>
 <rect x="32" y="108" width="106.4" height="106" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" role="img"
+  aria-label="スマホでの編集確認と書き出し中の保護。スマホで下の編集欄を触っているときは右下に追従ミニプレビューを出して確認できる。書き出し中は専用モーダルで準備、映像書き出し、保存ファイル作成の段階と進捗を表示し、未ダウンロードのまま戻る操作を防ぐ。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="scene" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>スマホの追従ミニプレビューと書き出し進行</title>
+<rect x="0.5" y="0.5" width="959" height="447" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">スマホのミニプレビューと書き出し進行</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">編集中の確認も、書き出し中の安全保護も迷わない</text>
+
+<!-- 左半分: スマホ追従ミニプレビューの情景モック -->
+<rect x="32" y="78" width="424" height="346" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="50" y="104" font-size="13.5" fill="#0f172a" font-weight="700">スマホ編集中の追従ミニプレビュー</text>
+<text x="50" y="124" font-size="11.5" fill="#475569">プレビュー欄が画面外にあるとき、右下に小窓を出せる</text>
+
+<!-- スマホ枠 -->
+<rect x="54" y="142" width="166" height="264" rx="20" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+<rect x="114" y="150" width="46" height="5" rx="2.5" fill="#334155"/>
+<!-- 編集欄スクロール中 -->
+<rect x="64" y="164" width="146" height="48" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="72" y="182" font-size="10.5" fill="#c084fc" font-weight="700">2 BGM</text>
+<rect x="72" y="190" width="128" height="4" rx="2" fill="#475569"/>
+<circle cx="136" cy="192" r="4" fill="#c084fc"/>
+<rect x="64" y="218" width="146" height="66" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="72" y="236" font-size="10.5" fill="#818cf8" font-weight="700">3 ナレーション</text>
+<rect x="72" y="246" width="128" height="4" rx="2" fill="#475569"/>
+<circle cx="110" cy="248" r="4" fill="#818cf8"/>
+<rect x="72" y="262" width="128" height="14" rx="4" fill="#312e81"/>
+<!-- 右下フロート小窓 -->
+<rect x="96" y="294" width="116" height="98" rx="10" fill="#111827" stroke="#4ade80" stroke-width="1.8"/>
+<rect x="104" y="302" width="100" height="54" rx="4" fill="#bfe3f5"/>
+<path d="M104 334H204V356H104z" fill="#5ba7c9"/>
+<circle cx="182" cy="316" r="6" fill="#fde68a"/>
+<rect x="104" y="362" width="100" height="3" rx="1.5" fill="#334155"/>
+<rect x="104" y="362" width="44" height="3" rx="1.5" fill="#4ade80"/>
+<text x="154" y="383" font-size="9.5" fill="#e2e8f0" text-anchor="middle">-3   ■   ▶   +3</text>
+
+<!-- 右側のポイント説明 -->
+<text x="236" y="168" font-size="12.5" fill="#15803d" font-weight="700">そのままの位置で確認</text>
+<text x="236" y="190" font-size="11.5" fill="#475569">・再生・停止・±3秒・シーク</text>
+<text x="236" y="210" font-size="11.5" fill="#475569">・1/100秒の現在時刻も表示</text>
+<text x="236" y="230" font-size="11.5" fill="#475569">・本プレビューと映像を共有</text>
+
+<text x="236" y="270" font-size="12.5" fill="#0f172a" font-weight="700">邪魔しない自動切替</text>
+<text x="236" y="292" font-size="11.5" fill="#475569">・本プレビューが見えると自動で隠す</text>
+<text x="236" y="312" font-size="11.5" fill="#475569">・タイミング打ちバーを自動で避ける</text>
+<text x="236" y="332" font-size="11.5" fill="#475569">・書き出し中は自動で退避</text>
+
+<rect x="236" y="354" width="204" height="44" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+<text x="248" y="373" font-size="11" fill="#15803d" font-weight="700">縦表示のBGM・ナレーション</text>
+<text x="248" y="389" font-size="11" fill="#475569">設定時は縦幅が広がり見やすい</text>
+
+<!-- 右半分: 書き出し進行＆完了保護モーダル -->
+<rect x="476" y="78" width="452" height="346" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="494" y="104" font-size="13.5" fill="#0f172a" font-weight="700">書き出し中〜完了の専用モーダル</text>
+<text x="494" y="124" font-size="11.5" fill="#475569">段階ごとの進捗を表示し、誤操作による中断や保存忘れを防ぐ</text>
+
+<!-- モーダルモック -->
+<rect x="494" y="142" width="416" height="176" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="512" y="166" font-size="12.5" fill="#ffffff" font-weight="700">動画ファイルを作成しています</text>
+<rect x="768" y="150" width="126" height="22" rx="11" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+<text x="831" y="165" font-size="10.5" fill="#cbd5e1" text-anchor="middle">1920×1080 60fps</text>
+
+<!-- 3ステップ進捗 -->
+<rect x="512" y="182" width="118" height="24" rx="6" fill="#14532d"/>
+<text x="571" y="198" font-size="10.5" fill="#86efac" font-weight="700" text-anchor="middle">1. 準備完了</text>
+<rect x="642" y="182" width="124" height="24" rx="6" fill="#2563eb"/>
+<text x="704" y="198" font-size="10.5" fill="#ffffff" font-weight="700" text-anchor="middle">2. 映像書き出し中</text>
+<rect x="778" y="182" width="116" height="24" rx="6" fill="#1e293b"/>
+<text x="836" y="198" font-size="10.5" fill="#94a3b8" text-anchor="middle">3. ファイル作成</text>
+
+<!-- 進捗バー -->
+<rect x="512" y="220" width="382" height="10" rx="5" fill="#1e293b"/>
+<rect x="512" y="220" width="248" height="10" rx="5" fill="#3b82f6"/>
+<text x="512" y="246" font-size="11" fill="#93c5fd" font-weight="700">65%  経過 0:18</text>
+<text x="894" y="246" font-size="10.5" fill="#94a3b8" text-anchor="end">ミニプレビュー表示ON/OFF可</text>
+
+<!-- 注意と中止ボタン -->
+<rect x="512" y="262" width="286" height="40" rx="6" fill="#451a03" stroke="#d97706" stroke-width="1"/>
+<text x="524" y="280" font-size="10.5" fill="#fde68a">終わるまで画面を開いたままにしてください</text>
+<text x="524" y="295" font-size="10" fill="#fcd34d">背景クリックやEscでは誤って閉じない</text>
+<rect x="810" y="266" width="84" height="32" rx="8" fill="#7f1d1d" stroke="#ef4444" stroke-width="1"/>
+<text x="852" y="286" font-size="11.5" fill="#fecaca" font-weight="700" text-anchor="middle">中止</text>
+
+<!-- 下部: 完了後の保護 -->
+<rect x="494" y="332" width="200" height="74" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+<text x="508" y="354" font-size="12" fill="#1d4ed8" font-weight="700">MP4非対応時は自動切替</text>
+<text x="508" y="374" font-size="11" fill="#475569">WebMへ自動でフォールバック</text>
+<text x="508" y="392" font-size="11" fill="#475569">中止しても編集内容はそのまま</text>
+
+<rect x="708" y="332" width="202" height="74" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1"/>
+<text x="722" y="354" font-size="12" fill="#dc2626" font-weight="700">保存忘れの防止</text>
+<text x="722" y="374" font-size="11" fill="#475569">未ダウンロードのまま戻るとき</text>
+<text x="722" y="392" font-size="11" fill="#475569">確認ダイアログで引き止める</text>
+</svg>

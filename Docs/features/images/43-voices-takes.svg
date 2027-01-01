@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 432" role="img"
+  aria-label="AIナレーションの声の選び方と聞き比べ。初回起動時に外部送信と業務利用の確認モーダルを表示し、代表ボイスや基本30声・追加音声から声を選び、9種の雰囲気と3軸のアレンジを設定、1から3案を作って聞き比べて採用やWAV保存ができる。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="storyboard" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>声を探して、聞き比べて決める</title>
+<rect x="0.5" y="0.5" width="959" height="431" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">声を探して、聞き比べて決める</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">初回確認から声探し・話し方調整・1〜3案の聞き比べまで</text>
+
+<!-- コマ1: 初回確認 -->
+<rect x="32" y="84" width="206" height="320" rx="12" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+<path d="M33 96a11 11 0 0 1 11-11h182a11 11 0 0 1 11 11v21H33z" fill="#fffbeb"/>
+<line x1="33" y1="117" x2="237" y2="117" stroke="#fde68a" stroke-width="1"/>
+<text x="48" y="106" font-size="12.5" fill="#b45309" font-weight="700">1. 初回の外部送信確認</text>
+<rect x="46" y="130" width="178" height="122" rx="8" fill="#0f172a" stroke="#f59e0b" stroke-width="1"/>
+<circle cx="70" cy="152" r="10" fill="#f59e0b" fill-opacity="0.25"/>
+<text x="70" y="156" font-size="12" fill="#fbbf24" font-weight="700" text-anchor="middle">!</text>
+<text x="88" y="156" font-size="11.5" fill="#fef3c7" font-weight="700">初回のみ表示</text>
+<text x="58" y="180" font-size="10.5" fill="#cbd5e1">テキストのみGeminiへ送信</text>
+<text x="58" y="200" font-size="10.5" fill="#fcd34d">機密・個人情報の入力に注意</text>
+<rect x="136" y="220" width="76" height="20" rx="5" fill="#2563eb"/>
+<text x="174" y="234" font-size="10.5" fill="#ffffff" font-weight="700" text-anchor="middle">OKして開く</text>
+<text x="46" y="278" font-size="12" fill="#0f172a" font-weight="700">確認済みは記憶</text>
+<text x="46" y="302" font-size="11.5" fill="#475569">・2回目以降はすぐ起動</text>
+<text x="46" y="324" font-size="11.5" fill="#475569">・キャンセル時は毎回確認</text>
+<text x="46" y="346" font-size="11.5" fill="#475569">・原稿AIは3モデルから選択</text>
+<text x="46" y="368" font-size="11" fill="#64748b">Helium / 3.8 Flash / Lite</text>
+
+<path d="M242 206h14M252 201l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- コマ2: 声を探す -->
+<rect x="262" y="84" width="206" height="320" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+<path d="M263 96a11 11 0 0 1 11-11h182a11 11 0 0 1 11 11v21H263z" fill="#eef2ff"/>
+<line x1="263" y1="117" x2="467" y2="117" stroke="#c7d2fe" stroke-width="1"/>
+<text x="278" y="106" font-size="12.5" fill="#4338ca" font-weight="700">2. 声をすばやく探す</text>
+<rect x="276" y="130" width="178" height="122" rx="8" fill="#0f172a" stroke="#4f46e5" stroke-width="1"/>
+<text x="288" y="148" font-size="10.5" fill="#a5b4fc" font-weight="700">履歴＋代表男女8声</text>
+<rect x="288" y="158" width="74" height="20" rx="5" fill="#4f46e5"/>
+<text x="325" y="172" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">Zephyr</text>
+<rect x="368" y="158" width="74" height="20" rx="5" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+<text x="405" y="172" font-size="10" fill="#cbd5e1" text-anchor="middle">Charon</text>
+<rect x="288" y="198" width="48" height="18" rx="9" fill="#312e81"/>
+<text x="312" y="211" font-size="9.5" fill="#e0e7ff" text-anchor="middle">用途6種</text>
+<rect x="342" y="198" width="48" height="18" rx="9" fill="#312e81"/>
+<text x="366" y="211" font-size="9.5" fill="#e0e7ff" text-anchor="middle">年代5種</text>
+<rect x="396" y="198" width="46" height="18" rx="9" fill="#312e81"/>
+<text x="419" y="211" font-size="9.5" fill="#e0e7ff" text-anchor="middle">日・英</text>
+<text x="288" y="238" font-size="10" fill="#94a3b8">基本30声＋追加音声</text>
+<text x="276" y="278" font-size="12" fill="#0f172a" font-weight="700">絞り込みで迷わない</text>
+<text x="276" y="302" font-size="11.5" fill="#475569">・使用履歴の上位4声を提示</text>
+<text x="276" y="324" font-size="11.5" fill="#475569">・基本30声は雰囲気5種</text>
+<text x="276" y="346" font-size="11.5" fill="#475569">・追加声は用途・年代・職業</text>
+<text x="276" y="368" font-size="11" fill="#64748b">掛け合いはA/B別に設定</text>
+
+<path d="M472 206h14M482 201l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- コマ3: 話し方とアレンジ -->
+<rect x="492" y="84" width="206" height="320" rx="12" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+<path d="M493 96a11 11 0 0 1 11-11h182a11 11 0 0 1 11 11v21H493z" fill="#f0fdfa"/>
+<line x1="493" y1="117" x2="697" y2="117" stroke="#99f6e4" stroke-width="1"/>
+<text x="508" y="106" font-size="12.5" fill="#0f766e" font-weight="700">3. 雰囲気と3軸アレンジ</text>
+<rect x="506" y="130" width="178" height="122" rx="8" fill="#0f172a" stroke="#0d9488" stroke-width="1"/>
+<text x="518" y="148" font-size="10.5" fill="#5eead4" font-weight="700">雰囲気9種（重ね掛け可）</text>
+<rect x="518" y="156" width="76" height="18" rx="9" fill="#0d9488"/>
+<text x="556" y="169" font-size="9.5" fill="#ffffff" font-weight="700" text-anchor="middle">明るく元気</text>
+<rect x="598" y="156" width="74" height="18" rx="9" fill="#0d9488"/>
+<text x="635" y="169" font-size="9.5" fill="#ffffff" font-weight="700" text-anchor="middle">温かく親しみ</text>
+<text x="518" y="192" font-size="10" fill="#cbd5e1">速さ・高さ・抑揚（各3段階）</text>
+<text x="518" y="214" font-size="10" fill="#94a3b8">＋細かい補足（最大200字）</text>
+<text x="518" y="236" font-size="10" fill="#5eead4">Flash高音質 / Lite高速</text>
+<text x="506" y="278" font-size="12" fill="#0f172a" font-weight="700">狙いどおりの語り口に</text>
+<text x="506" y="302" font-size="11.5" fill="#475569">・雰囲気9種を複数組み合わせ</text>
+<text x="506" y="324" font-size="11.5" fill="#475569">・A⇔Bの話し方コピー＆戻す</text>
+<text x="506" y="346" font-size="11.5" fill="#475569">・読み方辞書50件・間19種</text>
+<text x="506" y="368" font-size="11" fill="#64748b">部分アクセント5種＋自由</text>
+
+<path d="M702 206h14M712 201l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- コマ4: 1〜3案聞き比べ -->
+<rect x="722" y="84" width="206" height="320" rx="12" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
+<path d="M723 96a11 11 0 0 1 11-11h182a11 11 0 0 1 11 11v21H723z" fill="#f0fdf4"/>
+<line x1="723" y1="117" x2="927" y2="117" stroke="#bbf7d0" stroke-width="1"/>
+<text x="738" y="106" font-size="12.5" fill="#15803d" font-weight="700">4. 1〜3案を聞き比べ</text>
+<rect x="736" y="130" width="178" height="122" rx="8" fill="#0f172a" stroke="#16a34a" stroke-width="1"/>
+<rect x="746" y="140" width="158" height="22" rx="4" fill="#1e293b"/>
+<text x="754" y="155" font-size="10" fill="#e2e8f0">案1  ▶ ━━●━━  0:12</text>
+<rect x="746" y="168" width="158" height="28" rx="4" fill="#14532d" stroke="#4ade80" stroke-width="1.2"/>
+<text x="754" y="186" font-size="10" fill="#dcfce7" font-weight="700">案2  ▶ ━●━━━  採用</text>
+<rect x="746" y="202" width="158" height="22" rx="4" fill="#1e293b"/>
+<text x="754" y="217" font-size="10" fill="#cbd5e1">案3  ▶ ━━━●━  WAV保存</text>
+<text x="746" y="242" font-size="9.5" fill="#86efac">原稿全文を見ながら比較</text>
+<text x="736" y="278" font-size="12" fill="#0f172a" font-weight="700">良いテイクだけを採用</text>
+<text x="736" y="302" font-size="11.5" fill="#475569">・2〜3案作って抑揚を比較</text>
+<text x="736" y="324" font-size="11.5" fill="#475569">・シーク試聴と案別WAV保存</text>
+<text x="736" y="346" font-size="11.5" fill="#475569">・同条件で作り直し可</text>
+<text x="736" y="368" font-size="11" fill="#64748b">キャプション自動作成(A/P)</text>
+</svg>

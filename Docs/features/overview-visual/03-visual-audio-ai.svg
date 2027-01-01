@@ -1,0 +1,396 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1080" role="img"
+  aria-label="絵でわかるタートルビデオ3枚目。3種類の音重ね、複数BGMと自動調整、ナレーション波形と分割、種類別一括音設定、声を変える8種、機器ごしと音質8種、場所の響き6種と4分類重ね掛け、背景音と声の除去、AI原稿作成、掛け合いと演出タグ、30声探索と話し方、1から3案の聞き比べを図解。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="scene" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>絵でわかる タートルビデオ：音・エフェクト・AI</title>
+<rect x="0.5" y="0.5" width="1599" height="1079" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+<!-- ヘッダー帯 -->
+<rect x="21" y="14" width="1558" height="76" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<circle cx="56" cy="52" r="20" fill="#0f9d68"/>
+<path d="M44 55q12-16 24 0z" fill="#d1fae5"/>
+<circle cx="68" cy="51" r="3" fill="#d1fae5"/>
+<rect x="88" y="29" width="52" height="24" rx="12" fill="#7c3aed"/>
+<text x="114" y="45.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">3/4</text>
+<text x="152" y="47" font-size="22" fill="#0f172a" font-weight="700">絵でわかる タートルビデオ：音・エフェクト・AI</text>
+<text x="88" y="75" font-size="12.5" fill="#475569">絵と一言だけで全機能がわかるビジュアル一覧（3/4）</text>
+
+<!-- 右上凡例 -->
+<rect x="1126" y="28" width="438" height="48" rx="10" fill="#faf5ff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1140" y="43" width="38" height="18" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="1159" y="56" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1188" y="49" font-size="11.5" fill="#0f172a" font-weight="700">Android・パソコン限定</text>
+<text x="1188" y="66" font-size="10.8" fill="#475569">表記なしは iPhone・iPad でも使えます</text>
+
+<!-- 12枚の図解タイル (4列 x 3行) -->
+<g>
+  <rect x="21" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="116" width="352" height="192" rx="10" fill="#faf5ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 116)">
+    
+    <rect x="22" y="28" width="308" height="38" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.2"/>
+    <text x="38" y="51" font-size="12" fill="#1d4ed8" font-weight="700">動画音</text>
+    <rect x="110" y="39" width="202" height="16" rx="5" fill="#60a5fa"/>
+
+    <rect x="22" y="76" width="308" height="38" rx="8" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.2"/>
+    <text x="38" y="99" font-size="12" fill="#7e22ce" font-weight="700">BGM</text>
+    <rect x="110" y="87" width="112" height="16" rx="5" fill="#c084fc"/>
+    <rect x="228" y="87" width="84" height="16" rx="5" fill="#a855f7"/>
+
+    <rect x="22" y="124" width="308" height="38" rx="8" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.2"/>
+    <text x="38" y="147" font-size="12" fill="#4338ca" font-weight="700">ナレ</text>
+    <rect x="130" y="135" width="78" height="16" rx="5" fill="#818cf8"/>
+    <rect x="226" y="135" width="68" height="16" rx="5" fill="#6366f1"/>
+    
+  </g>
+  <circle cx="49" cy="334" r="11" fill="#7c3aed"/>
+  <text x="49" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+  <text x="68" y="339" font-size="14.8" fill="#0f172a" font-weight="700">3種類の音を重ねる</text>
+  
+  <text x="41" y="373" font-size="12.5" fill="#475569">各0〜300%で調整、動画から音だけBGM化もOK</text>
+</g>
+<g>
+  <rect x="415" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="116" width="352" height="192" rx="10" fill="#faf5ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 116)">
+    
+    <rect x="22" y="30" width="236" height="28" rx="6" fill="#2563eb"/>
+    <text x="140" y="49" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">動画の長さ</text>
+    <line x1="258" y1="24" x2="258" y2="162" stroke="#16a34a" stroke-width="2" stroke-dasharray="4 3"/>
+    <rect x="22" y="74" width="116" height="32" rx="6" fill="#c084fc"/>
+    <text x="80" y="94" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">BGM 1</text>
+    <rect x="142" y="74" width="116" height="32" rx="6" fill="#9333ea"/>
+    <text x="200" y="94" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">BGM 2 自動</text>
+    <rect x="264" y="74" width="66" height="32" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 2"/>
+    <text x="297" y="94" font-size="10.5" fill="#64748b" text-anchor="middle">退避</text>
+    <rect x="22" y="122" width="236" height="32" rx="7" fill="#ffffff" stroke="#d8b4fe" stroke-width="1.3"/>
+    <text x="140" y="142" font-size="11" fill="#7e22ce" font-weight="700" text-anchor="middle">再生中の音源位置でトリム</text>
+    
+  </g>
+  <circle cx="443" cy="334" r="11" fill="#9333ea"/>
+  <text x="443" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+  <text x="462" y="339" font-size="14.8" fill="#0f172a" font-weight="700">複数BGM＆自動調整</text>
+  <rect x="741" y="324" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="759.0" y="337.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="435" y="373" font-size="12.5" fill="#475569">動画尺に自動追従・末尾固定（Safariは1曲）</text>
+</g>
+<g>
+  <rect x="809" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="116" width="352" height="192" rx="10" fill="#eef2ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 116)">
+    
+    <rect x="22" y="28" width="308" height="86" rx="9" fill="#0f172a"/>
+    <rect x="144" y="30" width="32" height="82" fill="#f59e0b" fill-opacity="0.24"/>
+    <line x1="160" y1="30" x2="160" y2="112" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3 2"/>
+    <line x1="46" y1="30" x2="46" y2="112" stroke="#4ade80" stroke-width="2.2"/>
+    <line x1="296" y1="30" x2="296" y2="112" stroke="#f87171" stroke-width="2.2"/>
+    <path d="M30 71h18l4-20 4 40 5-28 4 18 4-12 5 20 5-26 5 16h84l4-22 4 40 5-24 4 16 5-18 5 14h46" fill="none" stroke="#818cf8" stroke-width="2.2"/>
+    <rect x="22" y="128" width="148" height="36" rx="8" fill="#eef2ff" stroke="#818cf8" stroke-width="1.2"/>
+    <text x="96" y="150" font-size="11.5" fill="#4338ca" font-weight="700" text-anchor="middle">無音タップ切出し</text>
+    <rect x="182" y="128" width="148" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="256" y="150" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">現在位置分割・保存</text>
+    
+  </g>
+  <circle cx="837" cy="334" r="11" fill="#4f46e5"/>
+  <text x="837" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+  <text x="856" y="339" font-size="14.8" fill="#0f172a" font-weight="700">ナレ波形・分割・保存</text>
+  <rect x="1135" y="324" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1153.0" y="337.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="829" y="373" font-size="12.5" fill="#475569">無音の切れ目を検出、分割やWAV保存もワンタップ</text>
+</g>
+<g>
+  <rect x="1203" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="116" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 116)">
+    
+    <rect x="20" y="28" width="154" height="134" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="97" y="52" font-size="11.5" fill="#0f172a" font-weight="700" text-anchor="middle">音量揃え</text>
+    <rect x="36" y="110" width="18" height="34" rx="3" fill="#94a3b8"/>
+    <rect x="60" y="76" width="18" height="68" rx="3" fill="#94a3b8"/>
+    <path d="M86 106h18M98 100l6 6-6 6" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linecap="round"/>
+    <rect x="112" y="84" width="18" height="60" rx="3" fill="#16a34a"/>
+    <rect x="136" y="84" width="18" height="60" rx="3" fill="#16a34a"/>
+    <line x1="108" y1="84" x2="160" y2="84" stroke="#15803d" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+    <rect x="184" y="28" width="148" height="38" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1"/>
+    <text x="258" y="51" font-size="11.5" fill="#dc2626" font-weight="700" text-anchor="middle">一括ミュート</text>
+    <rect x="184" y="76" width="148" height="38" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1"/>
+    <text x="258" y="99" font-size="11.5" fill="#b45309" font-weight="700" text-anchor="middle">音割れ限界上げ</text>
+    <rect x="184" y="124" width="148" height="38" rx="8" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+    <text x="258" y="147" font-size="11.5" fill="#0f766e" font-weight="700" text-anchor="middle">一括音量・効果</text>
+    
+  </g>
+  <circle cx="1231" cy="334" r="11" fill="#2563eb"/>
+  <text x="1231" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+  <text x="1250" y="339" font-size="14.8" fill="#0f172a" font-weight="700">種類別の音声一括設定</text>
+  <rect x="1529" y="324" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1547.0" y="337.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="1223" y="373" font-size="12.5" fill="#475569">動画・BGM・ナレ別に音量揃えや最大上げを一括</text>
+</g>
+<g>
+  <rect x="21" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="428" width="352" height="192" rx="10" fill="#f0fdfa" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 428)">
+    
+    <g transform="translate(58 76)">
+      <circle cx="0" cy="-10" r="15" fill="#ffffff" stroke="#0d9488" stroke-width="2"/>
+      <path d="M-19 22c0-11 8-15 19-15s19 4 19 15" fill="none" stroke="#0d9488" stroke-width="2"/>
+      <path d="M23 -16v24M18 2l5 6 5-6" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">低/高い声</text>
+    </g>
+    <g transform="translate(142 76)">
+      <circle cx="0" cy="-8" r="14" fill="#ffffff" stroke="#0d9488" stroke-width="2"/>
+      <path d="M-13-11c-10 0-11 12-8 20M13-11c10 0 11 12 8 20" fill="none" stroke="#0d9488" stroke-width="2"/>
+      <circle cx="-4.5" cy="-6" r="2.2" fill="#0d9488"/><circle cx="4.5" cy="-6" r="2.2" fill="#0d9488"/>
+      <path d="M-3 2q3 2.5 6 0" fill="none" stroke="#0d9488" stroke-width="1.8"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">アニメ男女</text>
+    </g>
+    <g transform="translate(222 76)">
+      <path d="M0-26c12 0 17 8 17 17 0 9-9 17-17 17s-17-8-17-17c0-9 5-17 17-17z" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/>
+      <path d="M0 8c-3 6 4 10 0 16" fill="none" stroke="#0d9488" stroke-width="1.8"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">ヘリウム</text>
+    </g>
+    <g transform="translate(296 76)">
+      <rect x="-16" y="-15" width="32" height="26" rx="5" fill="#ffffff" stroke="#0d9488" stroke-width="2"/>
+      <circle cx="-6" cy="-3" r="3" fill="#0d9488"/><circle cx="6" cy="-3" r="3" fill="#0d9488"/>
+      <path d="M-6 5H6M0-15v-8" stroke="#0d9488" stroke-width="2" stroke-linecap="round"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">ロボット</text>
+    </g>
+    <rect x="22" y="142" width="308" height="32" rx="8" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+    <text x="176" y="162" font-size="11" fill="#0f766e" font-weight="700" text-anchor="middle">子ども・インタビュー風を含む全8種</text>
+    
+  </g>
+  <circle cx="49" cy="646" r="11" fill="#0d9488"/>
+  <text x="49" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+  <text x="68" y="651" font-size="14.8" fill="#0f172a" font-weight="700">声を変える（8種）</text>
+  <rect x="347" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="365.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="41" y="685" font-size="12.5" fill="#475569">キャラ風やロボット声まで端末内でリアルタイム</text>
+</g>
+<g>
+  <rect x="415" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="428" width="352" height="192" rx="10" fill="#fff7ed" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 428)">
+    
+    <g transform="translate(56 76)">
+      <rect x="-23" y="-11" width="46" height="30" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+      <circle cx="-9" cy="4" r="7.5" fill="#ffffff" stroke="#c2410c" stroke-width="1.6"/>
+      <path d="M4 -2h12M4 5h12M-14 -11L10 -24" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">昔ラジオ</text>
+    </g>
+    <g transform="translate(136 76)">
+      <path d="M-19-4h8L13-17V17L-11 6h-8z" fill="#ffedd5" stroke="#c2410c" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M19-7q5 7 0 14" fill="none" stroke="#c2410c" stroke-width="2" stroke-linecap="round"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">拡声器</text>
+    </g>
+    <g transform="translate(216 76)">
+      <circle cx="-2" cy="0" r="20" fill="#431407"/>
+      <circle cx="-2" cy="0" r="6.5" fill="#fdba74"/>
+      <path d="M23-19v16L13 5" fill="none" stroke="#c2410c" stroke-width="2.2" stroke-linecap="round"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">レコード</text>
+    </g>
+    <g transform="translate(296 76)">
+      <rect x="-16" y="-21" width="32" height="42" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+      <circle cx="0" cy="6" r="9.5" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+      <circle cx="0" cy="6" r="3" fill="#7c3aed"/>
+      <circle cx="0" cy="-12" r="4" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+      <text x="0" y="44" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">重低音</text>
+    </g>
+    <rect x="22" y="142" width="308" height="32" rx="8" fill="#ffffff" stroke="#fed7aa" stroke-width="1"/>
+    <text x="176" y="162" font-size="11" fill="#9a3412" font-weight="700" text-anchor="middle">電話・無線・くっきり・あたたかい（雑音調整）</text>
+    
+  </g>
+  <circle cx="443" cy="646" r="11" fill="#c2410c"/>
+  <text x="443" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+  <text x="462" y="651" font-size="14.8" fill="#0f172a" font-weight="700">機器ごし＆音質（8種）</text>
+  <rect x="741" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="759.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="435" y="685" font-size="12.5" fill="#475569">電話・無線・レトロ音からくっきり補正まで</text>
+</g>
+<g>
+  <rect x="809" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="428" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 428)">
+    
+    <g transform="translate(64 68)">
+      <path d="M-25 2c0-12 50-12 50 0v9c0 12-50 12-50 0z" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+      <path d="M-25 2c0 11 50 11 50 0" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="0" y="38" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">スタジアム</text>
+    </g>
+    <g transform="translate(176 68)">
+      <path d="M-24 2h48c0 12-6 17-13 17h-22c-7 0-13-5-13-17z" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+      <path d="M-5 -8q-3-4 0-9M6 -8q-3-4 0-9" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="0" y="38" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">お風呂・洞窟</text>
+    </g>
+    <g transform="translate(288 68)">
+      <path d="M-24-9q6-5 12 0t12 0 12 0 12 0" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="-6" cy="9" r="5.5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+      <circle cx="9" cy="4" r="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+      <text x="0" y="38" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">水中・隣室</text>
+    </g>
+    <rect x="22" y="132" width="308" height="36" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.3"/>
+    <text x="176" y="155" font-size="11.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">高い声 ＋ 拡声器 ＋ スタジアム 重ね掛け</text>
+    
+  </g>
+  <circle cx="837" cy="646" r="11" fill="#2563eb"/>
+  <text x="837" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">7</text>
+  <text x="856" y="651" font-size="14.8" fill="#0f172a" font-weight="700">響き6種＆4分類重ね</text>
+  <rect x="1135" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1153.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="829" y="685" font-size="12.5" fill="#475569">全22種を4分類で重ね掛け、試聴ループで比較</text>
+</g>
+<g>
+  <rect x="1203" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="428" width="352" height="192" rx="10" fill="#fff7ed" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 428)">
+    
+    <rect x="20" y="24" width="312" height="144" rx="10" fill="#0f172a"/>
+    <text x="34" y="48" font-size="11" fill="#86efac" font-weight="700">人の声</text>
+    <path d="M90 50 L134 46 L178 32 L224 48 L272 34 L316 50" fill="none" stroke="#4ade80" stroke-width="2.2"/>
+    <text x="34" y="88" font-size="11" fill="#fdba74" font-weight="700">背景音</text>
+    <path d="M90 78 H144 C166 78 172 102 196 102 H252 C276 102 286 78 316 78" fill="none" stroke="#fb923c" stroke-width="2.2"/>
+    <circle cx="144" cy="78" r="4.5" fill="#ffffff" stroke="#fb923c" stroke-width="1.8"/>
+    <circle cx="196" cy="102" r="5" fill="#fb923c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="252" cy="102" r="4.5" fill="#fb923c" stroke="#ffffff" stroke-width="1.5"/>
+    <rect x="32" y="122" width="288" height="32" rx="7" fill="#451a03" stroke="#d97706" stroke-width="1"/>
+    <text x="176" y="142" font-size="11" fill="#fde68a" text-anchor="middle">dBグラフ確認・S字カーブ最大24点</text>
+    
+  </g>
+  <circle cx="1231" cy="646" r="11" fill="#ea580c"/>
+  <text x="1231" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">8</text>
+  <text x="1250" y="651" font-size="14.8" fill="#0f172a" font-weight="700">背景音・人の声の除去</text>
+  <rect x="1529" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1547.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="1223" y="685" font-size="12.5" fill="#475569">端末内AIで独立2軸除去、声低下も自動警告</text>
+</g>
+<g>
+  <rect x="21" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="740" width="352" height="192" rx="10" fill="#eef2ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 740)">
+    
+    <rect x="18" y="28" width="130" height="136" rx="9" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
+    <circle cx="44" cy="54" r="11" fill="#f59e0b"/>
+    <text x="44" y="58.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">!</text>
+    <text x="62" y="58" font-size="11.5" fill="#b45309" font-weight="700">初回確認</text>
+    <text x="32" y="90" font-size="11" fill="#475569">テキストのみ</text>
+    <text x="32" y="110" font-size="11" fill="#475569">Geminiへ送信</text>
+    <text x="32" y="140" font-size="10.5" fill="#b45309" font-weight="700">機密入力に注意</text>
+
+    <path d="M154 96h20M168 90l7 6-7 6" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round"/>
+
+    <rect x="180" y="28" width="152" height="136" rx="9" fill="#ffffff" stroke="#818cf8" stroke-width="1.5"/>
+    <text x="256" y="56" font-size="12" fill="#4338ca" font-weight="700" text-anchor="middle">テーマ1行→原稿</text>
+    <rect x="194" y="72" width="124" height="26" rx="6" fill="#eef2ff"/>
+    <text x="256" y="89" font-size="10.8" fill="#4338ca" text-anchor="middle">6スタイル・5〜60秒</text>
+    <rect x="194" y="108" width="124" height="40" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="256" y="126" font-size="10.5" fill="#0f172a" font-weight="700" text-anchor="middle">3モデル自動切替</text>
+    <text x="256" y="142" font-size="9.8" fill="#64748b" text-anchor="middle">Helium / Flash / Lite</text>
+    
+  </g>
+  <circle cx="49" cy="958" r="11" fill="#4f46e5"/>
+  <text x="49" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">9</text>
+  <text x="68" y="963" font-size="14.8" fill="#0f172a" font-weight="700">AI原稿作成＆初回確認</text>
+  
+  <text x="41" y="997" font-size="12.5" fill="#475569">テーマ1行からスタイルと長さに合う原稿を作成</text>
+</g>
+<g>
+  <rect x="415" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="740" width="352" height="192" rx="10" fill="#faf5ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 740)">
+    
+    <circle cx="46" cy="54" r="17" fill="#2563eb"/>
+    <text x="46" y="59.5" font-size="13.5" fill="#ffffff" font-weight="700" text-anchor="middle">A</text>
+    <rect x="72" y="32" width="250" height="40" rx="11" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
+    <text x="88" y="57" font-size="12" fill="#0f172a">《強調》［水都｜すいと］《/》</text>
+
+    <rect x="30" y="86" width="250" height="40" rx="11" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.4"/>
+    <text x="46" y="111" font-size="12" fill="#0f172a">【少し間】楽しみですね【笑い】</text>
+    <circle cx="306" cy="106" r="17" fill="#7c3aed"/>
+    <text x="306" y="111.5" font-size="13.5" fill="#ffffff" font-weight="700" text-anchor="middle">B</text>
+
+    <rect x="20" y="142" width="102" height="28" rx="7" fill="#dbeafe"/>
+    <text x="71" y="160" font-size="10.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">読み辞書50件</text>
+    <rect x="130" y="142" width="100" height="28" rx="7" fill="#ede9fe"/>
+    <text x="180" y="160" font-size="10.8" fill="#6d28d9" font-weight="700" text-anchor="middle">アクセント5種</text>
+    <rect x="238" y="142" width="94" height="28" rx="7" fill="#fef3c7"/>
+    <text x="285" y="160" font-size="10.8" fill="#b45309" font-weight="700" text-anchor="middle">間・息 19種</text>
+    
+  </g>
+  <circle cx="443" cy="958" r="11" fill="#7c3aed"/>
+  <text x="443" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">10</text>
+  <text x="462" y="963" font-size="14.8" fill="#0f172a" font-weight="700">掛け合い＆細かい演出</text>
+  
+  <text x="435" y="997" font-size="12.5" fill="#475569">A/B対話、難読の読み方、間や笑い声まで指示</text>
+</g>
+<g>
+  <rect x="809" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="740" width="352" height="192" rx="10" fill="#eef2ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 740)">
+    
+    <rect x="18" y="26" width="156" height="140" rx="9" fill="#0f172a"/>
+    <text x="96" y="50" font-size="11.2" fill="#a5b4fc" font-weight="700" text-anchor="middle">履歴・代表8・30声+</text>
+    <rect x="30" y="64" width="62" height="24" rx="6" fill="#4f46e5"/>
+    <text x="61" y="80" font-size="10.5" fill="#ffffff" font-weight="700" text-anchor="middle">Zephyr</text>
+    <rect x="100" y="64" width="62" height="24" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="131" y="80" font-size="10.5" fill="#e2e8f0" text-anchor="middle">Charon</text>
+    <rect x="30" y="102" width="40" height="20" rx="10" fill="#312e81"/>
+    <text x="50" y="116" font-size="9.8" fill="#e0e7ff" text-anchor="middle">用途</text>
+    <rect x="76" y="102" width="40" height="20" rx="10" fill="#312e81"/>
+    <text x="96" y="116" font-size="9.8" fill="#e0e7ff" text-anchor="middle">年代</text>
+    <rect x="122" y="102" width="40" height="20" rx="10" fill="#312e81"/>
+    <text x="142" y="116" font-size="9.8" fill="#e0e7ff" text-anchor="middle">職業</text>
+    <text x="96" y="148" font-size="10.5" fill="#94a3b8" text-anchor="middle">日・英の追加音声検索</text>
+
+    <rect x="184" y="26" width="148" height="140" rx="9" fill="#ffffff" stroke="#818cf8" stroke-width="1.4"/>
+    <text x="258" y="50" font-size="11.2" fill="#4338ca" font-weight="700" text-anchor="middle">雰囲気9種（重ねOK）</text>
+    <rect x="196" y="62" width="58" height="22" rx="11" fill="#0d9488"/>
+    <text x="225" y="77" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">明るく</text>
+    <rect x="262" y="62" width="58" height="22" rx="11" fill="#0d9488"/>
+    <text x="291" y="77" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">温かく</text>
+    <text x="258" y="112" font-size="11" fill="#0f172a" font-weight="700" text-anchor="middle">速・高・抑揚 3段階</text>
+    <text x="258" y="134" font-size="10.5" fill="#475569" text-anchor="middle">＋補足 200文字</text>
+    <text x="258" y="154" font-size="10.5" fill="#6366f1" font-weight="700" text-anchor="middle">Flash / Lite 2択</text>
+    
+  </g>
+  <circle cx="837" cy="958" r="11" fill="#4338ca"/>
+  <text x="837" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">11</text>
+  <text x="856" y="963" font-size="14.8" fill="#0f172a" font-weight="700">30声+の探索＆話し方</text>
+  
+  <text x="829" y="997" font-size="12.5" fill="#475569">用途・年代で検索、雰囲気9種と3軸で調整</text>
+</g>
+<g>
+  <rect x="1203" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="740" width="352" height="192" rx="10" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 740)">
+    
+    <rect x="20" y="24" width="312" height="144" rx="10" fill="#0f172a"/>
+    <!-- 案1 -->
+    <rect x="34" y="38" width="284" height="32" rx="7" fill="#1e293b"/>
+    <text x="48" y="59" font-size="11.5" fill="#e2e8f0" font-weight="700">案 1</text>
+    <polygon points="84.6,49.2 92.8,54.0 84.6,58.8" fill="#94a3b8"/>
+    <line x1="104" y1="54" x2="232" y2="54" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="152" cy="54" r="5" fill="#94a3b8"/>
+    <text x="280" y="59" font-size="10.5" fill="#94a3b8" text-anchor="middle">0:12</text>
+
+    <!-- 案2（採用ハイライト） -->
+    <rect x="34" y="78" width="284" height="36" rx="7" fill="#14532d" stroke="#4ade80" stroke-width="1.6"/>
+    <text x="48" y="100" font-size="12" fill="#dcfce7" font-weight="700">案 2</text>
+    <polygon points="84.5,91.0 93.0,96.0 84.5,101.0" fill="#4ade80"/>
+    <line x1="104" y1="96" x2="232" y2="96" stroke="#166534" stroke-width="2.8" stroke-linecap="round"/>
+    <line x1="104" y1="96" x2="180" y2="96" stroke="#4ade80" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="180" cy="96" r="5.5" fill="#ffffff"/>
+    <rect x="248" y="85" width="60" height="22" rx="6" fill="#16a34a"/>
+    <text x="278" y="100" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">採用</text>
+
+    <!-- 案3 -->
+    <rect x="34" y="122" width="284" height="32" rx="7" fill="#1e293b"/>
+    <text x="48" y="143" font-size="11.5" fill="#cbd5e1" font-weight="700">案 3</text>
+    <polygon points="84.6,133.2 92.8,138.0 84.6,142.8" fill="#94a3b8"/>
+    <line x1="104" y1="138" x2="232" y2="138" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="204" cy="138" r="5" fill="#94a3b8"/>
+    <text x="278" y="143" font-size="10.5" fill="#93c5fd" text-anchor="middle">WAV保存</text>
+    
+  </g>
+  <circle cx="1231" cy="958" r="11" fill="#15803d"/>
+  <text x="1231" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">12</text>
+  <text x="1250" y="963" font-size="14.8" fill="#0f172a" font-weight="700">1〜3案を聞き比べ</text>
+  
+  <text x="1223" y="997" font-size="12.5" fill="#475569">原稿を見ながら試聴比較、案別WAV保存＆採用</text>
+</g>
+
+<!-- フッターナビ -->
+<rect x="21" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="133.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">1/4  基本・動画と画像</text><rect x="257" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="369.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">2/4  文字・タイトル・ロゴ</text><rect x="493" y="1042" width="224" height="24" rx="12" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/><text x="605.0" y="1058" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">3/4  音・エフェクト・AI</text><rect x="729" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="841.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">4/4  確認・書出・保存・端末</text><text x="1579" y="1058" font-size="11" fill="#64748b" text-anchor="end">Turtle Video v6.0.3  絵でわかる機能一覧（全4枚）</text>
+</svg>

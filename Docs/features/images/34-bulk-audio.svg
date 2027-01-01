@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" role="img"
+  aria-label="音声の一括設定の仕組み。動画、BGM、ナレーションそれぞれに独立した一括音設定があり、一括ミュート、一括音量、音量揃えの平均と最大、音割れしない最大上げ、一括音声エフェクトをまとめて操作できる。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="hub-spoke" data-audit-profile="diagram" data-copy-register="guide">
+<title>種類ごとの「音声 一括設定」</title>
+<rect x="0.5" y="0.5" width="959" height="447" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<text x="32" y="34" font-size="18" fill="#0f172a" font-weight="700">種類ごとの「音声 一括設定」（A/P）</text>
+<text x="32" y="62" font-size="12.5" fill="#475569">動画・BGM・ナレーションの3つそれぞれで独立して効く</text>
+
+<!-- 左: 3種類の対象ハブ -->
+<rect x="32" y="96" width="212" height="292" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="138" y="124" font-size="13.5" fill="#0f172a" font-weight="700" text-anchor="middle">適用先（個別に設定）</text>
+
+<rect x="50" y="142" width="176" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+<circle cx="76" cy="173" r="13" fill="#2563eb"/>
+<text x="76" y="177.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="100" y="169" font-size="13" fill="#1d4ed8" font-weight="700">動画の音声</text>
+<text x="100" y="188" font-size="11" fill="#475569">全体設定に配置</text>
+
+<rect x="50" y="218" width="176" height="62" rx="10" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.5"/>
+<circle cx="76" cy="249" r="13" fill="#9333ea"/>
+<text x="76" y="253.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="100" y="245" font-size="13" fill="#7e22ce" font-weight="700">BGM</text>
+<text x="100" y="264" font-size="11" fill="#475569">BGM欄の先頭に配置</text>
+
+<rect x="50" y="294" width="176" height="62" rx="10" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.5"/>
+<circle cx="76" cy="325" r="13" fill="#4f46e5"/>
+<text x="76" y="329.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="100" y="321" font-size="13" fill="#4338ca" font-weight="700">ナレーション</text>
+<text x="100" y="340" font-size="11" fill="#475569">ナレーション欄の先頭</text>
+
+<!-- 中央コネクタ線 -->
+<path d="M244 242h38" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+<path d="M282 126v236" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M282 126h30M282 184h30M282 242h30M282 300h30M282 362h30" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+
+<!-- 右: 5つの一括機能 -->
+<!-- 1. 一括ミュート -->
+<rect x="312" y="96" width="616" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="326" y="111" width="124" height="28" rx="6" fill="#fef2f2" stroke="#fecaca" stroke-width="1"/>
+<text x="388" y="129.5" font-size="12.5" fill="#dc2626" font-weight="700" text-anchor="middle">一括ミュート</text>
+<text x="466" y="122" font-size="12.5" fill="#0f172a" font-weight="700">その種類をまとめて消音</text>
+<text x="466" y="140" font-size="11.5" fill="#475569">0件でも先にONでき、あとから追加した素材にも即反映</text>
+
+<!-- 2. 一括音量 -->
+<rect x="312" y="162" width="616" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="326" y="177" width="124" height="28" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+<text x="388" y="195.5" font-size="12.5" fill="#2563eb" font-weight="700" text-anchor="middle">一括音量</text>
+<text x="466" y="188" font-size="12.5" fill="#0f172a" font-weight="700">0〜300%で全カードを同じ音量へ</text>
+<text x="466" y="206" font-size="11.5" fill="#475569">ONの間は個別スライダーを保護し、迷わず全体を調整</text>
+
+<!-- 3. 音量揃え -->
+<rect x="312" y="228" width="616" height="62" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="326" y="245" width="124" height="28" rx="6" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+<text x="388" y="263.5" font-size="12.5" fill="#15803d" font-weight="700" text-anchor="middle">音量を揃える</text>
+<text x="466" y="254" font-size="12.5" fill="#0f172a" font-weight="700">録音差による音のばらつきを自動補正</text>
+<text x="466" y="274" font-size="11.5" fill="#475569">「平均に揃える」または「最大に揃える」の2方式を選択</text>
+
+<!-- 4. 音割れしない最大上げ -->
+<rect x="312" y="298" width="616" height="58" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.2"/>
+<rect x="326" y="313" width="124" height="28" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+<text x="388" y="331.5" font-size="12" fill="#b45309" font-weight="700" text-anchor="middle">最大まで上げる</text>
+<text x="466" y="324" font-size="12.5" fill="#0f172a" font-weight="700">他の音を変えず、音割れしない上限まで引き上げ</text>
+<text x="466" y="342" font-size="11.5" fill="#475569">プレビューの音割れ自動調整と共通の波形基準で計算</text>
+
+<!-- 5. 一括音声エフェクト -->
+<rect x="312" y="364" width="616" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="326" y="379" width="124" height="28" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+<text x="388" y="397.5" font-size="12" fill="#0d9488" font-weight="700" text-anchor="middle">一括エフェクト</text>
+<text x="466" y="390" font-size="12.5" fill="#0f172a" font-weight="700">4分類重ね掛けをまとめて適用・試聴付き</text>
+<text x="466" y="408" font-size="11.5" fill="#475569">個別設定を優先し、「すべて一括に合わせる」で一括戻し可</text>
+</svg>

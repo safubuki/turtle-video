@@ -1,0 +1,289 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1080" role="img"
+  aria-label="タートルビデオ全機能マップ4枚目。プレビューと色分けシークバー、スマホ追従ミニプレビュー、全体波形と無音ナビ・音割れ自動調整、MP4・60fps補間・キャプションのみ・SRT/VTT書き出し、自動1枠・手動3枠保存とリカバリ、設定・ログ・解析用設定レポート・PWA・ライセンス、操作補助と端末対応を網羅。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="checklist-sheet" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>タートルビデオ 全機能マップ：プレビュー・書出し・保存・設定・端末</title>
+<rect x="0.5" y="0.5" width="1599" height="1079" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+<!-- ヘッダー帯 -->
+<rect x="16" y="14" width="1568" height="78" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<!-- タートルアイコン -->
+<circle cx="52" cy="53" r="20" fill="#0f9d68"/>
+<path d="M40 56q12-16 24 0z" fill="#d1fae5"/>
+<circle cx="64" cy="52" r="3" fill="#d1fae5"/>
+<!-- シート番号 -->
+<rect x="84" y="31" width="52" height="24" rx="12" fill="#0f766e"/>
+<text x="110" y="47.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">4/4</text>
+<text x="148" y="49" font-size="22" fill="#0f172a" font-weight="700">タートルビデオ 全機能マップ：プレビュー・書出し・保存・設定・端末</text>
+<text x="84" y="76" font-size="12.5" fill="#475569">確認・波形と音割れ対策・書出し・保存4枠・設定・端末対応</text>
+
+<!-- 右上凡例 -->
+<rect x="1108" y="30" width="460" height="46" rx="10" fill="#f0fdfa" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1122" y="45" width="34" height="16" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="1139" y="57" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1166" y="50" font-size="11.5" fill="#0f172a" font-weight="700">Android・パソコン（標準モード）限定</text>
+<text x="1166" y="67" font-size="10.8" fill="#475569">表記なしは iPhone・iPad（Safari）も対応</text>
+
+<!-- ビジュアル概要帯 (y=104..220) -->
+
+<rect x="16" y="104" width="1568" height="114" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+<!-- 左: プレビュー＆全体波形ミニモック -->
+<rect x="30" y="116" width="510" height="90" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+<text x="46" y="136" font-size="12.5" fill="#15803d" font-weight="700">プレビュー・色分けシークバー・全体波形＆音割れ自動調整</text>
+<!-- シークバー色分け -->
+<rect x="46" y="146" width="130" height="8" rx="3" fill="#2563eb"/>
+<rect x="178" y="146" width="90" height="8" rx="3" fill="#eab308"/>
+<rect x="270" y="146" width="96" height="8" rx="3" fill="#06b6d4"/>
+<rect x="368" y="146" width="70" height="8" rx="3" fill="#9333ea"/>
+<rect x="440" y="146" width="84" height="8" rx="3" fill="#64748b"/>
+<text x="46" y="169" font-size="9.8" fill="#475569">青:動画  黄:画像  水:2画面  紫:トランジション  灰:エンドロール</text>
+<!-- 波形＆音割れ -->
+<rect x="46" y="177" width="322" height="20" rx="4" fill="#0f172a"/>
+<rect x="130" y="177" width="44" height="20" fill="#f59e0b" fill-opacity="0.28"/>
+<rect x="268" y="177" width="36" height="20" fill="#f59e0b" fill-opacity="0.35"/>
+<path d="M52 187h18l4-6 4 12 5-8 4 5h48l5-7 5 14 5-10 4 6h54l4-8 4 16 5-12 4 8h24l5-9 5 18 5-14 4 8h58" fill="none" stroke="#60a5fa" stroke-width="1.3"/>
+<rect x="378" y="177" width="146" height="20" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+<text x="451" y="191" font-size="10" fill="#b45309" font-weight="700" text-anchor="middle">音割れ検出→自動調整</text>
+
+<!-- 中央: 出力形式5種 -->
+<rect x="554" y="116" width="510" height="90" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+<text x="570" y="136" font-size="12.5" fill="#1d4ed8" font-weight="700">書き出せるファイル（完成動画・透過字幕動画・字幕データ・PNG）</text>
+<g transform="translate(570 148)">
+  <rect x="0" y="0" width="90" height="44" rx="8" fill="#2563eb"/>
+  <text x="45" y="19" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">MP4 動画</text>
+  <text x="45" y="34" font-size="9.8" fill="#dbeafe" text-anchor="middle">30/60fps補間</text>
+
+  <rect x="98" y="0" width="94" height="44" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="145" y="19" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">透過 WebM</text>
+  <text x="145" y="34" font-size="9.8" fill="#475569" text-anchor="middle">字幕のみ A/P</text>
+
+  <rect x="200" y="0" width="94" height="44" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="247" y="19" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">黒/白キーMP4</text>
+  <text x="247" y="34" font-size="9.8" fill="#475569" text-anchor="middle">合成用 A/P</text>
+
+  <rect x="302" y="0" width="84" height="44" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="344" y="19" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">SRT / VTT</text>
+  <text x="344" y="34" font-size="9.8" fill="#475569" text-anchor="middle">字幕のみ可</text>
+
+  <rect x="394" y="0" width="84" height="44" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1"/>
+  <text x="436" y="19" font-size="10.2" fill="#15803d" font-weight="700" text-anchor="middle">PNG 画像</text>
+  <text x="436" y="34" font-size="9.8" fill="#475569" text-anchor="middle">現在画面/黒白</text>
+</g>
+
+<!-- 右: 保存4枠 & 端末分離 -->
+<rect x="1078" y="116" width="492" height="90" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="1094" y="136" font-size="12.5" fill="#0f172a" font-weight="700">ブラウザ内保存 4 枠＆端末別モード（保存データは互換）</text>
+<g transform="translate(1094 148)">
+  <rect x="0" y="0" width="110" height="44" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
+  <text x="55" y="19" font-size="10.5" fill="#047857" font-weight="700" text-anchor="middle">自動保存 1枠</text>
+  <text x="55" y="34" font-size="9.8" fill="#475569" text-anchor="middle">オフ/1/2/5分</text>
+
+  <rect x="118" y="0" width="116" height="44" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="176" y="19" font-size="10.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">手動保存 3枠</text>
+  <text x="176" y="34" font-size="9.8" fill="#475569" text-anchor="middle">名前・サムネ付</text>
+
+  <rect x="242" y="0" width="108" height="44" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1"/>
+  <text x="296" y="19" font-size="10.2" fill="#15803d" font-weight="700" text-anchor="middle">標準モード</text>
+  <text x="296" y="34" font-size="9.8" fill="#475569" text-anchor="middle">Android / PC</text>
+
+  <rect x="358" y="0" width="102" height="44" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1"/>
+  <text x="409" y="19" font-size="10.2" fill="#b45309" font-weight="700" text-anchor="middle">Safari動作</text>
+  <text x="409" y="34" font-size="9.8" fill="#475569" text-anchor="middle">安定優先モード</text>
+</g>
+
+
+<!-- 機能カード群 (y=232..1034) -->
+<rect x="16" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="16" y="232" width="508" height="38" rx="12" fill="#f0fdf4"/>
+<rect x="16" y="258" width="508" height="12" fill="#f0fdf4"/>
+<line x1="16" y1="270" x2="524" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="240" width="24" height="22" rx="6" fill="#15803d"/>
+<text x="40" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="60" y="256" font-size="14" fill="#0f172a" font-weight="700">プレビュー・シーク・ミニ小窓</text>
+<circle cx="34" cy="284" r="3.2" fill="#15803d"/>
+<text x="44" y="288" font-size="12" fill="#0f172a" font-weight="700">リアルタイム描画＆基本操作</text>
+<text x="44" y="305.5" font-size="11" fill="#475569">最大1280×720描画・タブ復帰時の自動リフレッシュ</text>
+<text x="44" y="321.3" font-size="11" fill="#475569">−3秒 / 停止（0:00）/ 再生・一時停止 / ＋3秒</text>
+<line x1="30" y1="332.2" x2="510" y2="332.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="346.1" r="3.2" fill="#15803d"/>
+<text x="44" y="350.1" font-size="12" fill="#0f172a" font-weight="700">現在フレームのPNGキャプチャ</text>
+<text x="44" y="367.6" font-size="11" fill="#475569">その時点の出力品質・縦横比と同じ実解像度で保存</text>
+<line x1="30" y1="378.5" x2="510" y2="378.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="392.40000000000003" r="3.2" fill="#15803d"/>
+<text x="44" y="396.40000000000003" font-size="12" fill="#0f172a" font-weight="700">1/100秒表示＆色分けシークバー</text>
+<text x="44" y="413.90000000000003" font-size="11" fill="#475569">動画（青）・画像（黄橙）・エンドロール（灰）</text>
+<text x="44" y="429.70000000000005" font-size="11" fill="#475569">2画面（水色斜線）・トランジション（紫）を一目判別</text>
+<line x1="30" y1="440.6" x2="510" y2="440.6" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="454.50000000000006" r="3.2" fill="#15803d"/>
+<text x="44" y="458.50000000000006" font-size="12" fill="#0f172a" font-weight="700">スマホ追従ミニプレビュー</text>
+<text x="44" y="476.00000000000006" font-size="11" fill="#475569">本プレビューが画面外のとき右下に小窓ボタンを表示</text>
+<text x="44" y="491.80000000000007" font-size="11" fill="#475569">再生・停止・±3秒・シーク・1/100秒をその場で確認</text>
+<line x1="30" y1="502.7" x2="510" y2="502.7" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="516.6000000000001" r="3.2" fill="#15803d"/>
+<text x="44" y="520.6000000000001" font-size="12" fill="#0f172a" font-weight="700">邪魔しない自動退避</text>
+<text x="44" y="538.1000000000001" font-size="11" fill="#475569">本プレビュー復帰で自動非表示、タイミング打ちバー回避</text>
+<text x="44" y="553.9000000000001" font-size="11" fill="#475569">書き出し中や主要モーダル起動中は自動で退避</text>
+<rect x="546" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="546" y="232" width="508" height="38" rx="12" fill="#f0f9ff"/>
+<rect x="546" y="258" width="508" height="12" fill="#f0f9ff"/>
+<line x1="546" y1="270" x2="1054" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="558" y="240" width="24" height="22" rx="6" fill="#0284c7"/>
+<text x="570" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="590" y="256" font-size="14" fill="#0f172a" font-weight="700">全体波形・無音ナビ・音割れ対策</text>
+<rect x="1008" y="245" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1024" y="256" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<circle cx="564" cy="284" r="3.2" fill="#0284c7"/>
+<text x="574" y="288" font-size="12" fill="#0f172a" font-weight="700">プロジェクト全体の合成波形</text>
+<text x="574" y="305.5" font-size="11" fill="#475569">動画・BGM・ナレ・速度・フェード反映の8kHzモノラル</text>
+<text x="574" y="321.3" font-size="11" fill="#475569">シークバーと横位置を完全一致させ、ズレなく視認</text>
+<line x1="560" y1="332.2" x2="1040" y2="332.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="346.1" r="3.2" fill="#0284c7"/>
+<text x="574" y="350.1" font-size="12" fill="#0f172a" font-weight="700">波形タップ＆横ドラッグシーク</text>
+<text x="574" y="367.6" font-size="11" fill="#475569">波形上をタップ・横ドラッグして狙った位置へ移動</text>
+<text x="574" y="383.40000000000003" font-size="11" fill="#475569">縦スクロール時はシークしない誤操作保護を実装</text>
+<line x1="560" y1="394.3" x2="1040" y2="394.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="408.20000000000005" r="3.2" fill="#0284c7"/>
+<text x="574" y="412.20000000000005" font-size="12" fill="#0f172a" font-weight="700">無音区間ナビゲーション</text>
+<text x="574" y="429.70000000000005" font-size="11" fill="#475569">無音区間を黄色の帯で表示し「前へ／次へ」ジャンプ</text>
+<text x="574" y="445.50000000000006" font-size="11" fill="#475569">動画の先頭0秒・末尾も対象（キャプション合わせに最適）</text>
+<line x1="560" y1="456.4" x2="1040" y2="456.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="470.30000000000007" r="3.2" fill="#0284c7"/>
+<text x="574" y="474.30000000000007" font-size="12" fill="#0f172a" font-weight="700">基準音源の自動優先判定</text>
+<text x="574" y="491.80000000000007" font-size="11" fill="#475569">ナレーション → 動画音声 → BGM の順で基準を自動決定</text>
+<text x="574" y="507.6000000000001" font-size="11" fill="#475569">画面に「どの音基準か・検出件数」を明示</text>
+<line x1="560" y1="518.5" x2="1040" y2="518.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="532.4000000000001" r="3.2" fill="#0284c7"/>
+<text x="574" y="536.4000000000001" font-size="12" fill="#0f172a" font-weight="700">音割れ検出＆「音量を自動調整」</text>
+<text x="574" y="553.9000000000001" font-size="11" fill="#475569">上限付近ピークをアンバー表示し箇所数を通知</text>
+<text x="574" y="569.7" font-size="11" fill="#475569">「音量を自動調整」で一括回避、「箇所へ」で即移動</text>
+<rect x="1076" y="232" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1076" y="232" width="508" height="38" rx="12" fill="#eff6ff"/>
+<rect x="1076" y="258" width="508" height="12" fill="#eff6ff"/>
+<line x1="1076" y1="270" x2="1584" y2="270" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1088" y="240" width="24" height="22" rx="6" fill="#2563eb"/>
+<text x="1100" y="255.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="1120" y="256" font-size="14" fill="#0f172a" font-weight="700">動画・字幕の書き出しと60fps補間</text>
+<circle cx="1094" cy="284" r="3.2" fill="#2563eb"/>
+<text x="1104" y="288" font-size="12" fill="#0f172a" font-weight="700">完成動画＆出力品質</text>
+<text x="1104" y="305.5" font-size="11" fill="#475569">MP4出力（非対応ブラウザはWebMへ自動フォールバック）</text>
+<text x="1104" y="321.3" font-size="11" fill="#475569">出力品質：自動（最大1080p）/ フルHD / HD [A/P]</text>
+<line x1="1090" y1="332.2" x2="1570" y2="332.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="346.1" r="3.2" fill="#2563eb"/>
+<text x="1104" y="350.1" font-size="12" fill="#0f172a" font-weight="700">60fps書き出し＆コマ補間</text>
+<rect x="1540" y="339.1" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1556" y="350.1" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1104" y="367.6" font-size="11" fill="#475569">30/60fps 切替、60fps時は補間ON/OFFを選択可能</text>
+<text x="1104" y="383.40000000000003" font-size="11" fill="#475569">場面転換は元コマ維持・全60fps素材なら自動60fps化</text>
+<line x1="1090" y1="394.3" x2="1570" y2="394.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="408.20000000000005" r="3.2" fill="#2563eb"/>
+<text x="1104" y="412.20000000000005" font-size="12" fill="#0f172a" font-weight="700">プロジェクトサムネイル（表紙）</text>
+<rect x="1540" y="401.20000000000005" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1556" y="412.20000000000005" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1104" y="429.70000000000005" font-size="11" fill="#475569">自動（黒フレーム回避）または現在画面を手動設定</text>
+<text x="1104" y="445.50000000000006" font-size="11" fill="#475569">MP4カバーアートへ埋め込み、保存枠の表紙にも利用</text>
+<line x1="1090" y1="456.4" x2="1570" y2="456.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="470.30000000000007" r="3.2" fill="#2563eb"/>
+<text x="1104" y="474.30000000000007" font-size="12" fill="#0f172a" font-weight="700">キャプションのみ＆字幕ファイル</text>
+<rect x="1540" y="463.30000000000007" width="32" height="15" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.9"/><text x="1556" y="474.30000000000007" font-size="9.8" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1104" y="491.80000000000007" font-size="11" fill="#475569">透過WebM / 黒背景MP4 / 白文字キーMP4 の3形式出力</text>
+<text x="1104" y="507.6000000000001" font-size="11" fill="#475569">SRT / VTT の同時保存および字幕のみ単独ダウンロード</text>
+<line x1="1090" y1="518.5" x2="1570" y2="518.5" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="532.4000000000001" r="3.2" fill="#2563eb"/>
+<text x="1104" y="536.4000000000001" font-size="12" fill="#0f172a" font-weight="700">書き出し進行モーダル＆保存忘れ保護</text>
+<text x="1104" y="553.9000000000001" font-size="11" fill="#475569">準備→映像→保存の段階・進捗%・経過秒・中止ボタン</text>
+<text x="1104" y="569.7" font-size="11" fill="#475569">軽量モニターON/OFF・未DLで戻ると確認ダイアログ表示</text>
+<rect x="16" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="16" y="640" width="508" height="38" rx="12" fill="#f1f5f9"/>
+<rect x="16" y="666" width="508" height="12" fill="#f1f5f9"/>
+<line x1="16" y1="678" x2="524" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="648" width="24" height="22" rx="6" fill="#475569"/>
+<text x="40" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+<text x="60" y="664" font-size="14" fill="#0f172a" font-weight="700">保存・リカバリ・単色素材生成</text>
+<circle cx="34" cy="692" r="3.2" fill="#475569"/>
+<text x="44" y="696" font-size="12" fill="#0f172a" font-weight="700">自動保存（1枠・IndexedDB）</text>
+<text x="44" y="713.5" font-size="11" fill="#475569">間隔：オフ / 1分 / 2分 / 5分、サムネ＆稼働状態表示</text>
+<text x="44" y="729.3" font-size="11" fill="#475569">停止疑い時は「自動保存を再始動」ボタンで復旧</text>
+<line x1="30" y1="740.1" x2="510" y2="740.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="754.0999999999999" r="3.2" fill="#475569"/>
+<text x="44" y="758.0999999999999" font-size="12" fill="#0f172a" font-weight="700">手動保存（3枠 ①②③）</text>
+<text x="44" y="775.5999999999999" font-size="11" fill="#475569">サムネ・動画尺・保存時刻表示、最大80文字の名前変更</text>
+<text x="44" y="791.3999999999999" font-size="11" fill="#475569">上書き・競合検知、読込確認、個別/手動一括/全削除</text>
+<line x1="30" y1="802.2" x2="510" y2="802.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="816.1999999999998" r="3.2" fill="#475569"/>
+<text x="44" y="820.1999999999998" font-size="12" fill="#0f172a" font-weight="700">保存失敗時のリカバリ導線</text>
+<text x="44" y="837.6999999999998" font-size="11" fill="#475569">容量・DB等の原因分類と使用量/上限MBを表示</text>
+<text x="44" y="853.4999999999998" font-size="11" fill="#475569">「自動保存削除して再試行」「DB初期化して再試行」</text>
+<line x1="30" y1="864.3" x2="510" y2="864.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="878.2999999999997" r="3.2" fill="#475569"/>
+<text x="44" y="882.2999999999997" font-size="12" fill="#0f172a" font-weight="700">保存領域診断パネル</text>
+<rect x="468" y="871.2999999999997" width="44" height="15" rx="4" fill="#f0fdf4" stroke="#86efac" stroke-width="0.9"/><text x="490" y="882.2999999999997" font-size="9.5" fill="#15803d" font-weight="700" text-anchor="middle">Safari</text>
+<text x="44" y="899.7999999999997" font-size="11" fill="#475569">永続化状態・起動経路（通常タブ/ホーム追加）・容量確認</text>
+<text x="44" y="915.5999999999997" font-size="11" fill="#475569">プライベートブラウズ非サポートの案内を表示</text>
+<line x1="30" y1="926.4" x2="510" y2="926.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="34" cy="940.3999999999996" r="3.2" fill="#475569"/>
+<text x="44" y="944.3999999999996" font-size="12" fill="#0f172a" font-weight="700">単色素材の生成（黒・白 PNG）</text>
+<text x="44" y="961.8999999999996" font-size="11" fill="#475569">現在のキャンバス解像度に合わせた黒/白画像を生成保存</text>
+<rect x="546" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="546" y="640" width="508" height="38" rx="12" fill="#f0fdfa"/>
+<rect x="546" y="666" width="508" height="12" fill="#f0fdfa"/>
+<line x1="546" y1="678" x2="1054" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="558" y="648" width="24" height="22" rx="6" fill="#0f766e"/>
+<text x="570" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="590" y="664" font-size="14" fill="#0f172a" font-weight="700">設定・ログ・更新・ヘルプ・規約</text>
+<circle cx="564" cy="692" r="3.2" fill="#0f766e"/>
+<text x="574" y="696" font-size="12" fill="#0f172a" font-weight="700">APIキー＆オフラインモード</text>
+<text x="574" y="713.5" font-size="11" fill="#475569">Geminiキーの保存・マスク切替・取得3ステップ案内</text>
+<text x="574" y="729.3" font-size="11" fill="#475569">オフラインモードONでAI・更新通信をすべて停止</text>
+<line x1="560" y1="740.1" x2="1040" y2="740.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="754.0999999999999" r="3.2" fill="#0f766e"/>
+<text x="574" y="758.0999999999999" font-size="12" fill="#0f172a" font-weight="700">ログ3モード＆解析用設定レポート</text>
+<text x="574" y="775.5999999999999" font-size="11" fill="#475569">標準 / 境界診断 / 詳細、ログ閲覧・コピー・JSON保存</text>
+<text x="574" y="791.3999999999999" font-size="11" fill="#475569">設定レポートは原稿・字幕・APIキーを除外して出力</text>
+<line x1="560" y1="802.2" x2="1040" y2="802.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="816.1999999999998" r="3.2" fill="#0f766e"/>
+<text x="574" y="820.1999999999998" font-size="12" fill="#0f172a" font-weight="700">ソフトウェア更新＆PWA対応</text>
+<text x="574" y="837.6999999999998" font-size="11" fill="#475569">更新確認（時刻・結果表示）・更新適用・通知バナー</text>
+<text x="574" y="853.4999999999998" font-size="11" fill="#475569">スマホ・PCの「ホーム画面に追加」でアプリ風起動</text>
+<line x1="560" y1="864.3" x2="1040" y2="864.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="878.2999999999997" r="3.2" fill="#0f766e"/>
+<text x="574" y="882.2999999999997" font-size="12" fill="#0f172a" font-weight="700">変更履歴・一括クリア・動作モード</text>
+<text x="574" y="899.7999999999997" font-size="11" fill="#475569">前回バージョンからの主な変更表示・標準/Safariバッジ</text>
+<text x="574" y="915.5999999999997" font-size="11" fill="#475569">一括クリア（確認付き・保存済みデータは消えない）</text>
+<line x1="560" y1="926.4" x2="1040" y2="926.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="564" cy="940.3999999999996" r="3.2" fill="#0f766e"/>
+<text x="574" y="944.3999999999996" font-size="12" fill="#0f172a" font-weight="700">図解つきヘルプ＆ライセンス内蔵</text>
+<text x="574" y="961.8999999999996" font-size="11" fill="#475569">各欄「？」から図解・UI見本つきヘルプを展開</text>
+<text x="574" y="977.6999999999996" font-size="11" fill="#475569">GPL-3.0-or-later 本文と第三者ライセンス一覧を内蔵</text>
+<rect x="1076" y="640" width="508" height="392" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1076" y="640" width="508" height="38" rx="12" fill="#f8fafc"/>
+<rect x="1076" y="666" width="508" height="12" fill="#f8fafc"/>
+<line x1="1076" y1="678" x2="1584" y2="678" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="1088" y="648" width="24" height="22" rx="6" fill="#334155"/>
+<text x="1100" y="663.5" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+<text x="1120" y="664" font-size="14" fill="#0f172a" font-weight="700">操作補助・安全保護・対応端末</text>
+<circle cx="1094" cy="692" r="3.2" fill="#334155"/>
+<text x="1104" y="696" font-size="12" fill="#0f172a" font-weight="700">スワイプ誤操作防止＆長押し加速</text>
+<text x="1104" y="713.5" font-size="11" fill="#475569">縦スクロール中にスライダー・波形が誤作動しない</text>
+<text x="1104" y="729.3" font-size="11" fill="#475569">−/＋長押し加速・ドラフト入力・数値左で指かぶり防止</text>
+<line x1="1090" y1="740.1" x2="1570" y2="740.1" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="754.0999999999999" r="3.2" fill="#334155"/>
+<text x="1104" y="758.0999999999999" font-size="12" fill="#0f172a" font-weight="700">スマホ＆PCの快適な編集補助</text>
+<text x="1104" y="775.5999999999999" font-size="11" fill="#475569">スマホ縦表示でBGM・ナレ設定時に一覧の縦幅を自動拡張</text>
+<text x="1104" y="791.3999999999999" font-size="11" fill="#475569">PCは各欄へのD&amp;D対応、スマホは下スワイプ/戻るで閉じる</text>
+<line x1="1090" y1="802.2" x2="1570" y2="802.2" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="816.1999999999998" r="3.2" fill="#334155"/>
+<text x="1104" y="820.1999999999998" font-size="12" fill="#0f172a" font-weight="700">データ保護＆保存先自動最適化</text>
+<text x="1104" y="837.6999999999998" font-size="11" fill="#475569">未保存のまま離脱する前に警告、削除は必ず確認付き</text>
+<text x="1104" y="853.4999999999998" font-size="11" fill="#475569">PCは保存先ダイアログ、未対応は標準DL、Safariは共有</text>
+<line x1="1090" y1="864.3" x2="1570" y2="864.3" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="878.2999999999997" r="3.2" fill="#334155"/>
+<text x="1104" y="882.2999999999997" font-size="12" fill="#0f172a" font-weight="700">Android・PC vs iPhone・iPad</text>
+<text x="1104" y="899.7999999999997" font-size="11" fill="#475569">標準モードが全機能対応、Safariは安定優先の基本セット</text>
+<text x="1104" y="915.5999999999997" font-size="11" fill="#475569">プロジェクト保存スキーマ自体は両環境で互換維持</text>
+<line x1="1090" y1="926.4" x2="1570" y2="926.4" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1094" cy="940.3999999999996" r="3.2" fill="#334155"/>
+<text x="1104" y="944.3999999999996" font-size="12" fill="#0f172a" font-weight="700">動作確認環境とLinuxの注意</text>
+<text x="1104" y="961.8999999999996" font-size="11" fill="#475569">Pixel 6a・Win Chrome/Edge・iPhone/iPad</text>
+<text x="1104" y="977.6999999999996" font-size="11" fill="#475569">LinuxはAAC・WebCodecsの制限に注意</text>
+
+<!-- フッターナビ -->
+<rect x="32" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="144.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">1/4  全体・動画と画像</text><rect x="268" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="380.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">2/4  文字・タイトル・ロゴ</text><rect x="504" y="1044" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="616.0" y="1060" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">3/4  音・エフェクト・AI</text><rect x="740" y="1044" width="224" height="24" rx="12" fill="#0f766e" stroke="#0f766e" stroke-width="1"/><text x="852.0" y="1060" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">4/4  確認・書出・保存・端末</text><text x="1568" y="1060" font-size="11" fill="#64748b" text-anchor="end">Turtle Video v6.0.3  機能一覧シート（全4枚）</text>
+</svg>

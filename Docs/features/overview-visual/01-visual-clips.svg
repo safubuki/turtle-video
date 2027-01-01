@@ -1,0 +1,365 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1080" role="img"
+  aria-label="絵でわかるタートルビデオ1枚目。ブラウザ完結、追加と自動開閉、動画の向きと比率、切る分ける続き複製、サイズ伸縮黒帯除去、動き、回転ぼかしフェード、トランジション、2画面表示、再生速度バッジ、色合わせ、全体色合い9種を図解。"
+  font-family="BIZ UDPGothic, Yu Gothic UI, Meiryo, sans-serif"
+  data-figure-type="catalog-grid" data-audit-profile="ui-mock" data-copy-register="guide">
+<title>絵でわかる タートルビデオ：基本・動画と画像</title>
+<rect x="0.5" y="0.5" width="1599" height="1079" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+<!-- ヘッダー帯 -->
+<rect x="21" y="14" width="1558" height="76" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<circle cx="56" cy="52" r="20" fill="#0f9d68"/>
+<path d="M44 55q12-16 24 0z" fill="#d1fae5"/>
+<circle cx="68" cy="51" r="3" fill="#d1fae5"/>
+<rect x="88" y="29" width="52" height="24" rx="12" fill="#2563eb"/>
+<text x="114" y="45.5" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">1/4</text>
+<text x="152" y="47" font-size="22" fill="#0f172a" font-weight="700">絵でわかる タートルビデオ：基本・動画と画像</text>
+<text x="88" y="75" font-size="12.5" fill="#475569">絵と一言だけで全機能がわかるビジュアル一覧（1/4）</text>
+
+<!-- 右上凡例 -->
+<rect x="1126" y="28" width="438" height="48" rx="10" fill="#eff6ff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="1140" y="43" width="38" height="18" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+<text x="1159" y="56" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+<text x="1188" y="49" font-size="11.5" fill="#0f172a" font-weight="700">Android・パソコン限定</text>
+<text x="1188" y="66" font-size="10.8" fill="#475569">表記なしは iPhone・iPad でも使えます</text>
+
+<!-- 12枚の図解タイル (4列 x 3行) -->
+<g>
+  <rect x="21" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="116" width="352" height="192" rx="10" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 116)">
+    
+    <rect x="20" y="34" width="146" height="98" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+    <rect x="28" y="42" width="130" height="76" rx="4" fill="#1e293b"/>
+    <g transform="translate(36 48) scale(0.4625 0.4889)"><rect x="0" y="0" width="160" height="90" rx="8.6" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="116" y="48" width="34" height="11" rx="3" fill="#047857"/>
+    <rect x="116" y="65" width="34" height="6" rx="2" fill="#475569"/>
+    <rect x="116" y="77" width="34" height="6" rx="2" fill="#475569"/>
+    <rect x="36" y="98" width="114" height="8" rx="4" fill="#334155"/>
+    <rect x="36" y="98" width="58" height="8" rx="4" fill="#2563eb"/>
+    <path d="M10 136h166l-8 10H18z" fill="#cbd5e1"/>
+    <rect x="176" y="54" width="52" height="92" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+    <g transform="translate(182 66) scale(0.2500 0.3111)"><rect x="0" y="0" width="160" height="90" rx="12.0" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="182" y="100" width="40" height="10" rx="3" fill="#1e293b"/>
+    <rect x="182" y="116" width="40" height="10" rx="3" fill="#1e293b"/>
+    <rect x="242" y="40" width="92" height="108" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+    <path d="M288 56l22 9v19c0 16-9 26-22 32-13-6-22-16-22-32V65z" fill="#10b981" fill-opacity="0.2" stroke="#059669" stroke-width="1.8"/>
+    <path d="M279 86l6 6 13-14" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="288" y="136" font-size="11.5" fill="#047857" font-weight="700" text-anchor="middle">端末内処理</text>
+    
+  </g>
+  <circle cx="49" cy="334" r="11" fill="#059669"/>
+  <text x="49" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+  <text x="68" y="339" font-size="14.8" fill="#0f172a" font-weight="700">ブラウザだけで完結</text>
+  
+  <text x="41" y="373" font-size="12.5" fill="#475569">インストール・登録不要、素材は端末の外へ出ない</text>
+</g>
+<g>
+  <rect x="415" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="116" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 116)">
+    
+    <rect x="22" y="32" width="80" height="54" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+    <g transform="translate(28 38) scale(0.4250 0.4444)"><rect x="0" y="0" width="160" height="90" rx="7.1" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="38" y="56" width="80" height="54" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+    <g transform="translate(44 62) scale(0.4250 0.4444)"><rect x="0" y="0" width="160" height="90" rx="7.1" fill="#dbeafe"/><path d="M0 72L44 22 80 64 114 30 160 74V90H0z" fill="#5f8f7a"/><path d="M44 22l-11 13 6 2 5-3 6 5 3-3z" fill="#ffffff"/><path d="M0 74Q80 64 160 76V90H0z" fill="#8bb98a"/></g>
+    <path d="M126 84h28M148 78l7 6-7 6" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="164" y="22" width="168" height="148" rx="10" fill="#0f172a"/>
+    <rect x="174" y="34" width="148" height="58" rx="7" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
+    <g transform="translate(182 43) scale(0.3500 0.4000)"><rect x="0" y="0" width="160" height="90" rx="8.6" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="246" y="45" width="54" height="6" rx="2" fill="#e2e8f0"/>
+    <rect x="246" y="57" width="38" height="5" rx="2" fill="#64748b"/>
+    <circle cx="308" cy="74" r="9" fill="#2563eb"/>
+    <circle cx="307" cy="73" r="3.8" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+    <line x1="310" y1="76" x2="313.5" y2="79.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="174" y="100" width="148" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <g transform="translate(180 106) scale(0.2250 0.2222)"><rect x="0" y="0" width="160" height="90" rx="8.9" fill="#dbeafe"/><path d="M0 72L44 22 80 64 114 30 160 74V90H0z" fill="#5f8f7a"/><path d="M44 22l-11 13 6 2 5-3 6 5 3-3z" fill="#ffffff"/><path d="M0 74Q80 64 160 76V90H0z" fill="#8bb98a"/></g>
+    <rect x="222" y="113" width="58" height="5" rx="2" fill="#94a3b8"/>
+    <rect x="302" y="112" width="12" height="10" rx="2" fill="#ef4444"/>
+    <path d="M305 112v-3a3 3 0 0 1 6 0v3" fill="none" stroke="#fca5a5" stroke-width="1.4"/>
+    <text x="248" y="156" font-size="10.8" fill="#93c5fd" text-anchor="middle">自動展開・ロック・拡大</text>
+    
+  </g>
+  <circle cx="443" cy="334" r="11" fill="#2563eb"/>
+  <text x="443" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+  <text x="462" y="339" font-size="14.8" fill="#0f172a" font-weight="700">追加・D&amp;D・自動開閉</text>
+  
+  <text x="435" y="373" font-size="12.5" fill="#475569">落として追加、今のカードが自動で開き拡大確認</text>
+</g>
+<g>
+  <rect x="809" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="116" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 116)">
+    
+    <rect x="22" y="56" width="118" height="68" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+    <g transform="translate(28 62) scale(0.6625 0.6222)"><rect x="0" y="0" width="160" height="90" rx="6.0" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <text x="81" y="148" font-size="12.5" fill="#1e3a8a" font-weight="700" text-anchor="middle">横 16:9</text>
+    <rect x="166" y="24" width="56" height="100" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+    <g transform="translate(172 30) scale(0.2750 0.9778)"><rect x="0" y="0" width="160" height="90" rx="14.5" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <text x="194" y="148" font-size="12.5" fill="#1e3a8a" font-weight="700" text-anchor="middle">縦 9:16</text>
+    <rect x="246" y="42" width="82" height="82" rx="7" fill="#ffffff" stroke="#0d9488" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <g transform="translate(252 48) scale(0.4375 0.7778)"><rect x="0" y="0" width="160" height="90" rx="9.1" fill="#dbeafe"/><path d="M0 72L44 22 80 64 114 30 160 74V90H0z" fill="#5f8f7a"/><path d="M44 22l-11 13 6 2 5-3 6 5 3-3z" fill="#ffffff"/><path d="M0 74Q80 64 160 76V90H0z" fill="#8bb98a"/></g>
+    <text x="287" y="148" font-size="12.5" fill="#0f766e" font-weight="700" text-anchor="middle">素材基準</text>
+    
+  </g>
+  <circle cx="837" cy="334" r="11" fill="#2563eb"/>
+  <text x="837" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+  <text x="856" y="339" font-size="14.8" fill="#0f172a" font-weight="700">動画の向きと比率</text>
+  <rect x="1135" y="324" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1153.0" y="337.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="829" y="373" font-size="12.5" fill="#475569">横・縦ショート・正方形(1:1)もワンタップ切替</text>
+</g>
+<g>
+  <rect x="1203" y="104" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="116" width="352" height="192" rx="10" fill="#f0f9ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 116)">
+    
+    <rect x="22" y="34" width="308" height="28" rx="6" fill="#e2e8f0"/>
+    <rect x="78" y="34" width="184" height="28" rx="5" fill="#3b82f6"/>
+    <rect x="74" y="28" width="8" height="40" rx="3" fill="#1d4ed8"/>
+    <rect x="258" y="28" width="8" height="40" rx="3" fill="#1d4ed8"/>
+    <text x="170" y="53" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">トリミング（1/100秒）</text>
+
+    <rect x="22" y="102" width="124" height="36" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="84" y="125" font-size="12" fill="#1d4ed8" font-weight="700" text-anchor="middle">前半</text>
+    <line x1="162" y1="90" x2="162" y2="148" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="3 2"/>
+    <circle cx="155" cy="154" r="5" fill="none" stroke="#dc2626" stroke-width="1.6"/>
+    <circle cx="169" cy="154" r="5" fill="none" stroke="#dc2626" stroke-width="1.6"/>
+    <rect x="178" y="102" width="84" height="36" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="220" y="125" font-size="12" fill="#1d4ed8" font-weight="700" text-anchor="middle">後半</text>
+    <path d="M266 120h12" stroke="#0d9488" stroke-width="1.8"/>
+    <rect x="280" y="102" width="52" height="36" rx="7" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5"/>
+    <text x="306" y="125" font-size="11.5" fill="#0f766e" font-weight="700" text-anchor="middle">続き</text>
+    
+  </g>
+  <circle cx="1231" cy="334" r="11" fill="#0284c7"/>
+  <text x="1231" y="338.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+  <text x="1250" y="339" font-size="14.8" fill="#0f172a" font-weight="700">切る・分ける・続き複製</text>
+  <rect x="1505" y="324" width="60" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1535.0" y="337.5" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">一部 A/P</text>
+  <text x="1223" y="373" font-size="12.5" fill="#475569">トリム・現在位置分割・写真0.5〜60秒・残り複製</text>
+</g>
+<g>
+  <rect x="21" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="428" width="352" height="192" rx="10" fill="#f0fdfa" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 428)">
+    
+    <rect x="22" y="34" width="130" height="94" rx="8" fill="#0f172a"/>
+    <g transform="translate(36 48) scale(0.6375 0.7333)"><rect x="0" y="0" width="160" height="90" rx="4.7" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <text x="87" y="150" font-size="11.5" fill="#64748b" font-weight="700" text-anchor="middle">黒帯あり</text>
+    <path d="M160 81h32M184 74l9 7-9 7" fill="none" stroke="#0d9488" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="200" y="34" width="130" height="94" rx="8" fill="#0f172a" stroke="#0d9488" stroke-width="2"/>
+    <g transform="translate(202 36) scale(0.7875 1.0000)"><rect x="0" y="0" width="160" height="90" rx="7.6" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <text x="265" y="150" font-size="11.5" fill="#0f766e" font-weight="700" text-anchor="middle">画面いっぱい</text>
+    
+  </g>
+  <circle cx="49" cy="646" r="11" fill="#0d9488"/>
+  <text x="49" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+  <text x="68" y="651" font-size="14.8" fill="#0f172a" font-weight="700">サイズ・伸縮・黒帯除去</text>
+  
+  <text x="41" y="685" font-size="12.5" fill="#475569">50〜600%拡大・縦横個別伸縮・黒帯を一発消去</text>
+</g>
+<g>
+  <rect x="415" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="428" width="352" height="192" rx="10" fill="#eff6ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 428)">
+    
+    <rect x="22" y="24" width="218" height="142" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <g transform="translate(26 28) scale(1.3125 1.4889)"><rect x="0" y="0" width="160" height="90" rx="3.8" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="34" y="36" width="194" height="118" rx="4" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>
+    <rect x="38" y="40" width="46" height="20" rx="4" fill="#2563eb"/>
+    <text x="61" y="54" font-size="10.5" fill="#ffffff" font-weight="700" text-anchor="middle">開始</text>
+    <rect x="104" y="64" width="104" height="66" rx="4" fill="none" stroke="#ea580c" stroke-width="2.2"/>
+    <rect x="158" y="68" width="46" height="20" rx="4" fill="#ea580c"/>
+    <text x="181" y="82" font-size="10.5" fill="#ffffff" font-weight="700" text-anchor="middle">終了</text>
+    <path d="M84 64L138 94M130 96l9-1-4-8" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="252" y="28" width="80" height="40" rx="7" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+    <text x="292" y="52" font-size="11" fill="#1d4ed8" font-weight="700" text-anchor="middle">寄る・引く</text>
+    <rect x="252" y="76" width="80" height="40" rx="7" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="292" y="100" font-size="11" fill="#c2410c" font-weight="700" text-anchor="middle">横へ移動</text>
+    <rect x="252" y="124" width="80" height="38" rx="7" fill="#f0fdf4" stroke="#86efac" stroke-width="1"/>
+    <text x="292" y="147" font-size="10.8" fill="#15803d" font-weight="700" text-anchor="middle">前を継承</text>
+    
+  </g>
+  <circle cx="443" cy="646" r="11" fill="#2563eb"/>
+  <text x="443" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+  <text x="462" y="651" font-size="14.8" fill="#0f172a" font-weight="700">動き（ズーム・移動）</text>
+  
+  <text x="435" y="685" font-size="12.5" fill="#475569">開始と終了の構図だけで写真に映画風の動き</text>
+</g>
+<g>
+  <rect x="809" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="428" width="352" height="192" rx="10" fill="#eef2ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 428)">
+    
+    <rect x="18" y="30" width="96" height="132" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <g transform="translate(66 82)">
+      <rect x="-24" y="-16" width="48" height="32" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+      <path d="M-16 8l12-12 10 8 8-8 8 12z" fill="#60a5fa"/>
+      <path d="M26 -14A28 28 0 0 1 28 14" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 12l6 4 4-6" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="66" y="144" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">90°回転</text>
+
+    <rect x="128" y="30" width="96" height="132" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="176" cy="82" r="30" fill="#93c5fd" fill-opacity="0.35"/>
+    <circle cx="176" cy="82" r="20" fill="#60a5fa" fill-opacity="0.45"/>
+    <circle cx="176" cy="82" r="10" fill="#2563eb" fill-opacity="0.65"/>
+    <text x="176" y="144" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">ぼかし</text>
+
+    <rect x="238" y="30" width="96" height="132" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <rect x="252" y="56" width="22" height="48" rx="3" fill="#0f172a"/>
+    <rect x="275" y="56" width="22" height="48" rx="3" fill="#475569"/>
+    <rect x="298" y="56" width="22" height="48" rx="3" fill="#93c5fd"/>
+    <text x="286" y="144" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">フェード</text>
+    
+  </g>
+  <circle cx="837" cy="646" r="11" fill="#6366f1"/>
+  <text x="837" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">7</text>
+  <text x="856" y="651" font-size="14.8" fill="#0f172a" font-weight="700">回転・ぼかし・フェード</text>
+  <rect x="1111" y="636" width="60" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1141.0" y="649.5" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">一部 A/P</text>
+  <text x="829" y="685" font-size="12.5" fill="#475569">90°回転・0〜30pxぼかし・暗転出入りに対応</text>
+</g>
+<g>
+  <rect x="1203" y="416" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="428" width="352" height="192" rx="10" fill="#e0f2fe" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 428)">
+    
+    <rect x="18" y="32" width="98" height="126" rx="9" fill="#ffffff" stroke="#93c5fd" stroke-width="1.3"/>
+    <g transform="translate(26 44) scale(0.3375 0.4889)"><rect x="0" y="0" width="160" height="90" rx="11.9" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <g opacity="0.72"><g transform="translate(56 62) scale(0.3375 0.4889)"><rect x="0" y="0" width="160" height="90" rx="11.9" fill="#dbeafe"/><path d="M0 72L44 22 80 64 114 30 160 74V90H0z" fill="#5f8f7a"/><path d="M44 22l-11 13 6 2 5-3 6 5 3-3z" fill="#ffffff"/><path d="M0 74Q80 64 160 76V90H0z" fill="#8bb98a"/></g></g>
+    <text x="67" y="140" font-size="12" fill="#1d4ed8" font-weight="700" text-anchor="middle">ディゾルブ</text>
+
+    <rect x="127" y="32" width="98" height="126" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <g transform="translate(135 48) scale(0.2125 0.5556)"><rect x="0" y="0" width="160" height="90" rx="14.1" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="167" y="48" width="18" height="50" fill="#0f172a"/>
+    <g transform="translate(183 48) scale(0.2125 0.5556)"><rect x="0" y="0" width="160" height="90" rx="14.1" fill="#dbeafe"/><path d="M0 72L44 22 80 64 114 30 160 74V90H0z" fill="#5f8f7a"/><path d="M44 22l-11 13 6 2 5-3 6 5 3-3z" fill="#ffffff"/><path d="M0 74Q80 64 160 76V90H0z" fill="#8bb98a"/></g>
+    <text x="176" y="140" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">フェード黒</text>
+
+    <rect x="236" y="32" width="98" height="126" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <g transform="translate(244 48) scale(0.2125 0.5556)"><rect x="0" y="0" width="160" height="90" rx="14.1" fill="#bfe3f5"/><circle cx="122" cy="22" r="10" fill="#fde68a"/><path d="M0 50H160V90H0z" fill="#5ba7c9"/><path d="M0 70Q40 62 80 70T160 67V90H0z" fill="#f1dcb0"/><path d="M50 50l9-20 9 20z" fill="#ffffff"/><path d="M47 51h24l-5 6H52z" fill="#b45309"/></g>
+    <rect x="276" y="48" width="18" height="50" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/>
+    <g transform="translate(292 48) scale(0.2125 0.5556)"><rect x="0" y="0" width="160" height="90" rx="14.1" fill="#dbeafe"/><path d="M0 72L44 22 80 64 114 30 160 74V90H0z" fill="#5f8f7a"/><path d="M44 22l-11 13 6 2 5-3 6 5 3-3z" fill="#ffffff"/><path d="M0 74Q80 64 160 76V90H0z" fill="#8bb98a"/></g>
+    <text x="285" y="140" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">フェード白</text>
+    
+  </g>
+  <circle cx="1231" cy="646" r="11" fill="#0369a1"/>
+  <text x="1231" y="650.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">8</text>
+  <text x="1250" y="651" font-size="14.8" fill="#0f172a" font-weight="700">トランジション</text>
+  <rect x="1529" y="636" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1547.0" y="649.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="1223" y="685" font-size="12.5" fill="#475569">場面切り替えをディゾルブ・黒/白（0.5〜2秒）で</text>
+</g>
+<g>
+  <rect x="21" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="33" y="740" width="352" height="192" rx="10" fill="#f0f9ff" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(33 740)">
+    
+    <rect x="18" y="34" width="98" height="124" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="1.3"/>
+    <rect x="26" y="46" width="40" height="68" rx="4" fill="#93c5fd"/>
+    <rect x="68" y="46" width="40" height="68" rx="4" fill="#86efac"/>
+    <line x1="67" y1="46" x2="67" y2="114" stroke="#ffffff" stroke-width="2.2"/>
+    <text x="67" y="142" font-size="12" fill="#0369a1" font-weight="700" text-anchor="middle">左右</text>
+
+    <rect x="127" y="34" width="98" height="124" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="1.3"/>
+    <rect x="135" y="46" width="82" height="33" rx="4" fill="#93c5fd"/>
+    <rect x="135" y="81" width="82" height="33" rx="4" fill="#86efac"/>
+    <line x1="135" y1="80" x2="217" y2="80" stroke="#ffffff" stroke-width="2.2"/>
+    <text x="176" y="142" font-size="12" fill="#0369a1" font-weight="700" text-anchor="middle">上下</text>
+
+    <rect x="236" y="34" width="98" height="124" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+    <rect x="244" y="46" width="82" height="68" rx="4" fill="#93c5fd"/>
+    <polygon points="294,46 326,46 326,114 276,114" fill="#86efac"/>
+    <line x1="294" y1="46" x2="276" y2="114" stroke="#ffffff" stroke-width="2.4"/>
+    <text x="285" y="142" font-size="12" fill="#0369a1" font-weight="700" text-anchor="middle">ななめ</text>
+    
+  </g>
+  <circle cx="49" cy="958" r="11" fill="#0284c7"/>
+  <text x="49" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">9</text>
+  <text x="68" y="963" font-size="14.8" fill="#0f172a" font-weight="700">2画面表示（同時再生）</text>
+  <rect x="347" y="948" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="365.0" y="961.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="41" y="997" font-size="12.5" fill="#475569">左右・上下・ななめで比較、長さ揃え＆一括暗転</text>
+</g>
+<g>
+  <rect x="415" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="427" y="740" width="352" height="192" rx="10" fill="#fff7ed" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(427 740)">
+    
+    <path d="M46 136 A68 68 0 0 1 182 136" fill="none" stroke="#e2e8f0" stroke-width="12" stroke-linecap="round"/>
+    <path d="M46 136 A68 68 0 0 1 162 84" fill="none" stroke="#f97316" stroke-width="12" stroke-linecap="round"/>
+    <line x1="114" y1="136" x2="154" y2="96" stroke="#c2410c" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="114" cy="136" r="6.5" fill="#c2410c"/>
+    <text x="46" y="160" font-size="11" fill="#64748b" text-anchor="middle">0.5倍</text>
+    <text x="114" y="56" font-size="11" fill="#64748b" text-anchor="middle">2倍</text>
+    <text x="182" y="160" font-size="11" fill="#c2410c" font-weight="700" text-anchor="middle">8倍</text>
+
+    <rect x="206" y="30" width="126" height="58" rx="9" fill="#0f172a"/>
+    <rect x="218" y="42" width="102" height="26" rx="13" fill="#f97316"/>
+    <text x="269" y="59" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">» 2倍速</text>
+
+    <rect x="206" y="100" width="126" height="62" rx="9" fill="#ffffff" stroke="#fed7aa" stroke-width="1.3"/>
+    <path d="M220 140 H244 C264 140 272 114 294 114 H320" fill="none" stroke="#ea580c" stroke-width="2.4"/>
+    <text x="269" y="154" font-size="10.8" fill="#c2410c" font-weight="700" text-anchor="middle">なめらか接続</text>
+    
+  </g>
+  <circle cx="443" cy="958" r="11" fill="#ea580c"/>
+  <text x="443" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">10</text>
+  <text x="462" y="963" font-size="14.8" fill="#0f172a" font-weight="700">再生速度・バッジ</text>
+  <rect x="741" y="948" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="759.0" y="961.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="435" y="997" font-size="12.5" fill="#475569">0.5〜8倍速、スピードランプと速度バッジ表示</text>
+</g>
+<g>
+  <rect x="809" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="821" y="740" width="352" height="192" rx="10" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(821 740)">
+    
+    <rect x="18" y="30" width="128" height="92" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <rect x="26" y="38" width="54" height="56" rx="4" fill="#93c5fd"/>
+    <rect x="86" y="38" width="54" height="56" rx="4" fill="#fde68a"/>
+    <text x="82" y="112" font-size="11" fill="#dc2626" font-weight="700" text-anchor="middle">色ズレあり</text>
+
+    <path d="M154 76h34M180 70l9 6-9 6" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="196" y="30" width="138" height="92" rx="9" fill="#ffffff" stroke="#4ade80" stroke-width="1.8"/>
+    <rect x="204" y="38" width="58" height="56" rx="4" fill="#93c5fd"/>
+    <rect x="268" y="38" width="58" height="56" rx="4" fill="#bae6fd"/>
+    <text x="265" y="112" font-size="11" fill="#15803d" font-weight="700" text-anchor="middle">自然にそろう</text>
+
+    <rect x="22" y="142" width="308" height="12" rx="6" fill="#93c5fd"/>
+    <rect x="176" y="142" width="154" height="12" rx="6" fill="#fbbf24"/>
+    <circle cx="198" cy="148" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+    
+  </g>
+  <circle cx="837" cy="958" r="11" fill="#16a34a"/>
+  <text x="837" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">11</text>
+  <text x="856" y="963" font-size="14.8" fill="#0f172a" font-weight="700">つなぎ目の色合わせ</text>
+  <rect x="1135" y="948" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1153.0" y="961.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="829" y="997" font-size="12.5" fill="#475569">隣の素材へ自動色合わせ＋5項目カラーバー調整</text>
+</g>
+<g>
+  <rect x="1203" y="728" width="376" height="294" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+  <rect x="1215" y="740" width="352" height="192" rx="10" fill="#ecfdf5" stroke="#e2e8f0" stroke-width="0.9"/>
+  <g transform="translate(1215 740)">
+    
+    <rect x="20" y="24" width="194" height="142" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="54" cy="58" r="16" fill="#38bdf8"/><text x="54" y="86" font-size="10" fill="#475569" text-anchor="middle">クール</text>
+    <circle cx="117" cy="58" r="16" fill="#1d4ed8"/><text x="117" y="86" font-size="10" fill="#475569" text-anchor="middle">シネマ</text>
+    <circle cx="180" cy="58" r="16" fill="#f59e0b"/><text x="180" y="86" font-size="10" fill="#475569" text-anchor="middle">ウォーム</text>
+    <circle cx="54" cy="122" r="16" fill="#b45309"/><text x="54" y="150" font-size="10" fill="#475569" text-anchor="middle">レトロ</text>
+    <circle cx="117" cy="122" r="16" fill="#475569"/><text x="117" y="150" font-size="10" fill="#475569" text-anchor="middle">モノクロ</text>
+    <circle cx="180" cy="122" r="16" fill="#059669"/><text x="180" y="150" font-size="10" fill="#047857" font-weight="700" text-anchor="middle">タートル</text>
+
+    <rect x="224" y="24" width="108" height="142" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.4"/>
+    <text x="278" y="54" font-size="11.5" fill="#047857" font-weight="700" text-anchor="middle">強さ 0〜150%</text>
+    <rect x="238" y="70" width="80" height="14" rx="7" fill="#d1fae5"/>
+    <rect x="238" y="70" width="56" height="14" rx="7" fill="#059669"/>
+    <rect x="238" y="114" width="80" height="28" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+    <text x="278" y="132" font-size="10.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">ON/OFF比較</text>
+    
+  </g>
+  <circle cx="1231" cy="958" r="11" fill="#059669"/>
+  <text x="1231" y="962.5" font-size="11.5" fill="#ffffff" font-weight="700" text-anchor="middle">12</text>
+  <text x="1250" y="963" font-size="14.8" fill="#0f172a" font-weight="700">作品全体の色合い 9種</text>
+  <rect x="1529" y="948" width="36" height="19" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/><text x="1547.0" y="961.5" font-size="10.2" fill="#1d4ed8" font-weight="700" text-anchor="middle">A/P</text>
+  <text x="1223" y="997" font-size="12.5" fill="#475569">映画風・レトロ等を重ね掛け、文字色はそのまま</text>
+</g>
+
+<!-- フッターナビ -->
+<rect x="21" y="1042" width="224" height="24" rx="12" fill="#2563eb" stroke="#2563eb" stroke-width="1"/><text x="133.0" y="1058" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">1/4  基本・動画と画像</text><rect x="257" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="369.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">2/4  文字・タイトル・ロゴ</text><rect x="493" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="605.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">3/4  音・エフェクト・AI</text><rect x="729" y="1042" width="224" height="24" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><text x="841.0" y="1058" font-size="11" fill="#475569" font-weight="400" text-anchor="middle">4/4  確認・書出・保存・端末</text><text x="1579" y="1058" font-size="11" fill="#64748b" text-anchor="end">Turtle Video v6.0.3  絵でわかる機能一覧（全4枚）</text>
+</svg>
