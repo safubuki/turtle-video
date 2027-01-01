@@ -78,7 +78,7 @@ describe('更新の案内は 1 か所だけ', () => {
     expect(notices()).toHaveLength(1);
   });
 
-  it('設定画面では、確認して見つかったときだけ、その欄の「更新する」を押せるようになる', async () => {
+  it('設定画面では通常「更新を確認」だけを表示し、更新が見つかったときだけ「更新する」を並べて表示する', async () => {
     const updateServiceWorker = vi.fn(async () => {});
     useUpdateStore.setState({
       updateServiceWorker,
@@ -89,7 +89,8 @@ describe('更新の案内は 1 か所だけ', () => {
     });
     render(<Screen isSettingsOpen />);
     fireEvent.click(screen.getByRole('button', { name: '各種設定' }));
-    expect(screen.getByRole('button', { name: '更新する' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '更新を確認' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '更新する' })).not.toBeInTheDocument();
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '更新を確認' })); });
     expect(notices()).toHaveLength(1);

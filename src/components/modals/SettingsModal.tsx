@@ -1109,8 +1109,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                     </StableLabel>
                   </p>
                 </div>
-                {/* 「更新する」は使えないときも薄く出しておき、見つかっても押したボタンを動かさない */}
-                <div className="grid grid-cols-2 gap-2">
+                {/* 更新が見つかったときだけ「更新する」を横に並べて表示する（通常は「更新を確認」単体のみ） */}
+                <div
+                  className={`grid gap-2 ${
+                    updateCheckResult === 'update-found' || isApplyingUpdate ? 'grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
                   <button
                     onClick={handleManualUpdateCheck}
                     disabled={isCheckingForUpdate || isApplyingUpdate || offlineMode}
@@ -1125,13 +1129,15 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                       '更新を確認'
                     )}
                   </button>
-                  <button
-                    onClick={() => void updateServiceWorker(true)}
-                    disabled={updateCheckResult !== 'update-found' || isApplyingUpdate || offlineMode}
-                    className={SETTINGS_UPDATE_APPLY_BUTTON}
-                  >
-                    {isApplyingUpdate ? '更新中...' : '更新する'}
-                  </button>
+                  {(updateCheckResult === 'update-found' || isApplyingUpdate) && (
+                    <button
+                      onClick={() => void updateServiceWorker(true)}
+                      disabled={updateCheckResult !== 'update-found' || isApplyingUpdate || offlineMode}
+                      className={SETTINGS_UPDATE_APPLY_BUTTON}
+                    >
+                      {isApplyingUpdate ? '更新中...' : '更新する'}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
