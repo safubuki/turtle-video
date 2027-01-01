@@ -28,6 +28,49 @@ const createNarrationClip = (overrides: Partial<NarrationClip> = {}): NarrationC
 };
 
 describe('NarrationSection offline mode', () => {
+  it('ナレーションが設定されているときだけスマホ縦表示の一覧上限を広げる', () => {
+    const baseProps = {
+      offlineMode: false,
+      isNarrationLocked: false,
+      isCaptionLocked: false,
+      totalDuration: 30,
+      currentTime: 0,
+      onToggleNarrationLock: vi.fn(),
+      onAddAiNarration: vi.fn(),
+      onEditAiNarration: vi.fn(),
+      onNarrationUpload: vi.fn(),
+      onRemoveNarration: vi.fn(),
+      onMoveNarration: vi.fn(),
+      onSaveNarration: vi.fn(),
+      onAddCaptionsFromNarration: vi.fn(),
+      onUpdateStartTime: vi.fn(),
+      onSetStartTimeToCurrent: vi.fn(),
+      onSetEndTimeToCurrent: vi.fn(),
+      onUpdateVolume: vi.fn(),
+      onToggleMute: vi.fn(),
+      onUpdateTrimStart: vi.fn(),
+      onUpdateTrimEnd: vi.fn(),
+      formatTime: (value: number) => `${value.toFixed(1)}s`,
+      onOpenHelp: vi.fn(),
+    };
+
+    const { container, rerender } = render(<NarrationSection {...baseProps} narrations={[]} />);
+    fireEvent.click(screen.getByText('ナレーション'));
+
+    const emptyScrollArea = container.querySelector('.custom-scrollbar');
+    expect(emptyScrollArea).not.toBeNull();
+    expect(emptyScrollArea?.className).toContain('max-h-75');
+    expect(emptyScrollArea?.className).not.toContain('max-lg:portrait:max-h-[min(32rem,72svh)]');
+    expect(emptyScrollArea?.className).toContain('lg:max-h-128');
+
+    rerender(<NarrationSection {...baseProps} narrations={[createNarrationClip()]} />);
+    const populatedScrollArea = container.querySelector('.custom-scrollbar');
+    expect(populatedScrollArea).not.toBeNull();
+    expect(populatedScrollArea?.className).toContain('max-h-75');
+    expect(populatedScrollArea?.className).toContain('max-lg:portrait:max-h-[min(32rem,72svh)]');
+    expect(populatedScrollArea?.className).toContain('lg:max-h-128');
+  });
+
   it('音量見出しを表示し、開始位置のリセットで0秒を設定する', () => {
     const onUpdateStartTime = vi.fn();
     const props = {

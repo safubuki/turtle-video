@@ -5697,3 +5697,11 @@ export 終了（成功/失敗/中断）
   - 「OK」押下時のみ確認済みを保存して `AiModal` を開き、2 回目以降は注意モーダルを表示しない。「キャンセル」／`×`／`Escape`／戻る操作で閉じた場合は保存せず、次回起動時も必ず再表示する。
   - `AiExternalNoticeModal` は確認モーダルから `AiModal` へ連続遷移する際、`OK` 押下時は `window.history.back()` を呼ばず `replaceState` で履歴マーカーのみ除去する（`history.back()` の非同期 `popstate` が直後に開いた `AiModal` を閉じてしまう競合を防ぐ）。
 - **注意**: `hasAcknowledgedAiExternalNotice()` は通常のブラウザ環境で `localStorage` を直接参照し、ストレージ例外時のみメモリフォールバックへ切り替えること（テストで `localStorage.removeItem` した際に古いメモリ値が残らないようにするため）。`floatingPreviewBlocked` にも `pendingAiStudioLaunch !== null` を含めること。
+
+### 13-338. スマホ縦表示でBGM・ナレーション設定時の一覧縦幅を拡張する
+
+- **ファイル**: `src/components/sections/BgmClipList.tsx`, `src/components/sections/NarrationSection.tsx`, `src/test/bgmClipList.test.tsx`, `src/test/narrationSectionOfflineMode.test.tsx`
+- **対象 flavor**: shared UI（`BgmClipList` は `standard` 限定、`NarrationSection` は `standard` / `apple-safari` 共通。`apple-safari` の単一 BGM は `max-h` 制限なし）。
+- **問題**: 動画・画像セクション（13-169）で `max-h-[min(32rem,72svh)]` へ広げたのに対し、BGM（`max-h-96`＝384px）とナレーション（`max-h-75`＝300px）はスマホ縦表示で 1 件分の操作項目すら収まらず窮屈だった。
+- **対策**: 音楽やナレーションが 1 件以上設定されているときだけ、`max-lg:portrait:max-h-[min(32rem,72svh)]` を追加してスマホ縦表示の上限を動画・画像セクションと同じ最大 512px（低い端末は 72svh）まで広げる。未登録時・横向き表示・PC（`lg:max-h-128`）の高さは変えない。
+- **注意**: `max-lg:portrait:` と `lg:` は幅で排他になるため PC 縦モニタへ波及しない。将来高さを変える際は 13-3・13-169 との整合と、`bgmClipList.test.tsx` / `narrationSectionOfflineMode.test.tsx` のクラス固定テストもあわせて確認する。

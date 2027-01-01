@@ -132,7 +132,7 @@ const BgmClipList: React.FC<BgmClipListProps> = ({
   });
 
   return (
-    <div className="p-3 space-y-3 max-h-96 lg:max-h-128 overflow-y-auto custom-scrollbar min-w-0">
+    <div className="p-3 space-y-3 max-h-96 max-lg:portrait:max-h-[min(32rem,72svh)] lg:max-h-128 overflow-y-auto custom-scrollbar min-w-0">
       {audioSettingsPanel}
       <label
         className={`inline-flex items-center gap-2 text-[10px] md:text-xs select-none whitespace-nowrap ${

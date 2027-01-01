@@ -26,6 +26,38 @@ describe('BgmClipList timeline adjustment', () => {
     });
   });
 
+  it('BGMが設定されているときはスマホ縦表示の一覧上限を広げる', () => {
+    const { container, rerender } = render(
+      <BgmClipList
+        clips={[]}
+        isLocked={false}
+        totalDuration={60}
+        currentTime={10}
+        formatTime={(seconds) => `${seconds.toFixed(1)}s`}
+        onBeforeEdit={vi.fn()}
+        onBeforeContinuousEdit={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('.custom-scrollbar')).toBeNull();
+
+    rerender(
+      <BgmClipList
+        clips={useAudioStore.getState().bgmClips}
+        isLocked={false}
+        totalDuration={60}
+        currentTime={10}
+        formatTime={(seconds) => `${seconds.toFixed(1)}s`}
+        onBeforeEdit={vi.fn()}
+        onBeforeContinuousEdit={vi.fn()}
+      />,
+    );
+    const scrollArea = container.querySelector('.custom-scrollbar');
+    expect(scrollArea).not.toBeNull();
+    expect(scrollArea?.className).toContain('max-h-96');
+    expect(scrollArea?.className).toContain('max-lg:portrait:max-h-[min(32rem,72svh)]');
+    expect(scrollArea?.className).toContain('lg:max-h-128');
+  });
+
   it('一括音設定パネルをリスト先頭へ置く', () => {
     render(
       <BgmClipList
