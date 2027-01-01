@@ -374,4 +374,99 @@ describe('NumericSliderField hold-to-repeat', () => {
     expect((screen.getByLabelText('値（数値）') as HTMLInputElement).value).toBe('10');
     expect(screen.getByLabelText('値を1増やす')).toBeDisabled();
   });
+
+  it('ステッパーボタンは touch-none とモバイル 36px のタッチ領域を持ち、長押し中は data-holding と pointer capture を有効にする', () => {
+    vi.useFakeTimers();
+    render(<StatefulNumericSliderField />);
+    const plus = screen.getByLabelText('値を1増やす') as HTMLButtonElement;
+    const setPointerCapture = vi.fn();
+    const releasePointerCapture = vi.fn();
+    Object.defineProperty(plus, 'setPointerCapture', { value: setPointerCapture, configurable: true });
+    Object.defineProperty(plus, 'releasePointerCapture', { value: releasePointerCapture, configurable: true });
+    Object.defineProperty(plus, 'hasPointerCapture', { value: () => true, configurable: true });
+
+    expect(plus.className).toContain('touch-none');
+    expect(plus.className).toContain('h-9');
+    expect(plus.className).toContain('w-9');
+
+    fireEvent.pointerDown(plus, { button: 0, pointerId: 7, pointerType: 'touch', clientX: 8, clientY: 8 });
+    expect(setPointerCapture).toHaveBeenCalledWith(7);
+    expect(plus).toHaveAttribute('data-holding', 'true');
+
+    // 親指の押し込みによる 14px 程度の微ズレでは長押しが解除されない
+    fireEvent.pointerMove(window, { pointerId: 7, pointerType: 'touch', clientX: 16, clientY: 18 });
+    act(() => {
+      vi.advanceTimersByTime(HOLD_REPEAT_INITIAL_DELAY_MS + 250);
+    });
+    expect(Number((screen.getByLabelText('値（数値）') as HTMLInputElement).value)).toBeGreaterThanOrEqual(2);
+
+    fireEvent.pointerUp(plus, { pointerId: 7, pointerType: 'touch' });
+    expect(releasePointerCapture).toHaveBeenCalledWith(7);
+    expect(plus).not.toHaveAttribute('data-holding');
+  });
+
+  it('タッチ長押し中に指が画面へ触れたまま pointercancel が飛んでも継続し、touchend で確実に止まる', () => {
+    vi.useFakeTimers();
+    render(<StatefulNumericSliderField />);
+    const plus = screen.getByLabelText('値を1増やす');
+    const input = screen.getByLabelText('値（数値）') as HTMLInputElement;
+
+    fireEvent.pointerDown(plus, { button: 0, pointerId: 3, pointerType: 'touch', clientX: 10, clientY: 10 });
+    fireEvent.touchStart(plus, {
+      touches: [{ identifier: 99, clientX: 10, clientY: 10 }],
+      changedTouches: [{ identifier: 99, clientX: 10, clientY: 10 }],
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(HOLD_REPEAT_INITIAL_DELAY_MS + 200);
+    });
+    const beforeCancel = Number(input.value);
+    expect(beforeCancel).toBeGreaterThanOrEqual(2);
+
+    // リピート中に Android Chrome 等の長押し由来 pointercancel が飛んでも指が離れていなければ継続する
+    fireEvent.pointerCancel(plus, { pointerId: 3, pointerType: 'touch' });
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    const afterCancel = Number(input.value);
+    expect(afterCancel).toBeGreaterThan(beforeCancel);
+
+    // 指を離した touchend で確実に停止する
+    fireEvent.touchEnd(window, {
+      touches: [],
+      changedTouches: [{ identifier: 99, clientX: 10, clientY: 10 }],
+    });
+    const afterTouchEnd = Number(input.value);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(Number(input.value)).toBe(afterTouchEnd);
+  });
+
+  it('タッチ長押し中にシステム介入の touchcancel が飛んだら即座に停止する', () => {
+    vi.useFakeTimers();
+    render(<StatefulNumericSliderField />);
+    const plus = screen.getByLabelText('値を1増やす');
+    const input = screen.getByLabelText('値（数値）') as HTMLInputElement;
+
+    fireEvent.pointerDown(plus, { button: 0, pointerId: 4, pointerType: 'touch', clientX: 10, clientY: 10 });
+    fireEvent.touchStart(plus, {
+      touches: [{ identifier: 55, clientX: 10, clientY: 10 }],
+      changedTouches: [{ identifier: 55, clientX: 10, clientY: 10 }],
+    });
+    act(() => {
+      vi.advanceTimersByTime(HOLD_REPEAT_INITIAL_DELAY_MS + 200);
+    });
+    const beforeCancel = Number(input.value);
+    expect(beforeCancel).toBeGreaterThanOrEqual(2);
+
+    fireEvent.touchCancel(window, {
+      touches: [],
+      changedTouches: [{ identifier: 55, clientX: 10, clientY: 10 }],
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(Number(input.value)).toBe(beforeCancel);
+  });
 });

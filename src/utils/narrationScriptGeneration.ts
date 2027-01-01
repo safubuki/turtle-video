@@ -21,8 +21,10 @@ import {
 } from './geminiErrors';
 import { buildNarrationScriptRequest, normalizeGeneratedScript } from './narrationScript';
 
-/** 1 つの AI の返事を待つ上限。過ぎたら次の AI へ切り替える。長い原稿や混雑時は時間がかかるので、余裕を持たせる */
+/** 1 つの AI の返事を待つ上限。過ぎたら次の AI へ切り替える。Helium 等は 45 秒前後で返ることもあるため 60 秒を維持する */
 export const SCRIPT_TIMEOUT_MS = 60_000;
+/** 選んだ AI が一時的な混雑（503 等）ですぐ失敗したとき、同じ AI で別サーバーへ当たり直すまでの待ち時間（ms） */
+export const SCRIPT_SAME_MODEL_RETRY_DELAY_MS = 1_500;
 export const SCRIPT_MODEL_STORAGE_KEY = 'turtle-video-ai-script-model';
 
 export interface ScriptModelFailure {
@@ -33,7 +35,14 @@ export interface ScriptModelFailure {
 
 /** 画面に出す、原稿作成の状態 */
 export type AiScriptStatus =
-  | { phase: 'working'; label: string; failures: ScriptModelFailure[] }
+  | {
+      phase: 'working';
+      label: string;
+      failures: ScriptModelFailure[];
+      retrying?: boolean;
+      retryReason?: string;
+      nextLabel?: string;
+    }
   | { phase: 'switched'; label: string; failures: ScriptModelFailure[] }
   | { phase: 'failed'; failures: ScriptModelFailure[] };
 
@@ -90,6 +99,7 @@ async function requestScript(
   request: ScriptRequestInput,
   timeoutMs: number,
   signal: AbortSignal,
+  skipSignal?: AbortSignal,
 ): Promise<string> {
   const controller = new AbortController();
   const startedAt = Date.now();
@@ -100,6 +110,10 @@ async function requestScript(
     controller.abort();
   }, timeoutMs);
   signal.addEventListener('abort', abort);
+  skipSignal?.addEventListener('abort', abort);
+  if (signal.aborted || skipSignal?.aborted) {
+    controller.abort();
+  }
   try {
     const response = await fetch(`${GEMINI_API_BASE_URL}/${model}:generateContent`, {
       method: 'POST',
@@ -111,6 +125,10 @@ async function requestScript(
     if (!response.ok) throw await readGeminiHttpError(response);
     return readScript((await response.json()) as ScriptResponse, Boolean(request.dialogue));
   } catch (error) {
+    if (signal.aborted) throw error;
+    if (skipSignal?.aborted) {
+      throw new GeminiRequestError(createGeminiErrorInfo('skipped'));
+    }
     // iPhone / iPad の Safari は、返事が無いと約 60 秒で自分から通信を切る（TypeError）。通信エラーではなく「返事なし」とみなす
     const isCutByBrowser = error instanceof TypeError && Date.now() - startedAt >= timeoutMs * 0.9;
     if (isTimedOut || isCutByBrowser) {
@@ -120,6 +138,7 @@ async function requestScript(
   } finally {
     clearTimeout(timerId);
     signal.removeEventListener('abort', abort);
+    skipSignal?.removeEventListener('abort', abort);
   }
 }
 
@@ -128,9 +147,52 @@ export type NarrationScriptResult =
   | { status: 'failed'; failures: ScriptModelFailure[] }
   | { status: 'cancelled' };
 
+/** 選んだ AI 自身で 1 回だけ再試行する価値がある一時エラー（即返る混雑・サーバー一時障害・空応答） */
+const SAME_MODEL_RETRYABLE_KINDS: ReadonlySet<GeminiErrorInfo['kind']> = new Set(['busy', 'server', 'empty']);
+
+type WaitOutcome = 'done' | 'cancelled' | 'skipped';
+
+function waitWithAbort(ms: number, signal: AbortSignal, skipSignal?: AbortSignal): Promise<WaitOutcome> {
+  if (signal.aborted) return Promise.resolve('cancelled');
+  if (skipSignal?.aborted) return Promise.resolve('skipped');
+  if (ms <= 0) return Promise.resolve('done');
+  return new Promise((resolve) => {
+    const cleanup = () => {
+      clearTimeout(timerId);
+      signal.removeEventListener('abort', onCancel);
+      skipSignal?.removeEventListener('abort', onSkip);
+    };
+    const onCancel = () => {
+      cleanup();
+      resolve('cancelled');
+    };
+    const onSkip = () => {
+      cleanup();
+      resolve('skipped');
+    };
+    const timerId = setTimeout(() => {
+      cleanup();
+      resolve('done');
+    }, ms);
+    signal.addEventListener('abort', onCancel, { once: true });
+    skipSignal?.addEventListener('abort', onSkip, { once: true });
+  });
+}
+
+export interface ScriptAttemptMeta {
+  retrying?: boolean;
+  retryReason?: string;
+  /** 実行中に手動で切り替えられる次の AI 名（最後の候補では undefined） */
+  nextLabel?: string;
+}
+
 /**
- * 選んだ AI で原稿を作る。混雑・返事なし・回数の上限など、別の AI なら作れそうな失敗のときだけ次へ進む。
- * APIキーや通信の問題は、切り替えても直らないのですぐ返す。
+ * 選んだ AI で原稿を作る。
+ * - 選んだ AI が一時的な混雑（503）・サーバー障害（5xx）・空応答ですぐ失敗したときは、
+ *   すぐ別 AI へ落とさず同じ AI でもう一度だけ再試行する（60 秒タイムアウトや 429 上限は再試行しない）。
+ * - 実行中に `onSkipHandlerChange` で渡された関数が呼ばれると、現在の AI だけを中断して即座に次の AI へ進める（設定のモデルは変えない）。
+ * - それでも使えないときは残りの AI を上から順に試す。
+ * - APIキーや通信の問題は、切り替えても直らないのですぐ返す。
  */
 export async function generateNarrationScript(input: {
   apiKey: string;
@@ -138,29 +200,77 @@ export async function generateNarrationScript(input: {
   request: ScriptRequestInput;
   signal: AbortSignal;
   timeoutMs?: number;
-  onAttempt?: (model: NarrationScriptModel, failures: ScriptModelFailure[]) => void;
+  retryDelayMs?: number;
+  onAttempt?: (model: NarrationScriptModel, failures: ScriptModelFailure[], meta?: ScriptAttemptMeta) => void;
+  onSkipHandlerChange?: (skipCurrentModel: (() => void) | null) => void;
 }): Promise<NarrationScriptResult> {
   const models = [
     input.model,
     ...NARRATION_SCRIPT_MODEL_OPTIONS.map((option) => option.value).filter((value) => value !== input.model),
   ];
   const failures: ScriptModelFailure[] = [];
+  const timeoutMs = input.timeoutMs ?? SCRIPT_TIMEOUT_MS;
+  const retryDelayMs = input.retryDelayMs ?? SCRIPT_SAME_MODEL_RETRY_DELAY_MS;
 
-  for (const model of models) {
-    if (input.signal.aborted) return { status: 'cancelled' };
-    input.onAttempt?.(model, [...failures]);
-    try {
-      const script = await requestScript(
-        model, input.apiKey, input.request, input.timeoutMs ?? SCRIPT_TIMEOUT_MS, input.signal,
-      );
+  try {
+    for (let index = 0; index < models.length; index += 1) {
+      const model = models[index];
+      const nextModel = models[index + 1] ?? null;
+      const nextLabel = nextModel ? getScriptModelLabel(nextModel) : undefined;
       if (input.signal.aborted) return { status: 'cancelled' };
-      return { status: 'done', script, model, failures };
-    } catch (error) {
-      if (input.signal.aborted) return { status: 'cancelled' };
-      const info = describeGeminiException(error);
-      failures.push({ model, label: getScriptModelLabel(model), error: info });
-      if (!canTryAnotherModel(info.kind)) break;
+
+      const skipController = new AbortController();
+      input.onSkipHandlerChange?.(nextModel ? () => skipController.abort() : null);
+
+      const maxAttempts = model === input.model ? 2 : 1;
+      let lastError: GeminiErrorInfo | null = null;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        if (input.signal.aborted) return { status: 'cancelled' };
+        const isRetry = attempt > 0;
+        input.onAttempt?.(model, [...failures], {
+          ...(isRetry ? { retrying: true, retryReason: lastError?.title } : {}),
+          ...(nextLabel ? { nextLabel } : {}),
+        });
+        if (isRetry) {
+          const waited = await waitWithAbort(retryDelayMs, input.signal, skipController.signal);
+          if (waited === 'cancelled' || input.signal.aborted) return { status: 'cancelled' };
+          if (waited === 'skipped' || skipController.signal.aborted) {
+            failures.push({ model, label: getScriptModelLabel(model), error: createGeminiErrorInfo('skipped') });
+            break;
+          }
+        }
+        try {
+          const script = await requestScript(
+            model,
+            input.apiKey,
+            input.request,
+            timeoutMs,
+            input.signal,
+            skipController.signal,
+          );
+          if (input.signal.aborted) return { status: 'cancelled' };
+          return { status: 'done', script, model, failures };
+        } catch (error) {
+          if (input.signal.aborted) return { status: 'cancelled' };
+          if (skipController.signal.aborted) {
+            failures.push({ model, label: getScriptModelLabel(model), error: createGeminiErrorInfo('skipped') });
+            break;
+          }
+          const info = describeGeminiException(error);
+          lastError = info;
+          const shouldRetrySameModel = attempt + 1 < maxAttempts && SAME_MODEL_RETRYABLE_KINDS.has(info.kind);
+          if (shouldRetrySameModel) continue;
+          failures.push({ model, label: getScriptModelLabel(model), error: info });
+          if (!canTryAnotherModel(info.kind)) {
+            return { status: 'failed', failures };
+          }
+          break;
+        }
+      }
     }
+    return { status: 'failed', failures };
+  } finally {
+    input.onSkipHandlerChange?.(null);
   }
-  return { status: 'failed', failures };
 }

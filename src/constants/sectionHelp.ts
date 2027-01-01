@@ -1143,7 +1143,7 @@ export function getSectionHelpContent(
         "description": "テーマや入れたい内容を入力し、1人または2人掛け合いの原稿をAIに自動作成させます。",
         "bullets": [
           {
-            "text": "読み手と作るAI: ［1人］か［2人の掛け合い］、および作成AI（Helium／3.8 Flash／3.5 Flash-Lite）を選択。混雑時や上限時は自動で別AIへ切り替わります。",
+            "text": "読み手と作るAI: ［1人］か［2人の掛け合い］、および作成AI（Helium／3.5 Flash-Lite／3.8 Flash）を選択。一時混雑時は同じAIで再試行し、作成中に［〇〇へ切替］を押すと設定を変えず今回だけ次のAIへ切り替えられます。",
             "visuals": [
               "ai_script_dialogue_demo"
             ]

@@ -26,6 +26,7 @@ export type GeminiErrorKind =
   | 'billing'
   | 'blocked'
   | 'empty'
+  | 'skipped'
   | 'request'
   | 'unknown';
 
@@ -122,6 +123,10 @@ const ERROR_TEXTS: Record<GeminiErrorKind, { title: string; advice: string }> = 
     title: '中身のない返事が返ってきました',
     advice: TRY_ANOTHER,
   },
+  skipped: {
+    title: '手動で次のAIへ切り替えました',
+    advice: TRY_ANOTHER,
+  },
   request: {
     title: '送った内容をGoogleが受け付けませんでした',
     advice: '別のAIを選ぶか、内容を短くして試してください。',
@@ -134,7 +139,7 @@ const ERROR_TEXTS: Record<GeminiErrorKind, { title: string; advice: string }> = 
 
 /** 別の AI なら成功する見込みがある失敗（回数の上限は AI ごとに数えられる） */
 const SWITCHABLE_KINDS: ReadonlySet<GeminiErrorKind> = new Set([
-  'timeout', 'busy', 'server', 'quota-daily', 'quota-short', 'quota-unavailable', 'quota', 'model', 'empty',
+  'timeout', 'busy', 'server', 'quota-daily', 'quota-short', 'quota-unavailable', 'quota', 'model', 'empty', 'skipped',
 ]);
 
 export function canTryAnotherModel(kind: GeminiErrorKind): boolean {

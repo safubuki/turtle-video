@@ -5705,3 +5705,48 @@ export 終了（成功/失敗/中断）
 - **問題**: 動画・画像セクション（13-169）で `max-h-[min(32rem,72svh)]` へ広げたのに対し、BGM（`max-h-96`＝384px）とナレーション（`max-h-75`＝300px）はスマホ縦表示で 1 件分の操作項目すら収まらず窮屈だった。
 - **対策**: 音楽やナレーションが 1 件以上設定されているときだけ、`max-lg:portrait:max-h-[min(32rem,72svh)]` を追加してスマホ縦表示の上限を動画・画像セクションと同じ最大 512px（低い端末は 72svh）まで広げる。未登録時・横向き表示・PC（`lg:max-h-128`）の高さは変えない。
 - **注意**: `max-lg:portrait:` と `lg:` は幅で排他になるため PC 縦モニタへ波及しない。将来高さを変える際は 13-3・13-169 との整合と、`bgmClipList.test.tsx` / `narrationSectionOfflineMode.test.tsx` のクラス固定テストもあわせて確認する。
+
+
+### 13-339. AIナレーションスタジオのモバイル操作性改善（visualViewport タブ固定・原稿上部固定・間/息づかい直下配置・挿入位置プレビュー）
+
+- **ファイル**: `src/hooks/useMobileVisualViewport.ts`（新規）, `src/utils/scriptCaretPreview.ts`（新規）, `src/components/modals/AiModal.tsx`, `src/test/aiModalMobileUx.test.tsx`（新規）
+- **対象 flavor**: shared UI（`standard` / `apple-safari` 共通。platform 直判定は置かず標準 `window.visualViewport`・`position: sticky`・`overscroll-behavior` で両系統へ対応）。
+- **問題**: モバイルで `h-[92vh]` のシートがソフトウェアキーボード表示時の `visualViewport` より大きく、最下部までスクロールすると `offsetTop` の移動により固定ヘッダーや「① 原稿・部分演出」「② 声・話し方」タブが画面外へ押し出されていた。また「間・息づかい」が原稿・読み方・部分アクセントの下にあり、挿入のたびに上下スクロールが必要だった。
+- **対策**:
+  - `useMobileVisualViewport` で `< 768px` の `fixed` 背景を `visualViewport` の `offsetTop` / `height`（`Math.floor`）へ直接追従させ、キーボード表示中はシートを `h-full`・ヘッダー/タブ/フッターを省スペース化し、`overscroll-contain` / `touch-none` でタブ押し出しを防止（横向き等の極小高さ `< 360px` ではフッター退避・原稿固定を自動解除）。
+  - モバイルの原稿カードを `sticky top-0 z-20`（`広げる` / `固定に戻す` 切替可、PC は `md:static` で不変）にし、`間・息づかい` を原稿直下・`NarrationReadingPanel` を部分演出下へ再配置。カード下端に 1 行の `挿入位置` / `選択中` プレビューを追加し、`onMouseDown={preventDefault}` とキーボード非表示時の非フォーカス連続挿入（WebKit の `setSelectionRange` による意図しないキーボード再表示を回避）を導入。
+- **注意**: `sheetScrollRef`〜原稿カード間に `overflow-hidden` を挟むと `sticky` が効かなくなるため禁止。`AiModal` のスクロール位置復元（`aiModalTtsEngine.test.tsx`）と `textarea` 起点スワイプ閉じ無効・`popstate` 多重モーダル保護（13-321）は維持する。
+
+### 13-340. −/+ ステッパー長押しが途中で止まる問題の解消（touch-none・ポインタ捕捉・タッチ継続保護・ボタン拡大）
+
+- **ファイル**: `src/utils/holdToRepeat.ts`, `src/hooks/useHoldToRepeat.ts`, `src/components/common/NumericStepperInput.tsx`, `src/components/common/NumericSliderField.tsx`, `src/components/sections/CaptionSection.tsx`, `src/test/numericSliderField.test.tsx`
+- **対象 flavor**: shared UI（`standard` / `apple-safari` 共通。全スライダー／ステッパーおよびキャプション一括シフトの −/+ ボタン）。
+- **問題**: 13-227 の `STEPPER_BUTTON_CLASS` が `touch-manipulation`・`h-7 w-7`（28px）だったため、スマホで長押し中に親指がわずかに動いたり長押しメニュー判定が走ったりするとブラウザ側が `pointercancel` を発火し、リピートが途中で止まっていた。また `CaptionSection` の一括シフト −/+ には `onPointerLeave` が残っていた。
+- **対策**:
+  - `STEPPER_BUTTON_CLASS` を `touch-none`・`[-webkit-user-select:none]`・`draggable={false}` へ変更し、モバイルのタッチ領域を隣の数値欄と同じ `h-9 w-9`（36px、PC は `md:h-7 md:w-7`＝28px）へ拡大。押下中は `data-holding="true"` で視覚状態を固定表示する。
+  - `useHoldToRepeat` に `setPointerCapture` / `releasePointerCapture` と `touchstart` / リピート中 `touchmove`（`passive: false`・`preventDefault`）/ `touchend` / `touchcancel` 追跡を追加し、リピート中に指が画面へ触れたまま飛ぶ Android Chrome 等の長押し由来 `pointercancel` で止まらないようにした（`touchend` / `touchcancel` / `blur` / `visibilitychange` / 端到達で確実に停止）。開始前の移動キャンセル幅も `12px → 18px` へ緩和。
+  - `CaptionSection` の一括シフト −/+ も `useHoldToRepeat`＋`touch-none`＋`w-8 h-8 md:w-7 md:h-7` へ統一し、`onPointerLeave` による即停止を解消。
+- **注意**: 短押し `click` を壊さないため `touchstart` では `preventDefault()` せず、非 passive `touchmove` の `preventDefault()` もリピート開始後に限定する。`SwipeProtectedSlider` 側の `touch-action: pan-y pinch-zoom` は変更しない。
+
+### 13-341. AI原稿作成のモデル順変更（Helium → 3.5 Flash-Lite → 3.8 Flash）と一時混雑時の同一AI 1回再試行
+
+- **ファイル**: `src/constants/index.ts`, `src/utils/narrationScriptGeneration.ts`, `src/components/modals/AiRequestStatus.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, `src/test/aiNarrationScriptErrors.test.tsx`
+- **対象 flavor**: shared UI / utility（`standard` / `apple-safari` 共通。プロンプト本文や保存形式は変更なし）。
+- **問題**: 既定の Helium 失敗時に、高確率で混雑失敗／60秒ハングする `3.8 Flash` が 2 番目に試され、即答する `3.5 Flash-Lite` へ届くまで最大 120 秒待たされていた。また Helium が一時的な `503` ですぐ失敗しただけで即座に品質の落ちる `3.5 Flash-Lite` へ落ちてしまう懸念があった。
+- **対策**:
+  - `NARRATION_SCRIPT_MODEL_OPTIONS` / `GEMINI_SCRIPT_FALLBACK_MODELS` の順を `Helium → 3.5 Flash-Lite → 3.8 Flash` へ変更。
+  - `SCRIPT_TIMEOUT_MS` は 60 秒を維持（Helium が 45 秒前後で成功するケースを切らないため）。
+  - 選んだ AI が一時エラー（`busy` 503 / `server` 5xx / `empty`）で失敗したときのみ、1.5 秒待機（中止可）のあと **同じ AI で 1 回だけ再試行** し、再試行中も UI に「〜で再試行中…」を表示する（`timeout` 60 秒や `429` 上限では無駄な再試行をせず次候補へ進む）。
+- **注意**: 原稿の文字数目安プロンプトはすでに「目安」と伝えており、むやみに緩めると文字数精度の退行リスクがあるため据え置きとした。将来のモデル入れ替え時も `NARRATION_SCRIPT_MODEL_OPTIONS` と `GEMINI_SCRIPT_FALLBACK_MODELS` の並びを揃えること。
+
+
+### 13-342. AI原稿作成中のワンタップ次AI切替（「作るAI」設定を維持したまま今回だけ次候補へ移行）
+
+- **ファイル**: `src/utils/geminiErrors.ts`, `src/utils/narrationScriptGeneration.ts`, `src/components/modals/AiRequestStatus.tsx`, `src/components/modals/AiModal.tsx`, `src/components/TurtleVideo.tsx`, `src/constants/sectionHelp.ts`, `src/test/aiNarrationScriptErrors.test.tsx`
+- **対象 flavor**: shared UI / utility（`standard` / `apple-safari` 共通。保存形式・モデル選択設定の永続化は不変）。
+- **問題**: 混雑時に待機を打ち切って別 AI で作りたい場合、「中止 → モデル手動変更（設定も上書き） → 再実行 → 完了後に元のモデルへ戻す」という 4 手間が必要だった。
+- **対策**:
+  - `generateNarrationScript` にモデル単位の `skipController` と `onSkipHandlerChange` / `meta.nextLabel` を追加し、作成中パネルへ `［{nextLabel}へ切替］` ボタンを表示（最後の候補実行中は非表示）。
+  - 押下時は現在実行中のモデル（または同一 AI 再試行待機）だけを中断して即座に次の候補へ移行し、`aiScriptModel` / `localStorage` は一切書き換えない。連打による次モデルの誤スキップを防ぐため `switchAiScriptModel` 呼出直後にハンドラ参照を `null` 化する。
+  - 手動切替完了後は「『作るAI』の設定は変わっていないため、次回も元のAIで作成します。」と明示する。
+- **注意**: `skipped` は通常の失敗ログ（`logWarn`）へは出さない。全体の `中止`（`signal.abort()`）とモデル単位スキップ（`skipController.abort()`）の優先順位は常に `signal.aborted` を先にする。

@@ -31,6 +31,8 @@ import {
   Download,
   Trash2,
   Shuffle,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import type {
   VoiceOption,
@@ -128,6 +130,8 @@ import {
   type AiVoiceUsageEntry,
 } from '../../utils/aiVoiceRecents';
 import { useDisableBodyScroll } from '../../hooks/useDisableBodyScroll';
+import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
+import { buildScriptCaretPreview } from '../../utils/scriptCaretPreview';
 import type { AiNarrationTakeProgress } from '../../utils/aiNarrationTakes';
 
 interface AiModalProps {
@@ -174,6 +178,7 @@ interface AiModalProps {
   onScriptSecondsChange: (value: number) => void;
   onScriptStyleChange?: (value: NarrationScriptStyle) => void;
   onScriptModelChange?: (value: NarrationScriptModel) => void;
+  onSwitchScriptModel?: () => void;
   onCancelScript?: () => void;
   onDismissSpeechError?: () => void;
   onVoiceChange: (value: string) => void;
@@ -450,6 +455,7 @@ const AiModal: React.FC<AiModalProps> = ({
   onScriptSecondsChange,
   onScriptStyleChange,
   onScriptModelChange,
+  onSwitchScriptModel,
   onCancelScript,
   onDismissSpeechError,
   onVoiceChange: onPrimaryVoiceChange,
@@ -556,8 +562,13 @@ const AiModal: React.FC<AiModalProps> = ({
   const [customToneText, setCustomToneText] = useState('');
   const [selectionHint, setSelectionHint] = useState('');
   const [isExtraInlineEventsOpen, setIsExtraInlineEventsOpen] = useState(false);
+  const [isScriptExpandedMobile, setIsScriptExpandedMobile] = useState(false);
+  const [scriptSelection, setScriptSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
   const scriptTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const pendingTextareaRestoreRef = useRef<{ caret: number; scrollTop: number } | null>(null);
+  const scriptSelectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+  const skippedDomSelectionSyncRef = useRef(false);
+  const pendingTextareaRestoreRef = useRef<{ caret: number; scrollTop: number; shouldFocus: boolean } | null>(null);
+  const modalBackdropRef = useRef<HTMLDivElement | null>(null);
   const modalHistoryIdRef = useRef<string | null>(null);
   const closedByPopstateRef = useRef(false);
   const sheetScrollRef = useRef<HTMLDivElement>(null);
@@ -567,6 +578,7 @@ const AiModal: React.FC<AiModalProps> = ({
   const touchDeltaYRef = useRef(0);
   const swipeCloseEligibleRef = useRef(false);
 
+  const { isMobileKeyboardOpen, isUltraShortViewport } = useMobileVisualViewport(isOpen, modalBackdropRef);
   const hasApiKey = Boolean(apiKey.trim());
 
   const stopPreviewPlayback = (resetPlayhead = false) => {
@@ -599,6 +611,8 @@ const AiModal: React.FC<AiModalProps> = ({
       lastDialogueRef.current = null;
       setShowDetailedExtraFilters(false);
       setIsExtraInlineEventsOpen(false);
+      setIsScriptExpandedMobile(false);
+      skippedDomSelectionSyncRef.current = false;
       // 既存原稿の再編集（テーマ空・原稿あり）は原稿欄を広く見せるため初期折りたたみ
       setIsPromptPanelOpen(!aiScript.trim() || Boolean(aiPrompt.trim() || aiPromptDetail.trim()));
       setVoiceSource(!isVoiceId(aiVoice) ? 'library' : 'basic');
@@ -611,13 +625,28 @@ const AiModal: React.FC<AiModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  /** 原稿欄で選んだ短い言葉を拾う（文を選んで部分アクセントを付ける操作は対象外） */
+  /** 原稿欄のカーソル位置・選択範囲・短い言葉（読み方指定用）を同期する */
   const updateSelectedWord = () => {
     const el = scriptTextareaRef.current;
     if (!el) return;
-    const selected = stripDeliveryMarkers(el.value.slice(el.selectionStart, el.selectionEnd)).trim();
+    skippedDomSelectionSyncRef.current = false;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    scriptSelectionRef.current = { start, end };
+    setScriptSelection((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+    const selected = stripDeliveryMarkers(el.value.slice(start, end)).trim();
     setSelectedWord(selected.length <= 20 && !/[\n。、！？]/.test(selected) ? selected : '');
   };
+
+  // モーダルを開いた直後に、原稿欄の初期カーソル位置を挿入位置プレビューへ反映する
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const el = scriptTextareaRef.current;
+    const start = el?.selectionStart ?? aiScript.length;
+    const end = el?.selectionEnd ?? start;
+    scriptSelectionRef.current = { start, end };
+    setScriptSelection({ start, end });
+  }, [isOpen]);
 
   // スマホで選択の端をつまんで動かしたときは onSelect が呼ばれないことがあるため、選択の変化を直接受け取る
   useEffect(() => {
@@ -868,6 +897,10 @@ const AiModal: React.FC<AiModalProps> = ({
   const plainScriptLength = useMemo(() => stripDeliveryMarkers(aiScript).trim().length, [aiScript]);
   const estimatedSpeechSec = estimateNarrationSeconds(aiScript);
   const scriptCharBounds = getScriptCharBounds(aiScriptSeconds);
+  const caretPreview = useMemo(
+    () => buildScriptCaretPreview(aiScript, scriptSelection.start, scriptSelection.end, 8),
+    [aiScript, scriptSelection.start, scriptSelection.end],
+  );
   // 雰囲気は「自然（標準）」以外をすべて重ねて選べる。補足欄には利用者が書いた文だけを出す（13-332）。
   const activeAtmosphereIds = useMemo(
     () => resolveActiveAtmospherePresetIds(aiTtsTone, aiTtsStyleDetail),
@@ -1080,10 +1113,54 @@ const AiModal: React.FC<AiModalProps> = ({
     onAdoptTake?.(takeId);
   };
 
-  const applyTextareaRestore = (ta: HTMLTextAreaElement, caret: number, scrollTop: number) => {
+  const preserveTextareaFocusOnMouseDown = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+  };
+
+  const readCurrentScriptRange = (): {
+    start: number;
+    end: number;
+    wasFocused: boolean;
+    scrollTop: number;
+  } => {
+    const el = scriptTextareaRef.current;
+    const wasFocused = Boolean(el && document.activeElement === el);
+    const scrollTop = el?.scrollTop ?? 0;
+    if (!el || (!wasFocused && skippedDomSelectionSyncRef.current)) {
+      return {
+        start: Math.max(0, Math.min(scriptSelectionRef.current.start, aiScript.length)),
+        end: Math.max(0, Math.min(scriptSelectionRef.current.end, aiScript.length)),
+        wasFocused,
+        scrollTop,
+      };
+    }
+    return {
+      start: el.selectionStart ?? aiScript.length,
+      end: el.selectionEnd ?? aiScript.length,
+      wasFocused,
+      scrollTop,
+    };
+  };
+
+  const applyTextareaRestore = (
+    ta: HTMLTextAreaElement,
+    caret: number,
+    scrollTop: number,
+    shouldFocus: boolean,
+  ) => {
     const safeCaret = Math.max(0, Math.min(caret, ta.value.length));
-    ta.setSelectionRange(safeCaret, safeCaret);
-    ta.focus({ preventScroll: true });
+    scriptSelectionRef.current = { start: safeCaret, end: safeCaret };
+    setScriptSelection((prev) => (
+      prev.start === safeCaret && prev.end === safeCaret ? prev : { start: safeCaret, end: safeCaret }
+    ));
+    if (shouldFocus) {
+      skippedDomSelectionSyncRef.current = false;
+      ta.setSelectionRange(safeCaret, safeCaret);
+      ta.focus({ preventScroll: true });
+    } else {
+      // モバイルでキーボードを閉じたまま連続挿入するときは、WebKit の setSelectionRange による意図しないキーボード再表示を防ぐ
+      skippedDomSelectionSyncRef.current = true;
+    }
     ta.scrollTop = scrollTop;
   };
 
@@ -1091,7 +1168,7 @@ const AiModal: React.FC<AiModalProps> = ({
     const pending = pendingTextareaRestoreRef.current;
     const ta = scriptTextareaRef.current;
     if (!pending || !ta) return;
-    applyTextareaRestore(ta, pending.caret, pending.scrollTop);
+    applyTextareaRestore(ta, pending.caret, pending.scrollTop, pending.shouldFocus);
     const { scrollTop } = pending;
     pendingTextareaRestoreRef.current = null;
     requestAnimationFrame(() => {
@@ -1102,13 +1179,18 @@ const AiModal: React.FC<AiModalProps> = ({
     });
   }, [aiScript]);
 
-  const restoreCaret = (caret: number, savedScrollTop: number) => {
-    pendingTextareaRestoreRef.current = { caret, scrollTop: savedScrollTop };
+  const restoreCaret = (caret: number, savedScrollTop: number, shouldFocus = true) => {
+    scriptSelectionRef.current = { start: caret, end: caret };
+    setScriptSelection({ start: caret, end: caret });
+    if (!shouldFocus) {
+      skippedDomSelectionSyncRef.current = true;
+    }
+    pendingTextareaRestoreRef.current = { caret, scrollTop: savedScrollTop, shouldFocus };
     requestAnimationFrame(() => {
       const pending = pendingTextareaRestoreRef.current;
       const ta = scriptTextareaRef.current;
       if (!pending || !ta) return;
-      applyTextareaRestore(ta, pending.caret, pending.scrollTop);
+      applyTextareaRestore(ta, pending.caret, pending.scrollTop, pending.shouldFocus);
       pendingTextareaRestoreRef.current = null;
     });
   };
@@ -1116,9 +1198,7 @@ const AiModal: React.FC<AiModalProps> = ({
   const applyToneToSelection = (toneLabel: string) => {
     const el = scriptTextareaRef.current;
     if (!el) return;
-    const savedScrollTop = el.scrollTop;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? 0;
+    const { start, end, wasFocused, scrollTop: savedScrollTop } = readCurrentScriptRange();
     if (start === end) {
       setSelectionHint('原稿の中で範囲を選んでから、話し方ボタンを押してください。');
       return;
@@ -1126,13 +1206,14 @@ const AiModal: React.FC<AiModalProps> = ({
     const { text, caret } = wrapRangeWithTone(aiScript, start, end, toneLabel);
     onScriptChange(text);
     setSelectionHint('');
-    restoreCaret(caret, savedScrollTop);
+    restoreCaret(caret, savedScrollTop, !isMobileViewport() || wasFocused);
   };
 
   /** 「1人」「2人の掛け合い」の切り替え */
   const handleReaderChange = (value: 'single' | 'dialogue') => {
     if ((value === 'dialogue') === isDialogue) return;
     setSelectionHint('');
+    skippedDomSelectionSyncRef.current = false;
     if (value === 'single') {
       const plain = stripSpeakerMarkers(normalizeSpeakerMarkers(aiScript));
       lastDialogueRef.current = { marked: aiScript, plain, secondVoice: aiSecondVoice };
@@ -1150,33 +1231,25 @@ const AiModal: React.FC<AiModalProps> = ({
   };
 
   const assignSpeakerToLines = (speaker: NarrationSpeaker) => {
-    const el = scriptTextareaRef.current;
-    const savedScrollTop = el?.scrollTop ?? 0;
-    const start = el?.selectionStart ?? aiScript.length;
-    const end = el?.selectionEnd ?? aiScript.length;
+    const { start, end, wasFocused, scrollTop: savedScrollTop } = readCurrentScriptRange();
     const { text, caret } = setLineSpeaker(aiScript, start, end, speaker);
     onScriptChange(text);
     setSelectionHint('');
-    restoreCaret(caret, savedScrollTop);
+    restoreCaret(caret, savedScrollTop, !isMobileViewport() || wasFocused);
   };
 
   const insertInlineEventAtCaret = (marker: string) => {
-    const el = scriptTextareaRef.current;
-    const savedScrollTop = el?.scrollTop ?? 0;
-    const start = el?.selectionStart ?? aiScript.length;
-    const end = el?.selectionEnd ?? aiScript.length;
+    const { start, end, wasFocused, scrollTop: savedScrollTop } = readCurrentScriptRange();
     const { text, caret } = insertInlineEventMarker(aiScript, start, end, marker);
     onScriptChange(text);
     setSelectionHint('');
-    restoreCaret(caret, savedScrollTop);
+    restoreCaret(caret, savedScrollTop, !isMobileViewport() || wasFocused);
   };
 
   const removeToneFromSelection = () => {
     const el = scriptTextareaRef.current;
     if (!el) return;
-    const savedScrollTop = el.scrollTop;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? 0;
+    const { start, end, wasFocused, scrollTop: savedScrollTop } = readCurrentScriptRange();
     const { text, caret } = unwrapRangeTone(aiScript, start, end);
     if (text === aiScript) {
       setSelectionHint(
@@ -1188,7 +1261,14 @@ const AiModal: React.FC<AiModalProps> = ({
     }
     onScriptChange(text);
     setSelectionHint('');
-    restoreCaret(caret, savedScrollTop);
+    restoreCaret(caret, savedScrollTop, !isMobileViewport() || wasFocused);
+  };
+
+  const handleMobileTabChange = (tab: 'script' | 'voice') => {
+    if (tab !== activeMobileTab && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setActiveMobileTab(tab);
   };
 
   useEffect(() => {
@@ -1292,22 +1372,45 @@ const AiModal: React.FC<AiModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isScriptStickyMobile = !isScriptExpandedMobile && !isUltraShortViewport;
+  const hideFooterOnUltraShortKeyboard =
+    isMobileKeyboardOpen
+    && isUltraShortViewport
+    && !isVoiceExplorerOpen
+    && !isTakeCompareVisible
+    && !aiSpeechError
+    && !needsSpeakerAssignment;
+
   return (
     <div
-      className="fixed inset-0 z-100 bg-black/80 backdrop-blur-sm flex items-end md:items-start md:justify-center md:px-4 md:pt-8 md:pb-6 font-sans antialiased"
+      ref={modalBackdropRef}
+      data-testid="ai-modal-backdrop"
+      data-mobile-keyboard-open={isMobileKeyboardOpen ? 'true' : 'false'}
+      className="fixed inset-0 z-100 bg-black/80 backdrop-blur-sm overscroll-none flex items-end md:items-start md:justify-center md:px-4 md:pt-8 md:pb-6 font-sans antialiased"
     >
       <div
-        className={`bg-gray-800 border border-gray-700 w-full md:max-w-5xl h-[92vh] md:h-auto md:max-h-[calc(100vh-3.5rem)] rounded-t-2xl md:rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-ai-modal-sheet ${
+        data-testid="ai-modal-sheet"
+        className={`bg-gray-800 border border-gray-700 w-full md:max-w-5xl ${
+          isMobileKeyboardOpen
+            ? 'h-full rounded-t-none border-x-0 border-t-0'
+            : 'h-[92%] rounded-t-2xl'
+        } md:h-auto md:max-h-[calc(100vh-3.5rem)] md:rounded-2xl md:border shadow-2xl overflow-hidden flex flex-col animate-ai-modal-sheet ${
           isVoiceExplorerOpen ? 'md:h-[min(calc(100vh-3.5rem),1100px)]' : ''
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="md:hidden pt-2 px-4 shrink-0">
-          <div className="mx-auto h-1 w-12 rounded-full bg-gray-600/80" />
-        </div>
+        {!isMobileKeyboardOpen && (
+          <div className="md:hidden pt-2 px-4 shrink-0 touch-none">
+            <div className="mx-auto h-1 w-12 rounded-full bg-gray-600/80" />
+          </div>
+        )}
 
         {/* ヘッダー（固定） */}
-        <div className="px-4 py-2.5 md:px-5 md:py-2.5 border-b border-gray-700 flex justify-between items-center gap-2 shrink-0 bg-linear-to-r from-purple-900/50 to-blue-900/50">
+        <div
+          className={`px-4 ${
+            isMobileKeyboardOpen ? 'py-1.5' : 'py-2.5'
+          } md:px-5 md:py-2.5 border-b border-gray-700 flex justify-between items-center gap-2 shrink-0 touch-none bg-linear-to-r from-purple-900/50 to-blue-900/50`}
+        >
           {isVoiceExplorerOpen ? (
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -1374,7 +1477,12 @@ const AiModal: React.FC<AiModalProps> = ({
 
         {/* モバイル専用 2 タブ切替バー（PCでは番号付き2枠で左右表示） */}
         {!isVoiceExplorerOpen && !isTakeCompareVisible && (
-          <div className="md:hidden px-3.5 pt-2.5 pb-1.5 shrink-0 bg-gray-800/95 border-b border-gray-700/70">
+          <div
+            data-testid="ai-modal-mobile-tabs"
+            className={`md:hidden px-3.5 ${
+              isMobileKeyboardOpen ? 'py-1' : 'pt-2.5 pb-1.5'
+            } shrink-0 touch-none bg-gray-800/95 border-b border-gray-700/70`}
+          >
             <div
               role="tablist"
               aria-label="AIナレーション設定タブ"
@@ -1384,8 +1492,8 @@ const AiModal: React.FC<AiModalProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={activeMobileTab === 'script'}
-                onClick={() => setActiveMobileTab('script')}
-                className={`min-h-9 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                onClick={() => handleMobileTabChange('script')}
+                className={`${isMobileKeyboardOpen ? 'min-h-8' : 'min-h-9'} rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                   activeMobileTab === 'script'
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-gray-300 hover:text-white'
@@ -1398,8 +1506,8 @@ const AiModal: React.FC<AiModalProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={activeMobileTab === 'voice'}
-                onClick={() => setActiveMobileTab('voice')}
-                className={`min-h-9 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                onClick={() => handleMobileTabChange('voice')}
+                className={`${isMobileKeyboardOpen ? 'min-h-8' : 'min-h-9'} rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                   activeMobileTab === 'voice'
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-gray-300 hover:text-white'
@@ -1416,7 +1524,7 @@ const AiModal: React.FC<AiModalProps> = ({
         <div
           ref={sheetScrollRef}
           onClickCapture={keepPressedPosition}
-          className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 md:px-4 md:py-3 space-y-3"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 md:px-4 md:py-3 space-y-3"
           onTouchStart={handleSheetTouchStart}
           onTouchMove={handleSheetTouchMove}
           onTouchEnd={handleSheetTouchEnd}
@@ -1794,90 +1902,241 @@ const AiModal: React.FC<AiModalProps> = ({
                         <FileText className="w-4 h-4" />
                         <span>{isDialogue ? 'AIで掛け合い原稿を作成' : 'AI原稿を作成'}</span>
                       </button>
-                      <AiScriptStatusPanel status={aiScriptStatus} onCancel={onCancelScript} />
+                      <AiScriptStatusPanel
+                        status={aiScriptStatus}
+                        onSwitchNext={onSwitchScriptModel}
+                        onCancel={onCancelScript}
+                      />
                     </div>
                   )}
                 </div>
 
-                {/* 原稿テキストエリア（上下ブロックと同じカード枠で統一） */}
-                <div className="rounded-xl border border-gray-700/80 bg-gray-900/65 p-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="ai-narration-script"
-                      className="text-xs md:text-sm font-bold text-gray-100"
-                    >
-                      原稿（直接入力・編集）
-                    </label>
-                    <span className="text-xs text-gray-400">
-                      {plainScriptLength > 0 ? `目安 約${estimatedSpeechSec}秒 · ${plainScriptLength}文字` : '文字を入力してください'}
-                    </span>
-                  </div>
-                  {isDialogue && (
-                    <div className="space-y-1.5">
-                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="カーソルのある行を話す人">
-                        {(['A', 'B'] as const).map((speaker) => (
-                          <button
-                            key={speaker}
-                            type="button"
-                            onClick={() => assignSpeakerToLines(speaker)}
-                            className={`min-h-9 px-2 rounded-lg border text-xs md:text-sm font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition ${SPEAKER_STYLES[speaker].idle}`}
-                          >
-                            <SpeakerBadge speaker={speaker} />
-                            <span>{speaker}のセリフにする</span>
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <p className="text-[11px] md:text-xs text-gray-400">
-                          1行に1人ずつ書き、行にカーソルを置いて押します。「A：」「B：」と書いてもOKです。
-                        </p>
-                        {needsSpeakerAssignment && (
+                {/* 原稿テキストエリア（モバイルではスクロールしても上部に固定し、間・息づかいや部分アクセント操作中も原稿とカーソル位置が見える） */}
+                <div
+                  data-testid="ai-script-editor-sticky-wrap"
+                  data-sticky-mobile={isScriptStickyMobile ? 'true' : 'false'}
+                  className={
+                    isScriptStickyMobile
+                      ? 'sticky top-0 z-20 -mx-3 px-3 pt-1 pb-2 bg-gray-800/95 backdrop-blur-xs border-b border-gray-700/70 shadow-md shadow-black/40 md:static md:z-auto md:mx-0 md:p-0 md:bg-transparent md:backdrop-blur-none md:border-b-0 md:shadow-none'
+                      : ''
+                  }
+                >
+                  <div className="rounded-xl border border-gray-700/80 bg-gray-900/90 md:bg-gray-900/65 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="ai-narration-script"
+                        className="text-xs md:text-sm font-bold text-gray-100 shrink-0"
+                      >
+                        原稿（直接入力・編集）
+                      </label>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[11px] md:text-xs text-gray-400 truncate">
+                          {plainScriptLength > 0 ? `目安 約${estimatedSpeechSec}秒 · ${plainScriptLength}文字` : '文字を入力してください'}
+                        </span>
+                        {!isUltraShortViewport && (
                           <button
                             type="button"
-                            onClick={() => {
-                              onScriptChange(alternateLineSpeakers(aiScript));
-                              setSelectionHint('');
-                            }}
-                            className="min-h-8 px-2.5 rounded-lg border border-emerald-500/50 bg-emerald-600/20 text-emerald-100 hover:bg-emerald-600/35 text-xs font-bold inline-flex items-center gap-1 transition"
+                            onClick={() => setIsScriptExpandedMobile((expanded) => !expanded)}
+                            aria-pressed={isScriptExpandedMobile}
+                            className="md:hidden shrink-0 min-h-6 px-2 rounded-md border border-gray-600/80 bg-gray-800/90 text-[11px] font-semibold text-gray-200 hover:border-indigo-400 hover:text-white inline-flex items-center gap-1 transition"
                           >
-                            <Shuffle className="w-3.5 h-3.5" />
-                            <span>AとBを交互に割り当てる</span>
+                            {isScriptExpandedMobile ? (
+                              <>
+                                <Minimize2 className="w-3 h-3" />
+                                <span>固定に戻す</span>
+                              </>
+                            ) : (
+                              <>
+                                <Maximize2 className="w-3 h-3" />
+                                <span>広げる</span>
+                              </>
+                            )}
                           </button>
                         )}
                       </div>
                     </div>
-                  )}
-                  {/* 7 行分から書いた量に合わせて伸び、上限からは欄の中でスクロールする（未対応ブラウザでは rows の高さ）。
-                      上限は、欄の外を触ってスタジオをスクロールできる余白が残る高さにする */}
-                  <textarea
-                    id="ai-narration-script"
-                    ref={scriptTextareaRef}
-                    rows={7}
-                    value={aiScript}
-                    onChange={(e) => {
-                      onScriptChange(e.target.value);
-                      if (selectionHint) setSelectionHint('');
-                    }}
-                    onSelect={updateSelectedWord}
-                    placeholder={isDialogue
-                      ? '【A】京都に行ってきました！\n【B】いいですね。どこがよかったですか？'
-                      : 'ここにナレーション原稿を入力・貼り付けできます'}
-                    className="block w-full field-sizing-content min-h-44 max-h-[min(18rem,45dvh)] md:min-h-48 md:max-h-[55vh] bg-gray-950/70 border border-gray-700 rounded-lg p-2.5 text-sm md:text-[15px] text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none md:resize-y leading-relaxed"
-                  />
-                  <NarrationReadingPanel
-                    script={aiScript}
-                    selectedWord={selectedWord}
-                    onScriptChange={(next) => {
-                      setSelectedWord('');
-                      onScriptChange(next);
-                    }}
-                  />
+                    {isDialogue && (
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="カーソルのある行を話す人">
+                          {(['A', 'B'] as const).map((speaker) => (
+                            <button
+                              key={speaker}
+                              type="button"
+                              onMouseDown={preserveTextareaFocusOnMouseDown}
+                              onClick={() => assignSpeakerToLines(speaker)}
+                              className={`${
+                                isMobileKeyboardOpen ? 'min-h-8' : 'min-h-9'
+                              } px-2 rounded-lg border text-xs md:text-sm font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition ${SPEAKER_STYLES[speaker].idle}`}
+                            >
+                              <SpeakerBadge speaker={speaker} />
+                              <span>{speaker}のセリフにする</span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <p className={`text-[11px] md:text-xs text-gray-400 ${isMobileKeyboardOpen ? 'hidden md:block' : ''}`}>
+                            1行に1人ずつ書き、行にカーソルを置いて押します。「A：」「B：」と書いてもOKです。
+                          </p>
+                          {needsSpeakerAssignment && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                skippedDomSelectionSyncRef.current = false;
+                                onScriptChange(alternateLineSpeakers(aiScript));
+                                setSelectionHint('');
+                              }}
+                              className="min-h-8 px-2.5 rounded-lg border border-emerald-500/50 bg-emerald-600/20 text-emerald-100 hover:bg-emerald-600/35 text-xs font-bold inline-flex items-center gap-1 transition"
+                            >
+                              <Shuffle className="w-3.5 h-3.5" />
+                              <span>AとBを交互に割り当てる</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {/* モバイルの固定表示時は間・息づかいと同時表示できるよう適度な高さに抑え、「広げる」で従来どおり大きく編集できる */}
+                    <textarea
+                      id="ai-narration-script"
+                      ref={scriptTextareaRef}
+                      rows={isScriptExpandedMobile ? 7 : isMobileKeyboardOpen ? 3 : 4}
+                      value={aiScript}
+                      onChange={(e) => {
+                        onScriptChange(e.target.value);
+                        if (selectionHint) setSelectionHint('');
+                        updateSelectedWord();
+                      }}
+                      onSelect={updateSelectedWord}
+                      onClick={updateSelectedWord}
+                      onKeyUp={updateSelectedWord}
+                      onFocus={() => {
+                        skippedDomSelectionSyncRef.current = false;
+                      }}
+                      placeholder={isDialogue
+                        ? '【A】京都に行ってきました！\n【B】いいですね。どこがよかったですか？'
+                        : 'ここにナレーション原稿を入力・貼り付けできます'}
+                      className={`block w-full field-sizing-content ${
+                        isScriptExpandedMobile
+                          ? 'min-h-44 max-h-[min(22rem,55dvh)]'
+                          : isMobileKeyboardOpen
+                            ? 'min-h-20 max-h-28'
+                            : 'min-h-24 max-h-[min(10.5rem,26dvh)]'
+                      } md:min-h-48 md:max-h-[55vh] bg-gray-950/70 border border-gray-700 rounded-lg p-2.5 text-sm md:text-[15px] text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none md:resize-y leading-relaxed`}
+                    />
+                    {/* 現在のカーソル挿入位置・選択範囲の 1 行プレビュー（キーボード非表示中でも挿入位置が一目で分かる） */}
+                    {aiScript.length > 0 && (
+                      <div
+                        data-testid="ai-script-caret-preview"
+                        className="flex items-center gap-1.5 rounded-md bg-gray-950/90 border border-indigo-500/30 px-2 py-1 text-[11px] md:text-xs leading-tight overflow-hidden"
+                      >
+                        {caretPreview.mode === 'selection' ? (
+                          <>
+                            <span className="shrink-0 rounded bg-purple-500/25 border border-purple-400/40 px-1.5 py-0.5 text-[10px] md:text-[11px] font-bold text-purple-200">
+                              選択中
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-purple-100 font-medium">
+                              「{caretPreview.selected}」
+                            </span>
+                            <span className="shrink-0 text-[10px] md:text-[11px] text-gray-400">
+                              {caretPreview.selectedLength}文字
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="shrink-0 rounded bg-indigo-500/25 border border-indigo-400/40 px-1.5 py-0.5 text-[10px] md:text-[11px] font-bold text-indigo-200">
+                              挿入位置
+                            </span>
+                            <span className="min-w-0 flex-1 flex items-center overflow-hidden whitespace-nowrap font-mono text-[11px] md:text-xs">
+                              {caretPreview.atStart ? (
+                                <span className="text-gray-500 shrink-0 mr-1">先頭</span>
+                              ) : (
+                                <span className="text-gray-300 truncate">{caretPreview.before}</span>
+                              )}
+                              <span
+                                className="inline-block w-0.5 h-3.5 bg-indigo-400 rounded-full shrink-0 mx-0.5 shadow-[0_0_6px_rgba(129,140,248,0.9)]"
+                                aria-hidden="true"
+                              />
+                              {caretPreview.atEnd ? (
+                                <span className="text-gray-500 shrink-0 ml-1">末尾</span>
+                              ) : (
+                                <span className="text-indigo-100 truncate">{caretPreview.after}</span>
+                              )}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* 部分アクセント（範囲）＋ 瞬間タグ（カーソル挿入） */}
+                {/* 瞬間タグ（原稿の直下）＋ 部分アクセント（選択範囲） */}
                 <div className="rounded-xl border border-gray-700/80 bg-gray-900/65 p-2.5 space-y-2">
-                  {/* 選択範囲の話し方 */}
+                  {/* 瞬間タグ（カーソル位置へワンタップ挿入 ＋ その他インライン展開） */}
                   <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="text-xs md:text-sm font-semibold text-indigo-200">
+                        間・息づかいを挿入（カーソル位置）
+                      </span>
+                      <span className="text-[11px] md:text-xs text-gray-400">
+                        選択不要・ワンタップ挿入
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5" role="group" aria-label="瞬間効果の挿入">
+                      {NARRATION_INLINE_EVENT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onMouseDown={preserveTextareaFocusOnMouseDown}
+                          onClick={() => insertInlineEventAtCaret(preset.marker)}
+                          className="min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border border-indigo-500/40 bg-indigo-950/40 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
+                          title={`カーソル位置に${preset.marker}を挿入`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onMouseDown={preserveTextareaFocusOnMouseDown}
+                        onClick={() => setIsExtraInlineEventsOpen((open) => !open)}
+                        aria-expanded={isExtraInlineEventsOpen}
+                        className={`min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border transition inline-flex items-center justify-center gap-1 whitespace-nowrap ${
+                          isExtraInlineEventsOpen
+                            ? 'border-indigo-400 bg-indigo-600 text-white'
+                            : 'border-gray-600 bg-gray-800 text-gray-200 hover:border-indigo-400 hover:text-white'
+                        }`}
+                      >
+                        <span>その他</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform motion-reduce:transition-none ${
+                            isExtraInlineEventsOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isExtraInlineEventsOpen && (
+                      <div
+                        role="region"
+                        aria-label="その他の間・息づかいメニュー"
+                        className="pt-2 mt-1 border-t border-gray-800/80 grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5"
+                      >
+                        {NARRATION_EXTRA_INLINE_EVENT_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onMouseDown={preserveTextareaFocusOnMouseDown}
+                            onClick={() => insertInlineEventAtCaret(preset.marker)}
+                            title={`カーソル位置に${preset.marker}（${preset.tag}）を挿入`}
+                            className="min-h-8 px-1 rounded-lg text-xs font-semibold border border-indigo-500/35 bg-indigo-950/35 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 選択範囲の話し方 */}
+                  <div className="pt-2 border-t border-gray-700/70 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <p className="text-xs md:text-sm font-semibold text-gray-100">
                         部分アクセント（選択範囲に付与）
@@ -1885,6 +2144,7 @@ const AiModal: React.FC<AiModalProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          onMouseDown={preserveTextareaFocusOnMouseDown}
                           onClick={removeToneFromSelection}
                           className="min-h-7 px-2.5 rounded-md text-xs font-semibold border border-gray-600 bg-gray-800 text-gray-200 hover:border-amber-400/70 hover:text-amber-100 transition"
                         >
@@ -1893,6 +2153,7 @@ const AiModal: React.FC<AiModalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            skippedDomSelectionSyncRef.current = false;
                             onScriptChange(clearAllDeliveryMarkers(aiScript));
                             setSelectionHint('');
                           }}
@@ -1912,6 +2173,7 @@ const AiModal: React.FC<AiModalProps> = ({
                         <button
                           key={preset.id}
                           type="button"
+                          onMouseDown={preserveTextareaFocusOnMouseDown}
                           onClick={() => applyToneToSelection(preset.label)}
                           className="min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border border-gray-600 bg-gray-800 text-gray-100 hover:border-purple-400 hover:bg-purple-500/15 active:scale-[0.98] transition text-center whitespace-nowrap"
                         >
@@ -1944,68 +2206,6 @@ const AiModal: React.FC<AiModalProps> = ({
                     </div>
                   </div>
 
-                  {/* 瞬間タグ（カーソル位置へワンタップ挿入 ＋ その他インライン展開） */}
-                  <div className="pt-2 border-t border-gray-700/70 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="text-xs md:text-sm font-semibold text-indigo-200">
-                        間・息づかいを挿入（カーソル位置）
-                      </span>
-                      <span className="text-[11px] md:text-xs text-gray-400">
-                        選択不要・ワンタップ挿入
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5" role="group" aria-label="瞬間効果の挿入">
-                      {NARRATION_INLINE_EVENT_PRESETS.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => insertInlineEventAtCaret(preset.marker)}
-                          className="min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border border-indigo-500/40 bg-indigo-950/40 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
-                          title={`カーソル位置に${preset.marker}を挿入`}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => setIsExtraInlineEventsOpen((open) => !open)}
-                        aria-expanded={isExtraInlineEventsOpen}
-                        className={`min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border transition inline-flex items-center justify-center gap-1 whitespace-nowrap ${
-                          isExtraInlineEventsOpen
-                            ? 'border-indigo-400 bg-indigo-600 text-white'
-                            : 'border-gray-600 bg-gray-800 text-gray-200 hover:border-indigo-400 hover:text-white'
-                        }`}
-                      >
-                        <span>その他</span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform motion-reduce:transition-none ${
-                            isExtraInlineEventsOpen ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {isExtraInlineEventsOpen && (
-                      <div
-                        role="region"
-                        aria-label="その他の間・息づかいメニュー"
-                        className="pt-2 mt-1 border-t border-gray-800/80 grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5"
-                      >
-                        {NARRATION_EXTRA_INLINE_EVENT_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => insertInlineEventAtCaret(preset.marker)}
-                            title={`カーソル位置に${preset.marker}（${preset.tag}）を挿入`}
-                            className="min-h-8 px-1 rounded-lg text-xs font-semibold border border-indigo-500/35 bg-indigo-950/35 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
                   {/* 案内の有無で上のボタンが動かないよう、2 行ぶんの場所を取っておく */}
                   <div className="min-h-8 text-xs">
                     {selectionHint && (
@@ -2020,6 +2220,17 @@ const AiModal: React.FC<AiModalProps> = ({
                     )}
                   </div>
                 </div>
+
+                {/* 読み方の指定（原稿カードの固定高さを圧迫しないよう独立配置） */}
+                <NarrationReadingPanel
+                  script={aiScript}
+                  selectedWord={selectedWord}
+                  onScriptChange={(next) => {
+                    skippedDomSelectionSyncRef.current = false;
+                    setSelectedWord('');
+                    onScriptChange(next);
+                  }}
+                />
               </div>
 
               {/* ===== 右枠: Step 2 声・話し方 ===== */}
@@ -2947,7 +3158,12 @@ const AiModal: React.FC<AiModalProps> = ({
         </div>
 
         {/* 下部固定フッター */}
-        <div className="shrink-0 border-t border-gray-700 bg-gray-900/95 px-4 py-2 md:px-5 md:py-2.5 space-y-2">
+        <div
+          data-testid="ai-modal-footer"
+          className={`shrink-0 border-t border-gray-700 bg-gray-900/95 px-4 ${
+            isMobileKeyboardOpen ? 'py-1.5' : 'py-2'
+          } md:px-5 md:py-2.5 space-y-2 ${hideFooterOnUltraShortKeyboard ? 'hidden md:block' : ''}`}
+        >
           {aiSpeechError && !isVoiceExplorerOpen && (
             <AiErrorNotice heading="音声を作れませんでした" error={aiSpeechError} onClose={onDismissSpeechError} />
           )}
@@ -3009,7 +3225,11 @@ const AiModal: React.FC<AiModalProps> = ({
                   「① 原稿」で、AとBの両方にセリフを付けると作成できます。
                 </p>
               ) : (
-                <div className="flex flex-1 items-center justify-between gap-3 min-w-0">
+                <div
+                  className={`${
+                    isMobileKeyboardOpen ? 'hidden md:flex' : 'flex'
+                  } flex-1 items-center justify-between gap-3 min-w-0`}
+                >
                   {isDialogue ? (
                     <div className="min-w-0 text-xs md:text-sm text-gray-300">
                       {speakerSettings.map(({ speaker, voice, delivery }) => (
@@ -3048,7 +3268,9 @@ const AiModal: React.FC<AiModalProps> = ({
                 type="button"
                 onClick={() => handleGenerateSpeechClick()}
                 disabled={!hasApiKey || isAiLoading || !aiScript.trim() || needsSpeakerAssignment}
-                className="w-full md:w-auto md:min-w-[270px] bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white py-2 px-5 rounded-xl font-bold text-sm md:text-base flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                className={`w-full md:w-auto md:min-w-[270px] bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white ${
+                  isMobileKeyboardOpen ? 'py-1.5 text-xs' : 'py-2 text-sm'
+                } md:py-2 px-5 rounded-xl font-bold md:text-base flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400`}
                 title={!hasApiKey ? 'Gemini APIキーの登録が必要です' : undefined}
               >
                 {isAiLoading && aiScriptStatus?.phase !== 'working' ? (

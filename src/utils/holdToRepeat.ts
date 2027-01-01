@@ -21,8 +21,8 @@ export const HOLD_REPEAT_MIN_INTERVAL_MS = 48;
 /** START から MIN へ近づける時間（ms） */
 export const HOLD_REPEAT_ACCEL_DURATION_MS = 2200;
 
-/** 長押し開始前の指/ポインタ移動でスクロールとみなす距離（px） */
-export const HOLD_REPEAT_MOVE_CANCEL_PX = 12;
+/** 長押し開始前の指/ポインタ移動で意図的なドラッグ解除とみなす距離（px） */
+export const HOLD_REPEAT_MOVE_CANCEL_PX = 18;
 
 const intervalRange = HOLD_REPEAT_START_INTERVAL_MS - HOLD_REPEAT_MIN_INTERVAL_MS;
 

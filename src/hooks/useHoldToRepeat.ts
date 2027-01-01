@@ -6,10 +6,12 @@
  * @description −/+ ボタンの長押しで値を徐々に加速して増減するフック。
  *
  * 単発の tap / click / キーボード操作は従来どおり onClick に任せる。
- * 長押しは INITIAL_DELAY 後から繰り返し、離す・キャンセル・スクロール判定で停止する。
- * pointer capture は使わず window へ up/move を付け、スクロールジェスチャを奪わない。
+ * 長押しは INITIAL_DELAY 後から繰り返し、指を離す・上限到達・タブ非表示などで停止する。
+ * ボタン側の `touch-none` とポインタ捕捉・タッチ追跡（touchend / touchcancel /
+ * リピート中 touchmove の preventDefault）を組み合わせ、スマホで指がわずかに動いたり
+ * Android Chrome の長押し由来 pointercancel が飛んでも途中で止まらないようにする。
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   HOLD_REPEAT_INITIAL_DELAY_MS,
   HOLD_REPEAT_MOVE_CANCEL_PX,
@@ -20,8 +22,17 @@ export interface HoldToRepeatHandlers {
   onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => void;
+  onTouchStart: (event: React.TouchEvent<HTMLButtonElement>) => void;
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onContextMenu: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  'data-holding'?: 'true';
+}
+
+function hasTouchIdentifier(list: TouchList, identifier: number): boolean {
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i].identifier === identifier) return true;
+  }
+  return false;
 }
 
 /**
@@ -41,12 +52,16 @@ export function useHoldToRepeat(
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
 
+  const [isHolding, setIsHolding] = useState(false);
+
   const delayTimerRef = useRef<number | null>(null);
   const repeatTimerRef = useRef<number | null>(null);
   const holdingRef = useRef(false);
   const repeatingRef = useRef(false);
   const suppressClickRef = useRef(false);
   const pointerIdRef = useRef<number | null>(null);
+  const capturedTargetRef = useRef<HTMLButtonElement | null>(null);
+  const activeTouchIdRef = useRef<number | null>(null);
   const startXRef = useRef(0);
   const startYRef = useRef(0);
   const sessionValueRef = useRef(currentValue);
@@ -65,13 +80,34 @@ export function useHoldToRepeat(
 
   const removeWindowListenersRef = useRef<() => void>(() => {});
 
+  const releaseCapture = useCallback(() => {
+    const target = capturedTargetRef.current;
+    const pointerId = pointerIdRef.current;
+    capturedTargetRef.current = null;
+    if (!target || pointerId === null) return;
+    if (typeof target.releasePointerCapture !== 'function') return;
+    try {
+      if (typeof target.hasPointerCapture !== 'function' || target.hasPointerCapture(pointerId)) {
+        target.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // すでに解放済み・切断済みの場合は無視
+    }
+  }, []);
+
   const stopHold = useCallback(() => {
     clearTimers();
     removeWindowListenersRef.current();
+    releaseCapture();
+    const wasHolding = holdingRef.current;
     holdingRef.current = false;
     repeatingRef.current = false;
     pointerIdRef.current = null;
-  }, [clearTimers]);
+    activeTouchIdRef.current = null;
+    if (wasHolding) {
+      setIsHolding(false);
+    }
+  }, [clearTimers, releaseCapture]);
 
   const applyOneStep = useCallback((): boolean => {
     const next = applyStepRef.current(sessionValueRef.current);
@@ -124,6 +160,55 @@ export function useHoldToRepeat(
     [stopHold]
   );
 
+  const onWindowPointerCancel = useCallback(
+    (event: PointerEvent) => {
+      if (event.pointerId !== pointerIdRef.current) return;
+      // リピート開始後に指が画面へ触れたまま（touchend/touchcancel 未発火）の状態で
+      // Android Chrome 等が長押し由来の pointercancel を飛ばしても、指を離すまで継続する
+      if (
+        event.pointerType === 'touch'
+        && repeatingRef.current
+        && activeTouchIdRef.current !== null
+      ) {
+        releaseCapture();
+        return;
+      }
+      stopHold();
+    },
+    [releaseCapture, stopHold]
+  );
+
+  const onWindowTouchMove = useCallback((event: TouchEvent) => {
+    if (!holdingRef.current || !repeatingRef.current) return;
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+  }, []);
+
+  const onWindowTouchEnd = useCallback(
+    (event: TouchEvent) => {
+      const trackedId = activeTouchIdRef.current;
+      if (trackedId === null) return;
+      if (event.touches.length === 0 || hasTouchIdentifier(event.changedTouches, trackedId)) {
+        activeTouchIdRef.current = null;
+        if (holdingRef.current) stopHold();
+      }
+    },
+    [stopHold]
+  );
+
+  const onWindowTouchCancel = useCallback(
+    (event: TouchEvent) => {
+      const trackedId = activeTouchIdRef.current;
+      if (trackedId === null) return;
+      if (event.touches.length === 0 || hasTouchIdentifier(event.changedTouches, trackedId)) {
+        activeTouchIdRef.current = null;
+        if (holdingRef.current) stopHold();
+      }
+    },
+    [stopHold]
+  );
+
   const onWindowBlurOrHidden = useCallback(() => {
     if (!holdingRef.current) return;
     suppressClickRef.current = true;
@@ -133,18 +218,32 @@ export function useHoldToRepeat(
   const addWindowListeners = useCallback(() => {
     window.addEventListener('pointermove', onWindowPointerMove);
     window.addEventListener('pointerup', onWindowPointerUp);
-    window.addEventListener('pointercancel', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerCancel);
+    window.addEventListener('touchmove', onWindowTouchMove, { passive: false });
+    window.addEventListener('touchend', onWindowTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onWindowTouchCancel, { passive: true });
     window.addEventListener('blur', onWindowBlurOrHidden);
     document.addEventListener('visibilitychange', onWindowBlurOrHidden);
     removeWindowListenersRef.current = () => {
       window.removeEventListener('pointermove', onWindowPointerMove);
       window.removeEventListener('pointerup', onWindowPointerUp);
-      window.removeEventListener('pointercancel', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerCancel);
+      window.removeEventListener('touchmove', onWindowTouchMove);
+      window.removeEventListener('touchend', onWindowTouchEnd);
+      window.removeEventListener('touchcancel', onWindowTouchCancel);
       window.removeEventListener('blur', onWindowBlurOrHidden);
       document.removeEventListener('visibilitychange', onWindowBlurOrHidden);
       removeWindowListenersRef.current = () => {};
     };
-  }, [onWindowBlurOrHidden, onWindowPointerMove, onWindowPointerUp]);
+  }, [
+    onWindowBlurOrHidden,
+    onWindowPointerCancel,
+    onWindowPointerMove,
+    onWindowPointerUp,
+    onWindowTouchCancel,
+    onWindowTouchEnd,
+    onWindowTouchMove,
+  ]);
 
   useEffect(() => {
     if (disabled) stopHold();
@@ -152,11 +251,23 @@ export function useHoldToRepeat(
 
   useEffect(() => () => stopHold(), [stopHold]);
 
+  const onTouchStart = useCallback((event: React.TouchEvent<HTMLButtonElement>) => {
+    if (disabledRef.current) return;
+    if (activeTouchIdRef.current === null && event.changedTouches.length > 0) {
+      activeTouchIdRef.current = event.changedTouches[0].identifier;
+    }
+  }, []);
+
   const onPointerDown = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
       if (disabledRef.current) return;
       if (event.button !== 0) return;
+      if (holdingRef.current && pointerIdRef.current !== null && event.pointerId !== pointerIdRef.current) {
+        return;
+      }
+      const existingTouchId = event.pointerType === 'touch' ? activeTouchIdRef.current : null;
       stopHold();
+      activeTouchIdRef.current = existingTouchId;
       holdingRef.current = true;
       repeatingRef.current = false;
       suppressClickRef.current = false;
@@ -164,6 +275,15 @@ export function useHoldToRepeat(
       startXRef.current = event.clientX;
       startYRef.current = event.clientY;
       sessionValueRef.current = currentValueRef.current;
+      if (typeof event.currentTarget.setPointerCapture === 'function') {
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          capturedTargetRef.current = event.currentTarget;
+        } catch {
+          capturedTargetRef.current = null;
+        }
+      }
+      setIsHolding(true);
       addWindowListeners();
       delayTimerRef.current = window.setTimeout(startRepeating, HOLD_REPEAT_INITIAL_DELAY_MS);
     },
@@ -176,6 +296,22 @@ export function useHoldToRepeat(
       stopHold();
     },
     [stopHold]
+  );
+
+  const onPointerCancel = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerId !== pointerIdRef.current) return;
+      if (
+        event.pointerType === 'touch'
+        && repeatingRef.current
+        && activeTouchIdRef.current !== null
+      ) {
+        releaseCapture();
+        return;
+      }
+      stopHold();
+    },
+    [releaseCapture, stopHold]
   );
 
   const onClick = useCallback(
@@ -198,8 +334,10 @@ export function useHoldToRepeat(
   return {
     onPointerDown,
     onPointerUp,
-    onPointerCancel: onPointerUp,
+    onPointerCancel,
+    onTouchStart,
     onClick,
     onContextMenu,
+    ...(isHolding ? { 'data-holding': 'true' as const } : {}),
   };
 }

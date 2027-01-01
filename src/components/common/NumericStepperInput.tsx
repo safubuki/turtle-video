@@ -88,15 +88,16 @@ export const clampValue = (value: number, min: number, max: number, decimals: nu
 };
 
 /**
- * −/+ ボタンの共通スタイル。スマホで押しやすいよう 28px（h-7）を確保する。
- * 押下の縮小フィードバックは transform のみをアニメートし、
- * OS の「視差を減らす」設定時は motion-reduce で無効化する。
+ * −/+ ボタンの共通スタイル。スマホで親指が外れにくいよう数値欄と同じ 36px（h-9 w-9）、
+ * PC では 28px（md:h-7 md:w-7）を確保し、touch-none で長押し中の微ズレによる
+ * ブラウザ側スクロール／pointercancel の割り込みを防ぐ。
  */
 export const STEPPER_BUTTON_CLASS =
   'shrink-0 flex items-center justify-center rounded border border-gray-600 bg-gray-700 text-gray-200 ' +
-  'transition-[background-color,border-color,transform] select-none touch-manipulation h-7 w-7 md:h-6 md:w-6 ' +
-  '[-webkit-touch-callout:none] ' +
-  'active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 ' +
+  'transition-[background-color,border-color,transform] select-none touch-none h-9 w-9 md:h-7 md:w-7 ' +
+  '[-webkit-touch-callout:none] [-webkit-user-select:none] ' +
+  'active:scale-95 data-[holding=true]:scale-95 data-[holding=true]:bg-gray-600 data-[holding=true]:border-blue-400 data-[holding=true]:text-white ' +
+  'motion-reduce:transition-none motion-reduce:active:scale-100 motion-reduce:data-[holding=true]:scale-100 ' +
   'hover:bg-gray-600 hover:border-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ' +
   'disabled:opacity-30 disabled:hover:bg-gray-700 disabled:hover:border-gray-600 disabled:active:scale-100';
 
@@ -123,6 +124,7 @@ export const StepperHoldButton = React.memo<StepperHoldButtonProps>(({
     <button
       type="button"
       disabled={disabled}
+      draggable={false}
       className={STEPPER_BUTTON_CLASS}
       aria-label={ariaLabel}
       aria-controls={ariaControls}
@@ -264,7 +266,7 @@ const NumericStepperInput = React.memo<NumericStepperInputProps>(({
           ariaLabel={`${label}を${stepAmount}減らす`}
           ariaControls={inputId}
         >
-          <Minus className="w-3 h-3" aria-hidden="true" />
+          <Minus className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
         </StepperHoldButton>
         <StepperHoldButton
           disabled={disabled || displayValue >= max}
@@ -273,7 +275,7 @@ const NumericStepperInput = React.memo<NumericStepperInputProps>(({
           ariaLabel={`${label}を${stepAmount}増やす`}
           ariaControls={inputId}
         >
-          <Plus className="w-3 h-3" aria-hidden="true" />
+          <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
         </StepperHoldButton>
       </div>
     </div>

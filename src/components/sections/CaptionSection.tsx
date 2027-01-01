@@ -48,6 +48,7 @@ import CaptionFontSizeField from '../common/CaptionFontSizeField';
 import CaptionFontStyleField from '../common/CaptionFontStyleField';
 import NumericSliderField from '../common/NumericSliderField';
 import PresetFadeDurationField from '../common/PresetFadeDurationField';
+import { useHoldToRepeat } from '../../hooks/useHoldToRepeat';
 import { usePlatformCapabilities } from '../../app/PlatformCapabilitiesContext';
 import { getAppFlavorUiCapabilities } from '../../app/appFlavorUi';
 import {
@@ -374,44 +375,20 @@ const CaptionSection: React.FC<CaptionSectionProps> = ({
   useEffect(() => {
     setShiftAlignmentFeedback('');
   }, [normalizedShiftFromIndex, shiftAlignmentTarget]);
-  const stepShiftAmount = (delta: number) => {
-    setShiftAmount((prev) => Math.max(0.5, Math.min(600, Math.round((prev + delta) * 2) / 2)));
+  const stepShiftAmountFrom = (from: number, delta: number) => {
+    const next = Math.max(0.5, Math.min(600, Math.round((from + delta) * 2) / 2));
+    if (next !== from) setShiftAmount(next);
+    return next;
   };
-  // −/＋ の長押しで加速（400ms 後から 100ms 間隔で 1 秒ずつ）
-  const shiftHoldTimerRef = useRef<number | null>(null);
-  const shiftHoldIntervalRef = useRef<number | null>(null);
-  const stopShiftHold = () => {
-    if (shiftHoldTimerRef.current !== null) {
-      window.clearTimeout(shiftHoldTimerRef.current);
-      shiftHoldTimerRef.current = null;
-    }
-    if (shiftHoldIntervalRef.current !== null) {
-      window.clearInterval(shiftHoldIntervalRef.current);
-      shiftHoldIntervalRef.current = null;
-    }
-  };
-  const startShiftHold = (direction: 1 | -1) => {
-    stopShiftHold();
-    stepShiftAmount(direction * 0.5);
-    shiftHoldTimerRef.current = window.setTimeout(() => {
-      shiftHoldIntervalRef.current = window.setInterval(() => {
-        stepShiftAmount(direction * 1);
-      }, 100);
-    }, 400);
-  };
-  // 長押し中にアンマウントされてもタイマー/インターバルを確実に解除する
-  useEffect(
-    () => () => {
-      if (shiftHoldTimerRef.current !== null) {
-        window.clearTimeout(shiftHoldTimerRef.current);
-        shiftHoldTimerRef.current = null;
-      }
-      if (shiftHoldIntervalRef.current !== null) {
-        window.clearInterval(shiftHoldIntervalRef.current);
-        shiftHoldIntervalRef.current = null;
-      }
-    },
-    []
+  const shiftDecrementHold = useHoldToRepeat(
+    (from) => stepShiftAmountFrom(from, -0.5),
+    shiftAmount,
+    isLocked || shiftAmount <= 0.5,
+  );
+  const shiftIncrementHold = useHoldToRepeat(
+    (from) => stepShiftAmountFrom(from, 0.5),
+    shiftAmount,
+    isLocked || shiftAmount >= 600,
   );
   const applyShift = (direction: 1 | -1) => {
     const delta = Math.abs(shiftAmount) * direction;
@@ -1170,30 +1147,26 @@ const CaptionSection: React.FC<CaptionSectionProps> = ({
                   />
                   <span className="text-gray-500 shrink-0">秒</span>
                   <button
-                    onPointerDown={() => !isLocked && startShiftHold(-1)}
-                    onPointerUp={stopShiftHold}
-                    onPointerLeave={stopShiftHold}
-                    onPointerCancel={stopShiftHold}
-                    onContextMenu={(e) => e.preventDefault()}
-                    disabled={isLocked}
-                    className="w-7 h-7 rounded bg-gray-700 hover:bg-gray-600 text-gray-200 flex items-center justify-center transition disabled:opacity-50 select-none"
+                    type="button"
+                    draggable={false}
+                    {...shiftDecrementHold}
+                    disabled={isLocked || shiftAmount <= 0.5}
+                    className="shrink-0 w-8 h-8 md:w-7 md:h-7 rounded border border-gray-600 bg-gray-700 hover:bg-gray-600 text-gray-200 flex items-center justify-center transition-[background-color,border-color,transform] disabled:opacity-40 select-none touch-none [-webkit-touch-callout:none] [-webkit-user-select:none] active:scale-95 data-[holding=true]:scale-95 data-[holding=true]:bg-gray-600 data-[holding=true]:border-blue-400 data-[holding=true]:text-white"
                     aria-label="ずらす秒数を減らす（長押しで加速）"
-                    title="長押しで早く減ります"
+                    title="長押しすると徐々に速くなります"
                   >
-                    <Minus className="w-3 h-3" />
+                    <Minus className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
                   </button>
                   <button
-                    onPointerDown={() => !isLocked && startShiftHold(1)}
-                    onPointerUp={stopShiftHold}
-                    onPointerLeave={stopShiftHold}
-                    onPointerCancel={stopShiftHold}
-                    onContextMenu={(e) => e.preventDefault()}
-                    disabled={isLocked}
-                    className="w-7 h-7 rounded bg-gray-700 hover:bg-gray-600 text-gray-200 flex items-center justify-center transition disabled:opacity-50 select-none"
+                    type="button"
+                    draggable={false}
+                    {...shiftIncrementHold}
+                    disabled={isLocked || shiftAmount >= 600}
+                    className="shrink-0 w-8 h-8 md:w-7 md:h-7 rounded border border-gray-600 bg-gray-700 hover:bg-gray-600 text-gray-200 flex items-center justify-center transition-[background-color,border-color,transform] disabled:opacity-40 select-none touch-none [-webkit-touch-callout:none] [-webkit-user-select:none] active:scale-95 data-[holding=true]:scale-95 data-[holding=true]:bg-gray-600 data-[holding=true]:border-blue-400 data-[holding=true]:text-white"
                     aria-label="ずらす秒数を増やす（長押しで加速）"
-                    title="長押しで早く増えます"
+                    title="長押しすると徐々に速くなります"
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
                   </button>
                   <button
                     onClick={() => applyShift(-1)}

@@ -529,6 +529,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
   const [aiScriptModel, setAiScriptModel] = useState<NarrationScriptModel>(getSavedScriptModel);
   const [aiScriptStatus, setAiScriptStatus] = useState<AiScriptStatus | null>(null);
   const aiScriptAbortRef = useRef<AbortController | null>(null);
+  const aiScriptSkipRef = useRef<(() => void) | null>(null);
   /** 音声作成の失敗。スタジオの中に表示する（背後のページの通知はスタジオに隠れて見えない） */
   const [aiSpeechError, setAiSpeechError] = useState<GeminiErrorInfo | null>(null);
   const [aiTakeCount, setAiTakeCount] = useState<AiNarrationTakeCount>(1);
@@ -2181,6 +2182,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       return;
     }
     aiScriptAbortRef.current?.abort();
+    aiScriptSkipRef.current = null;
     const controller = new AbortController();
     aiScriptAbortRef.current = controller;
     setAiLoading(true);
@@ -2195,14 +2197,29 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         dialogue: Boolean(aiSecondVoice),
       },
       signal: controller.signal,
-      onAttempt: (model, failures) => setAiScriptStatus({ phase: 'working', label: getScriptModelLabel(model), failures }),
+      onAttempt: (model, failures, meta) => setAiScriptStatus({
+        phase: 'working',
+        label: getScriptModelLabel(model),
+        failures,
+        retrying: meta?.retrying,
+        retryReason: meta?.retryReason,
+        nextLabel: meta?.nextLabel,
+      }),
+      onSkipHandlerChange: (handler) => {
+        if (aiScriptAbortRef.current === controller) {
+          aiScriptSkipRef.current = handler;
+        }
+      },
     });
     // 中止・画面を閉じた後の片付けは、中止した側（cancelAiScript）で済んでいる
     if (result.status === 'cancelled' || aiScriptAbortRef.current !== controller) return;
     aiScriptAbortRef.current = null;
+    aiScriptSkipRef.current = null;
     setAiLoading(false);
     for (const { model, error } of result.failures) {
-      logWarn('AUDIO', 'AI原稿の作成に失敗', { model, kind: error.kind, detail: error.detail });
+      if (error.kind !== 'skipped') {
+        logWarn('AUDIO', 'AI原稿の作成に失敗', { model, kind: error.kind, detail: error.detail });
+      }
     }
     if (result.status === 'failed') {
       setAiScriptStatus({ phase: 'failed', failures: result.failures });
@@ -2214,8 +2231,16 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
       : null);
   }, [aiPrompt, aiPromptDetail, aiScriptSeconds, aiScriptStyle, aiScriptModel, aiSecondVoice, logWarn, offlineMode, setAiLoading, setAiScript, setError]);
 
+  /** 作成中の AI だけを打ち切り、「作るAI」の設定は変えずに次の AI へ切り替える */
+  const switchAiScriptModel = useCallback(() => {
+    const skip = aiScriptSkipRef.current;
+    aiScriptSkipRef.current = null;
+    skip?.();
+  }, []);
+
   /** 作成中の原稿を中止し、状態の表示も消す */
   const cancelAiScript = useCallback(() => {
+    aiScriptSkipRef.current = null;
     if (aiScriptAbortRef.current) {
       aiScriptAbortRef.current.abort();
       aiScriptAbortRef.current = null;
@@ -5105,6 +5130,7 @@ const TurtleVideo: React.FC<TurtleVideoProps> = ({ appFlavor, previewRuntime, ex
         onScriptSecondsChange={setAiScriptSeconds}
         onScriptStyleChange={setAiScriptStyle}
         onScriptModelChange={handleAiScriptModelChange}
+        onSwitchScriptModel={switchAiScriptModel}
         onCancelScript={cancelAiScript}
         onDismissSpeechError={() => setAiSpeechError(null)}
         onVoiceChange={setAiVoice}

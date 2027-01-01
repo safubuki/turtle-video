@@ -13,6 +13,7 @@ import {
   generateNarrationScript,
   getSavedScriptModel,
   saveScriptModel,
+  SCRIPT_SAME_MODEL_RETRY_DELAY_MS,
   SCRIPT_TIMEOUT_MS,
   type ScriptModelFailure,
 } from '../utils/narrationScriptGeneration';
@@ -100,7 +101,7 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
     expect(modelsCalled()).toEqual(['gemini-3.5-flash-lite']);
   });
 
-  it('返事が来ないときは上限で打ち切り、次の AI で作る', async () => {
+  it('返事が来ないときは上限で打ち切り、次の AI（3.5 Flash-Lite）で作る', async () => {
     vi.useFakeTimers();
     fetchMock.mockImplementationOnce(neverRespond).mockResolvedValueOnce(ok('できました'));
     const onAttempt = vi.fn();
@@ -109,11 +110,11 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     const result = await promise;
-    expect(result).toMatchObject({ status: 'done', model: 'gemini-3.8-flash', failures: [{ error: { kind: 'timeout' } }] });
-    expect(onAttempt.mock.calls.map(([model]) => model)).toEqual(['gemini-helium', 'gemini-3.8-flash']);
+    expect(result).toMatchObject({ status: 'done', model: 'gemini-3.5-flash-lite', failures: [{ error: { kind: 'timeout' } }] });
+    expect(onAttempt.mock.calls.map(([model]) => model)).toEqual(['gemini-helium', 'gemini-3.5-flash-lite']);
   });
 
-  it('長く待った末にブラウザが通信を切ったときも、返事なしとして次の AI へ進む', async () => {
+  it('長く待った末にブラウザが通信を切ったときも、返事なしとして次の AI（3.5 Flash-Lite）へ進む', async () => {
     vi.useFakeTimers();
     fetchMock
       .mockImplementationOnce(() => new Promise((_resolve, reject) => {
@@ -122,19 +123,66 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
       .mockResolvedValueOnce(ok('できました'));
     const promise = run();
     await vi.advanceTimersByTimeAsync(SCRIPT_TIMEOUT_MS - 500);
-    expect(await promise).toMatchObject({ status: 'done', model: 'gemini-3.8-flash', failures: [{ error: { kind: 'timeout' } }] });
+    expect(await promise).toMatchObject({ status: 'done', model: 'gemini-3.5-flash-lite', failures: [{ error: { kind: 'timeout' } }] });
   });
 
-  it('混雑・上限・空の返事では切り替え、全部だめなら AI ごとの理由を返す', async () => {
+  it('選んだ AI が混雑（503）で失敗したときは、すぐ別 AI へ落とさず同じ AI で 1 回だけ再試行して成功できる', async () => {
+    vi.useFakeTimers();
     fetchMock
+      .mockResolvedValueOnce(failed(503))
+      .mockResolvedValueOnce(ok('再試行でできました。'));
+    const onAttempt = vi.fn();
+    const promise = run({ onAttempt });
+    await vi.advanceTimersByTimeAsync(SCRIPT_SAME_MODEL_RETRY_DELAY_MS);
+    const result = await promise;
+    expect(result).toEqual({
+      status: 'done',
+      script: '再試行でできました。',
+      model: 'gemini-helium',
+      failures: [],
+    });
+    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-helium']);
+    expect(onAttempt.mock.calls.map(([model, _failures, meta]) => [model, Boolean(meta?.retrying)])).toEqual([
+      ['gemini-helium', false],
+      ['gemini-helium', true],
+    ]);
+  });
+
+  it('再試行の待機中に中止すると、2 回目の通信を送らず終わる', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(failed(503));
+    const controller = new AbortController();
+    const promise = run({ signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    expect(await promise).toEqual({ status: 'cancelled' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('再試行しても混雑が続く・上限・空の返事では Helium → 3.5 Flash-Lite → 3.8 Flash の順で切り替え、全部だめなら AI ごとの理由を返す', async () => {
+    fetchMock
+      .mockResolvedValueOnce(failed(503))
       .mockResolvedValueOnce(failed(503))
       .mockResolvedValueOnce(failed(429))
       .mockResolvedValueOnce(ok(''));
-    const result = await run();
-    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    const result = await run({ retryDelayMs: 0 });
+    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']);
     expect(result.status === 'failed' && result.failures.map(({ label, error }) => [label, error.kind])).toEqual([
-      ['Helium', 'busy'], ['3.8 Flash', 'quota'], ['3.5 Flash-Lite', 'empty'],
+      ['Helium', 'busy'], ['3.5 Flash-Lite', 'quota'], ['3.8 Flash', 'empty'],
     ]);
+  });
+
+  it('429 上限では同じ AI を再試行せず、すぐ次の AI（3.5 Flash-Lite）へ切り替える', async () => {
+    fetchMock
+      .mockResolvedValueOnce(failed(429))
+      .mockResolvedValueOnce(ok('切り替えで作成'));
+    const result = await run({ retryDelayMs: 0 });
+    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-3.5-flash-lite']);
+    expect(result).toMatchObject({
+      status: 'done',
+      model: 'gemini-3.5-flash-lite',
+      failures: [{ label: 'Helium', error: { kind: 'quota' } }],
+    });
   });
 
   it('APIキー・通信・内容の問題は、切り替えずにすぐ返す', async () => {
@@ -161,6 +209,68 @@ describe('原稿の作成: 待ち時間の上限と AI の切り替え', () => {
     controller.abort();
     expect(await promise).toEqual({ status: 'cancelled' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('応答待ち中に手動スキップすると、元の AI だけを中断して即座に次の AI（3.5 Flash-Lite）へ切り替わる', async () => {
+    fetchMock.mockImplementationOnce(neverRespond).mockResolvedValueOnce(ok('切り替え先で作成'));
+    let skipCurrent: (() => void) | null = null;
+    const nextLabels: Array<string | undefined> = [];
+    const promise = run({
+      onAttempt: (_model, _failures, meta) => nextLabels.push(meta?.nextLabel),
+      onSkipHandlerChange: (handler) => {
+        skipCurrent = handler;
+      },
+    });
+    expect(skipCurrent).toBeTypeOf('function');
+    skipCurrent!();
+    const result = await promise;
+    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-3.5-flash-lite']);
+    expect(nextLabels).toEqual(['3.5 Flash-Lite', '3.8 Flash']);
+    expect(result).toEqual({
+      status: 'done',
+      script: '切り替え先で作成',
+      model: 'gemini-3.5-flash-lite',
+      failures: [{
+        model: 'gemini-helium',
+        label: 'Helium',
+        error: expect.objectContaining({ kind: 'skipped', title: '手動で次のAIへ切り替えました' }),
+      }],
+    });
+    // 完了後はスキップハンドラが片付けられる
+    expect(skipCurrent).toBeNull();
+  });
+
+  it('同じ AI の再試行待機中に手動スキップすると、2 回目を待たずすぐ次の AI へ切り替わる', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(failed(503)).mockResolvedValueOnce(ok('すぐ切替成功'));
+    let skipCurrent: (() => void) | null = null;
+    const promise = run({
+      onSkipHandlerChange: (handler) => {
+        skipCurrent = handler;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    skipCurrent!();
+    const result = await promise;
+    expect(modelsCalled()).toEqual(['gemini-helium', 'gemini-3.5-flash-lite']);
+    expect(result).toMatchObject({ status: 'done', model: 'gemini-3.5-flash-lite' });
+  });
+
+  it('最後の候補まで到達したときは nextLabel とスキップハンドラが渡されない', async () => {
+    fetchMock
+      .mockResolvedValueOnce(failed(429))
+      .mockResolvedValueOnce(failed(429))
+      .mockResolvedValueOnce(ok('最後で成功'));
+    const nextLabels: Array<string | undefined> = [];
+    const handlers: Array<boolean> = [];
+    await run({
+      retryDelayMs: 0,
+      onAttempt: (_model, _failures, meta) => nextLabels.push(meta?.nextLabel),
+      onSkipHandlerChange: (handler) => handlers.push(handler !== null),
+    });
+    expect(nextLabels).toEqual(['3.5 Flash-Lite', '3.8 Flash', undefined]);
+    // 1番目あり → 2番目あり → 3番目なし → finally で null
+    expect(handlers).toEqual([true, true, false, false]);
   });
 
   it('選んだ AI を次回も使い、既定は Helium。知らない値は既定に戻す', () => {
@@ -197,14 +307,129 @@ describe('AIナレーションスタジオの表示', () => {
     localStorage.clear();
   });
 
-  it('原稿を作る AI を選べる（既定は Helium）', () => {
+  it('原稿を作る AI を選べる（既定は Helium、並びは Helium / 3.5 Flash-Lite / 3.8 Flash）', () => {
     const onScriptModelChange = vi.fn();
     renderModal({ onScriptModelChange });
     const group = within(screen.getByRole('group', { name: '作るAI' }));
-    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['Helium', '3.8 Flash', '3.5 Flash-Lite']);
+    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['Helium', '3.5 Flash-Lite', '3.8 Flash']);
     expect(group.getByRole('button', { name: 'Helium' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(group.getByRole('button', { name: '3.8 Flash' }));
     expect(onScriptModelChange).toHaveBeenCalledWith('gemini-3.8-flash');
+  });
+
+  it('同じ AI で再試行している間は、再試行中であることと理由を表示する', () => {
+    renderModal({
+      isAiLoading: true,
+      aiScriptStatus: {
+        phase: 'working',
+        label: 'Helium',
+        failures: [],
+        retrying: true,
+        retryReason: 'Googleのサーバーが混み合っています',
+      },
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Helium で再試行中…');
+    expect(screen.getByText('同じAIでもう一度試しています（Googleのサーバーが混み合っています）')).toBeInTheDocument();
+  });
+
+  it('作成中に次の AI 候補があるときは切替ボタンを表示して実行でき、手動切替後は設定維持を案内する', () => {
+    const onSwitchScriptModel = vi.fn();
+    const { rerender } = renderModal({
+      isAiLoading: true,
+      onSwitchScriptModel,
+      aiScriptStatus: {
+        phase: 'working',
+        label: 'Helium',
+        failures: [],
+        nextLabel: '3.5 Flash-Lite',
+      },
+    });
+    const switchBtn = screen.getByRole('button', { name: '3.5 Flash-Liteへ切替' });
+    fireEvent.click(switchBtn);
+    expect(onSwitchScriptModel).toHaveBeenCalledTimes(1);
+
+    // 最後の候補（nextLabel なし）では切替ボタンを出さない
+    rerender(
+      <AiModal
+        isOpen
+        onClose={vi.fn()}
+        aiPrompt="京都"
+        aiPromptDetail=""
+        aiScript="こんにちは"
+        aiScriptSeconds={5}
+        aiVoice="Aoede"
+        aiVoiceStyle=""
+        aiNarrationScene=""
+        aiTtsEngine="gemini-3.8-flash-tts"
+        aiTtsTone="natural"
+        aiTtsPace="normal"
+        aiTtsStyleDetail=""
+        isAiLoading
+        voiceOptions={VOICE_OPTIONS}
+        onPromptChange={vi.fn()}
+        onPromptDetailChange={vi.fn()}
+        onScriptChange={vi.fn()}
+        onScriptSecondsChange={vi.fn()}
+        onVoiceChange={vi.fn()}
+        onVoiceStyleChange={vi.fn()}
+        onNarrationSceneChange={vi.fn()}
+        onTtsEngineChange={vi.fn()}
+        onTtsToneChange={vi.fn()}
+        onTtsPaceChange={vi.fn()}
+        onTtsStyleDetailChange={vi.fn()}
+        onGenerateScript={vi.fn()}
+        onGenerateSpeech={vi.fn()}
+        onSwitchScriptModel={onSwitchScriptModel}
+        aiScriptStatus={{
+          phase: 'working',
+          label: '3.8 Flash',
+          failures: [failure('Helium', 'skipped')],
+        }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /へ切替/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Helium から手動で切り替えました')).toBeInTheDocument();
+
+    // 手動切替で完了したときは「作るAI」設定が変わっていないことを案内する
+    rerender(
+      <AiModal
+        isOpen
+        onClose={vi.fn()}
+        aiPrompt="京都"
+        aiPromptDetail=""
+        aiScript="こんにちは"
+        aiScriptSeconds={5}
+        aiVoice="Aoede"
+        aiVoiceStyle=""
+        aiNarrationScene=""
+        aiTtsEngine="gemini-3.8-flash-tts"
+        aiTtsTone="natural"
+        aiTtsPace="normal"
+        aiTtsStyleDetail=""
+        isAiLoading={false}
+        voiceOptions={VOICE_OPTIONS}
+        onPromptChange={vi.fn()}
+        onPromptDetailChange={vi.fn()}
+        onScriptChange={vi.fn()}
+        onScriptSecondsChange={vi.fn()}
+        onVoiceChange={vi.fn()}
+        onVoiceStyleChange={vi.fn()}
+        onNarrationSceneChange={vi.fn()}
+        onTtsEngineChange={vi.fn()}
+        onTtsToneChange={vi.fn()}
+        onTtsPaceChange={vi.fn()}
+        onTtsStyleDetailChange={vi.fn()}
+        onGenerateScript={vi.fn()}
+        onGenerateSpeech={vi.fn()}
+        aiScriptStatus={{
+          phase: 'switched',
+          label: '3.5 Flash-Lite',
+          failures: [failure('Helium', 'skipped')],
+        }}
+      />,
+    );
+    expect(screen.getByText('3.5 Flash-Lite で原稿を作りました')).toBeInTheDocument();
+    expect(screen.getByText(/「作るAI」の設定は変わっていないため、次回も元のAIで作成します/)).toBeInTheDocument();
   });
 
   it('作成中は経過秒数と切り替えの理由を出し、中止できる', () => {
