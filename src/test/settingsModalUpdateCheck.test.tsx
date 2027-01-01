@@ -94,6 +94,9 @@ describe('更新の案内は 1 か所だけ', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '更新を確認' })); });
     expect(notices()).toHaveLength(1);
     expect(updateButtons()).toHaveLength(1);
+    // 「更新を確認」は青系、「更新する」は緑系で明確に見分けられる
+    expect(screen.getByRole('button', { name: '更新を確認' }).className).toContain('bg-blue-600');
+    expect(updateButtons()[0].className).toContain('bg-emerald-700');
     fireEvent.click(updateButtons()[0]);
     expect(updateServiceWorker).toHaveBeenCalledWith(true);
   });

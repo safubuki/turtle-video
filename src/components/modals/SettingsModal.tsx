@@ -133,11 +133,13 @@ const SETTINGS_TOGGLE_BUTTON_INACTIVE =
   'border-gray-700 bg-gray-900 text-gray-300 hover:bg-gray-800';
 const SETTINGS_ACTION_BUTTON =
   'flex min-h-[42px] w-full items-center justify-center rounded-lg border border-blue-500/80 bg-blue-600 px-4 py-2.5 text-sm md:text-[15px] font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:border-gray-700 disabled:bg-gray-800 disabled:text-gray-400';
+const SETTINGS_UPDATE_APPLY_BUTTON =
+  'flex min-h-[42px] w-full items-center justify-center rounded-lg border border-emerald-500/80 bg-emerald-700 px-4 py-2.5 text-sm md:text-[15px] font-semibold text-white transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:border-gray-700 disabled:bg-gray-800 disabled:text-gray-400';
 
 /** 「更新を確認」の結果。どの結果でも、押したボタンのすぐ上に必ず出す */
 const UPDATE_CHECK_MESSAGES: Record<UpdateCheckResult, { text: string; className: string }> = {
   'up-to-date': { text: '最新の状態です。', className: 'text-green-300' },
-  'update-found': { text: '新しいバージョンがあります。「更新する」を押すと切り替わります。', className: 'text-blue-300' },
+  'update-found': { text: '新しいバージョンがあります。「更新する」を押すと切り替わります。', className: 'text-emerald-300' },
   preparing: { text: '新しいバージョンを読み込んでいます。終わるとお知らせします。', className: 'text-blue-300' },
   unavailable: {
     text: '確認できませんでした。ページを再読み込みしてから、もう一度お試しください。',
@@ -1126,7 +1128,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ appFlavor, isOpen, onClos
                   <button
                     onClick={() => void updateServiceWorker(true)}
                     disabled={updateCheckResult !== 'update-found' || isApplyingUpdate || offlineMode}
-                    className={SETTINGS_ACTION_BUTTON}
+                    className={SETTINGS_UPDATE_APPLY_BUTTON}
                   >
                     {isApplyingUpdate ? '更新中...' : '更新する'}
                   </button>
