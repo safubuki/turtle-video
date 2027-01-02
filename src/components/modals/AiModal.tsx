@@ -1923,7 +1923,13 @@ const AiModal: React.FC<AiModalProps> = ({
                       : ''
                   }
                 >
-                  <div className="rounded-xl border border-gray-700/80 bg-gray-900 md:bg-gray-900/65 p-2.5 space-y-1.5">
+                  <div
+                    className={`rounded-xl border border-gray-700/80 bg-gray-900 md:bg-gray-900/65 p-2.5 space-y-1.5 ${
+                      isScriptStickyMobile
+                        ? `${isMobileKeyboardOpen ? 'max-h-64' : 'max-h-[55dvh]'} overflow-y-auto overscroll-contain md:max-h-none md:overflow-visible`
+                        : ''
+                    }`}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="ai-narration-script"
@@ -2067,19 +2073,17 @@ const AiModal: React.FC<AiModalProps> = ({
                         )}
                       </div>
                     )}
+                    <NarrationReadingPanel
+                      script={aiScript}
+                      selectedWord={selectedWord}
+                      onScriptChange={(next) => {
+                        skippedDomSelectionSyncRef.current = false;
+                        setSelectedWord('');
+                        onScriptChange(next);
+                      }}
+                    />
                   </div>
                 </div>
-
-                {/* 読み方の指定（原稿の直下に配置。展開時や下スクロール時は固定原稿の裏へ自然にスライドする） */}
-                <NarrationReadingPanel
-                  script={aiScript}
-                  selectedWord={selectedWord}
-                  onScriptChange={(next) => {
-                    skippedDomSelectionSyncRef.current = false;
-                    setSelectedWord('');
-                    onScriptChange(next);
-                  }}
-                />
 
                 {/* 部分アクセント（範囲・優先）＋ 瞬間タグ（カーソル挿入） */}
                 <div className="rounded-xl border border-gray-700/80 bg-gray-900/65 p-2.5 space-y-2">

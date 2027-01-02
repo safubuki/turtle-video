@@ -242,13 +242,13 @@ describe('AIナレーションスタジオのモバイル操作性（キーボ�
     expect(stickyWrap.className).toContain('bg-gray-800');
     expect(stickyWrap.className).not.toContain('bg-gray-800/95');
 
-    // 元の並び順を維持: 原稿 → 読み方を指定 → 部分アクセント → 間・息づかい
+    // 元の並び順を維持: 原稿（読み方を指定を固定枠内に含む） → 部分アクセント → 間・息づかい
     const readingButton = screen.getByRole('button', { name: /読み方を指定/ });
     const tonePresetsGroup = screen.getByRole('group', { name: '語り口調プリセット' });
     const inlineEventsGroup = screen.getByRole('group', { name: '瞬間効果の挿入' });
-    expect(
-      Boolean(stickyWrap.compareDocumentPosition(readingButton) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
+    expect(stickyWrap).toContainElement(readingButton);
+    expect(stickyWrap).not.toContainElement(tonePresetsGroup);
+    expect(stickyWrap).not.toContainElement(inlineEventsGroup);
     expect(
       Boolean(readingButton.compareDocumentPosition(tonePresetsGroup) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
