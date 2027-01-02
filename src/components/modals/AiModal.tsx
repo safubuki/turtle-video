@@ -1520,16 +1520,18 @@ const AiModal: React.FC<AiModalProps> = ({
           </div>
         )}
 
-        {/* メインコンテンツ（単一スクロールコンテナ） */}
+        {/* メインコンテンツ（単一スクロールコンテナ。モバイル上端パディングは 0 にして sticky top-0 上部の隙間を完全に無くす） */}
         <div
           ref={sheetScrollRef}
+          data-testid="ai-modal-scroll-container"
           onClickCapture={keepPressedPosition}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 md:px-4 md:py-3 space-y-3"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-3 pt-0 pb-3 md:px-4 md:py-3"
           onTouchStart={handleSheetTouchStart}
           onTouchMove={handleSheetTouchMove}
           onTouchEnd={handleSheetTouchEnd}
           onTouchCancel={resetTouchTracking}
         >
+          <div className="pt-3 md:pt-0 space-y-3">
           {!hasApiKey && (
             <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 md:p-4 space-y-2 text-amber-200 shadow-md">
               <div className="flex items-center gap-2 font-bold text-xs md:text-sm text-amber-300">
@@ -1911,17 +1913,17 @@ const AiModal: React.FC<AiModalProps> = ({
                   )}
                 </div>
 
-                {/* 原稿テキストエリア（モバイルではスクロールしても上部に固定し、間・息づかいや部分アクセント操作中も原稿とカーソル位置が見える） */}
+                {/* 原稿テキストエリア（モバイルではスクロールしても上端 0px へ不透明で固定し、裏側が透けたり隙間からのぞいたりしないようにする） */}
                 <div
                   data-testid="ai-script-editor-sticky-wrap"
                   data-sticky-mobile={isScriptStickyMobile ? 'true' : 'false'}
                   className={
                     isScriptStickyMobile
-                      ? 'sticky top-0 z-20 -mx-3 px-3 pt-1 pb-2 bg-gray-800/95 backdrop-blur-xs border-b border-gray-700/70 shadow-md shadow-black/40 md:static md:z-auto md:mx-0 md:p-0 md:bg-transparent md:backdrop-blur-none md:border-b-0 md:shadow-none'
+                      ? 'sticky top-0 z-20 -mx-3 px-3 pt-2.5 pb-2 bg-gray-800 border-b border-gray-700 shadow-lg shadow-black/50 md:static md:z-auto md:mx-0 md:p-0 md:bg-transparent md:border-b-0 md:shadow-none'
                       : ''
                   }
                 >
-                  <div className="rounded-xl border border-gray-700/80 bg-gray-900/90 md:bg-gray-900/65 p-2.5 space-y-1.5">
+                  <div className="rounded-xl border border-gray-700/80 bg-gray-900 md:bg-gray-900/65 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="ai-narration-script"
@@ -2068,75 +2070,21 @@ const AiModal: React.FC<AiModalProps> = ({
                   </div>
                 </div>
 
-                {/* 瞬間タグ（原稿の直下）＋ 部分アクセント（選択範囲） */}
+                {/* 読み方の指定（原稿の直下に配置。展開時や下スクロール時は固定原稿の裏へ自然にスライドする） */}
+                <NarrationReadingPanel
+                  script={aiScript}
+                  selectedWord={selectedWord}
+                  onScriptChange={(next) => {
+                    skippedDomSelectionSyncRef.current = false;
+                    setSelectedWord('');
+                    onScriptChange(next);
+                  }}
+                />
+
+                {/* 部分アクセント（範囲・優先）＋ 瞬間タグ（カーソル挿入） */}
                 <div className="rounded-xl border border-gray-700/80 bg-gray-900/65 p-2.5 space-y-2">
-                  {/* 瞬間タグ（カーソル位置へワンタップ挿入 ＋ その他インライン展開） */}
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="text-xs md:text-sm font-semibold text-indigo-200">
-                        間・息づかいを挿入（カーソル位置）
-                      </span>
-                      <span className="text-[11px] md:text-xs text-gray-400">
-                        選択不要・ワンタップ挿入
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5" role="group" aria-label="瞬間効果の挿入">
-                      {NARRATION_INLINE_EVENT_PRESETS.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onMouseDown={preserveTextareaFocusOnMouseDown}
-                          onClick={() => insertInlineEventAtCaret(preset.marker)}
-                          className="min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border border-indigo-500/40 bg-indigo-950/40 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
-                          title={`カーソル位置に${preset.marker}を挿入`}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onMouseDown={preserveTextareaFocusOnMouseDown}
-                        onClick={() => setIsExtraInlineEventsOpen((open) => !open)}
-                        aria-expanded={isExtraInlineEventsOpen}
-                        className={`min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border transition inline-flex items-center justify-center gap-1 whitespace-nowrap ${
-                          isExtraInlineEventsOpen
-                            ? 'border-indigo-400 bg-indigo-600 text-white'
-                            : 'border-gray-600 bg-gray-800 text-gray-200 hover:border-indigo-400 hover:text-white'
-                        }`}
-                      >
-                        <span>その他</span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform motion-reduce:transition-none ${
-                            isExtraInlineEventsOpen ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {isExtraInlineEventsOpen && (
-                      <div
-                        role="region"
-                        aria-label="その他の間・息づかいメニュー"
-                        className="pt-2 mt-1 border-t border-gray-800/80 grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5"
-                      >
-                        {NARRATION_EXTRA_INLINE_EVENT_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onMouseDown={preserveTextareaFocusOnMouseDown}
-                            onClick={() => insertInlineEventAtCaret(preset.marker)}
-                            title={`カーソル位置に${preset.marker}（${preset.tag}）を挿入`}
-                            className="min-h-8 px-1 rounded-lg text-xs font-semibold border border-indigo-500/35 bg-indigo-950/35 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
                   {/* 選択範囲の話し方 */}
-                  <div className="pt-2 border-t border-gray-700/70 space-y-1.5">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <p className="text-xs md:text-sm font-semibold text-gray-100">
                         部分アクセント（選択範囲に付与）
@@ -2206,6 +2154,71 @@ const AiModal: React.FC<AiModalProps> = ({
                     </div>
                   </div>
 
+                  {/* 瞬間タグ（カーソル位置へワンタップ挿入 ＋ その他インライン展開） */}
+                  <div className="pt-2 border-t border-gray-700/70 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="text-xs md:text-sm font-semibold text-indigo-200">
+                        間・息づかいを挿入（カーソル位置）
+                      </span>
+                      <span className="text-[11px] md:text-xs text-gray-400">
+                        選択不要・ワンタップ挿入
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5" role="group" aria-label="瞬間効果の挿入">
+                      {NARRATION_INLINE_EVENT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onMouseDown={preserveTextareaFocusOnMouseDown}
+                          onClick={() => insertInlineEventAtCaret(preset.marker)}
+                          className="min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border border-indigo-500/40 bg-indigo-950/40 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
+                          title={`カーソル位置に${preset.marker}を挿入`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onMouseDown={preserveTextareaFocusOnMouseDown}
+                        onClick={() => setIsExtraInlineEventsOpen((open) => !open)}
+                        aria-expanded={isExtraInlineEventsOpen}
+                        className={`min-h-8 px-1.5 rounded-lg text-xs lg:text-sm font-semibold border transition inline-flex items-center justify-center gap-1 whitespace-nowrap ${
+                          isExtraInlineEventsOpen
+                            ? 'border-indigo-400 bg-indigo-600 text-white'
+                            : 'border-gray-600 bg-gray-800 text-gray-200 hover:border-indigo-400 hover:text-white'
+                        }`}
+                      >
+                        <span>その他</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform motion-reduce:transition-none ${
+                            isExtraInlineEventsOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isExtraInlineEventsOpen && (
+                      <div
+                        role="region"
+                        aria-label="その他の間・息づかいメニュー"
+                        className="pt-2 mt-1 border-t border-gray-800/80 grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5"
+                      >
+                        {NARRATION_EXTRA_INLINE_EVENT_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onMouseDown={preserveTextareaFocusOnMouseDown}
+                            onClick={() => insertInlineEventAtCaret(preset.marker)}
+                            title={`カーソル位置に${preset.marker}（${preset.tag}）を挿入`}
+                            className="min-h-8 px-1 rounded-lg text-xs font-semibold border border-indigo-500/35 bg-indigo-950/35 text-indigo-100 hover:border-indigo-400 hover:bg-indigo-900/50 active:scale-[0.98] transition text-center whitespace-nowrap"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   {/* 案内の有無で上のボタンが動かないよう、2 行ぶんの場所を取っておく */}
                   <div className="min-h-8 text-xs">
                     {selectionHint && (
@@ -2220,17 +2233,6 @@ const AiModal: React.FC<AiModalProps> = ({
                     )}
                   </div>
                 </div>
-
-                {/* 読み方の指定（原稿カードの固定高さを圧迫しないよう独立配置） */}
-                <NarrationReadingPanel
-                  script={aiScript}
-                  selectedWord={selectedWord}
-                  onScriptChange={(next) => {
-                    skippedDomSelectionSyncRef.current = false;
-                    setSelectedWord('');
-                    onScriptChange(next);
-                  }}
-                />
               </div>
 
               {/* ===== 右枠: Step 2 声・話し方 ===== */}
@@ -3155,6 +3157,7 @@ const AiModal: React.FC<AiModalProps> = ({
               )}
             </div>
           )}
+          </div>
         </div>
 
         {/* 下部固定フッター */}

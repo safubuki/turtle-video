@@ -224,7 +224,7 @@ describe('AIナレーションスタジオのモバイル操作性（キーボ�
     expect(backdrop).toHaveAttribute('data-mobile-keyboard-open', 'false');
   });
 
-  it('原稿カードはモバイルで上部固定され、直下に「間・息づかい」とリアルタイム挿入位置プレビューが表示される', () => {
+  it('原稿カードはモバイルで隙間なく不透明に上部固定され、元の並び順（原稿 → 読み方を指定 → 部分アクセント → 間・息づかい）を維持する', () => {
     mockMobileMedia(true);
     const vv = new MockVisualViewport({ width: 390, height: 844 });
     Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true, writable: true });
@@ -232,15 +232,28 @@ describe('AIナレーションスタジオのモバイル操作性（キーボ�
 
     render(<StatefulAiModal initialScript="こんにちは。ありがとう。" />);
 
+    const scrollContainer = screen.getByTestId('ai-modal-scroll-container');
+    expect(scrollContainer.className).toContain('pt-0');
+
     const stickyWrap = screen.getByTestId('ai-script-editor-sticky-wrap');
     expect(stickyWrap).toHaveAttribute('data-sticky-mobile', 'true');
     expect(stickyWrap.className).toContain('sticky');
+    expect(stickyWrap.className).toContain('top-0');
+    expect(stickyWrap.className).toContain('bg-gray-800');
+    expect(stickyWrap.className).not.toContain('bg-gray-800/95');
 
-    // 間・息づかいグループが部分アクセントグループより前に配置されている
-    const inlineEventsGroup = screen.getByRole('group', { name: '瞬間効果の挿入' });
+    // 元の並び順を維持: 原稿 → 読み方を指定 → 部分アクセント → 間・息づかい
+    const readingButton = screen.getByRole('button', { name: /読み方を指定/ });
     const tonePresetsGroup = screen.getByRole('group', { name: '語り口調プリセット' });
+    const inlineEventsGroup = screen.getByRole('group', { name: '瞬間効果の挿入' });
     expect(
-      Boolean(inlineEventsGroup.compareDocumentPosition(tonePresetsGroup) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(stickyWrap.compareDocumentPosition(readingButton) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(readingButton.compareDocumentPosition(tonePresetsGroup) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(tonePresetsGroup.compareDocumentPosition(inlineEventsGroup) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
 
     // 「広げる」ボタンで拡大モードへ切り替え、「固定に戻す」で復帰できる
